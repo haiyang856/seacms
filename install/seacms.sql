@@ -944,3 +944,27 @@ CREATE TABLE IF NOT EXISTS `sea_v_cast` (
   KEY `idx_vid_sort` (`v_id`,`cast_type`,`cast_sort`),
   KEY `idx_role` (`role_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='影片演员/演职人员关联';
+
+CREATE TABLE IF NOT EXISTS `sea_ai_censor` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `src` varchar(20) NOT NULL DEFAULT '' COMMENT '来源 guestbook/comment/danmaku/erradd',
+  `rid` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '来源记录ID',
+  `v_id` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '关联视频/新闻ID',
+  `stype` varchar(20) NOT NULL DEFAULT '' COMMENT '来源细分（留言/视频评论/新闻评论/弹幕/报错）',
+  `title` varchar(255) NOT NULL DEFAULT '' COMMENT '关联内容标题',
+  `content` text COMMENT '审查内容原文',
+  `bad` tinyint(4) NOT NULL DEFAULT 0 COMMENT '1=违规',
+  `category` varchar(30) NOT NULL DEFAULT '' COMMENT '违规类别',
+  `level` tinyint(4) NOT NULL DEFAULT 0 COMMENT '严重程度 1-3',
+  `ip` varchar(64) NOT NULL DEFAULT '' COMMENT '来源IP',
+  `addtime` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '检测时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_src_rid` (`src`,`rid`),
+  KEY `idx_bad` (`bad`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='AI内容合规审查记录';
+
+CREATE TABLE IF NOT EXISTS `sea_ai_credits_fill` (
+  `cid` int(10) unsigned NOT NULL COMMENT '演职人员ID',
+  `addtime` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '处理时间',
+  PRIMARY KEY (`cid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='演职人员AI填充记录';
