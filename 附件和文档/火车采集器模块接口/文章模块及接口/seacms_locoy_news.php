@@ -29,7 +29,7 @@ if(isset($_REQUEST["list"])){
 	}
 	
 //文章标题
-	$n_title = $_REQUEST['n_title'];
+	$n_title = $_REQUEST['n_title'] ?? '';
 	if (empty($n_title))
 	{
 		die('标题不能为空！');
@@ -41,10 +41,18 @@ if(isset($_REQUEST["list"])){
 		$n_pic=  $_REQUEST['n_pic'];
 	}
 
-	$n_hit = empty($n_hit) ? 0 : intval($n_hit);
+	$n_hit = empty($_REQUEST['n_hit']) ? 0 : intval($_REQUEST['n_hit']);
 	$n_addtime = time();
-	$n_money = empty($n_money) ? 0 : intval($n_money);
-	$n_rank = empty($n_rank) ? 0 : intval($n_rank);
+	$n_money = empty($_REQUEST['n_money']) ? 0 : intval($_REQUEST['n_money']);
+	$n_rank = empty($_REQUEST['n_rank']) ? 0 : intval($_REQUEST['n_rank']);
+	$n_author = $_REQUEST['n_author'] ?? '';
+	$n_note = $_REQUEST['n_note'] ?? '';
+	$n_outline = $_REQUEST['n_outline'] ?? '';
+	$n_keyword = $_REQUEST['n_keyword'] ?? '';
+	$n_from = $_REQUEST['n_from'] ?? '';
+	$n_color = $_REQUEST['n_color'] ?? '';
+	$n_content = $_REQUEST['n_content'] ?? '';
+	$n_entitle = $_REQUEST['n_entitle'] ?? '';
 	$n_title = htmlspecialchars(cn_substrR($n_title,255));
 	$n_author = cn_substrR($n_author,200);
 	$n_note = cn_substrR($n_note,60);
@@ -53,19 +61,23 @@ if(isset($_REQUEST["list"])){
 	$n_keyword = str_replace('，', ',', $n_keyword);
 	$n_keyword = str_replace(',,', ',', $n_keyword);
 	$n_from = cn_substrR($n_from,255);
-	$n_commend = empty($n_commend) ? 0 : intval($n_commend);
+	$n_commend = empty($_REQUEST['n_commend']) ? 0 : intval($_REQUEST['n_commend']);
 	if(empty($n_entitle))
 	{
-		$n_entitle = Pinyin($n_title); 
+		$n_entitle = (string)Pinyin($n_title); 
 	}
 	$n_letter = strtoupper(substr($n_entitle,0,1));
 	if (substr($n_keyword, -1) == ',') {
 		$n_keyword = substr($n_keyword, 0, strlen($n_keyword)-1);
 	}
-	$n_pic = cn_substrR($n_pic,255);
+	$n_pic = cn_substrR($n_pic ?? '',255);
 
 
 //写入数据库
+	$n_content = addslashes((string)$n_content);
+	$n_color = addslashes((string)$n_color);
+	$n_entitle = addslashes((string)$n_entitle);
+	$n_letter = addslashes((string)$n_letter);
 
 $Sql = "insert into sea_news(tid,n_title,n_letter,n_hit,n_money,n_rank,n_author,n_color,n_pic,n_addtime,n_note,n_from,n_entitle,n_keyword,n_outline,n_content,n_commend) values ('$tid','$n_title','$n_letter','$n_hit','$n_money','$n_rank','$n_author','$n_color','$n_pic','$n_addtime','$n_note','$n_from','$n_entitle','$n_keyword','$n_outline','$n_content','$n_commend')";
 			

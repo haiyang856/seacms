@@ -49,10 +49,10 @@ function getDataByRequest(/* $requestData */){
 	
 	// 影片关键词过滤 跳过采集
 		global $cfg_cjjump;
-		$jumparr = explode('|',$cfg_cjjump);
+		$jumparr = empty($cfg_cjjump) ? array() : explode('|',$cfg_cjjump);
 		foreach ($jumparr as $value)
 				  {
-					  if(strpos($v_data['v_name'],$value) !== false){return "数据<font color=red>".$v_data['v_name']."</font>影片名称不能为空,或影片名称含过滤词,跳过采集！";}
+					  if($value !== '' && strpos($v_data['v_name'],$value) !== false){return "数据<font color=red>".$v_data['v_name']."</font>影片名称不能为空,或影片名称含过滤词,跳过采集！";}
 				  }
 	
 	//影片分类
@@ -69,7 +69,7 @@ function getDataByRequest(/* $requestData */){
 	if (isset($_REQUEST['v_playdata']) && trim($_REQUEST['v_playdata']) != '') {
 		$v_data['v_playdata'] = trim($_REQUEST['v_playdata']);
 	}
-	if (trim($_REQUEST['v_playdata'])=="" AND trim($_REQUEST['v_downdata'])=="" ) {
+	if (trim($_REQUEST['v_playdata'] ?? "")=="" AND trim($_REQUEST['v_downdata'] ?? "")=="" ) {
 		die('播放地址和下载地址不可同时为空！');
 	}
 	//图片地址\缩略图
@@ -153,14 +153,14 @@ function getDataByRequest(/* $requestData */){
 		$v_data['v_tags'] = $_REQUEST['v_tags'];
 	}
 	//所属专题
-	if (isset($_REQUEST['v_tags']) && intval($_REQUEST['v_topic']) !== 0) {
+	if (isset($_REQUEST['v_topic']) && intval($_REQUEST['v_topic']) !== 0) {
 		$v_data['v_topic'] = intval($_REQUEST['v_topic']);
 	}
 	//版本
 	if (isset($_REQUEST['v_ver']) && trim($_REQUEST['v_ver']) != '') {
                 $v_data['v_ver'] = $_REQUEST['v_ver'];
     }
-	$v_data['v_enname'] = Pinyin($v_data['v_name']);
+	$v_data['v_enname'] = (string)Pinyin($v_data['v_name']);
 	$v_data['v_letter'] = strtoupper(substr($v_data['v_enname'],0,1));
 	//时间
 	if (isset($_REQUEST['v_addtime']) && trim($_REQUEST['v_addtime']) != '') {
@@ -242,7 +242,7 @@ function makeTypeOptionSelected_Multiple($topId,$separateStr,$span="",$compareVa
 {
 	$tlist=getTypeListsOnCache($tptype);
 	if ($topId!=0){$span.=$separateStr;}else{$span="";}
-	$ids_arr = split('[,]',$compareValue);
+	$ids_arr = explode(',',(string)$compareValue);
 	foreach($tlist as $row)
 	{
 		
@@ -292,7 +292,7 @@ function downSinglePic($picUrl,$vid,$vname,$filePath,$infotype)
 		return false;
 	}
 	$fileext=getFileFormat($filePath);
-	$ps=split("/",$picUrl);
+	$ps=explode("/",$picUrl);
 	$filename=urldecode($ps[count($ps)-1]);
 	if ($fileext!="" && strpos("|.jpg|.gif|.png|.bmp|.jpeg|",strtolower($fileext))>0){
 		if(!(strpos($picUrl,".ykimg.com/")>0)){
@@ -455,7 +455,7 @@ function getfileextend($filename)
 function getDirSize($dir)
 { 
 	$handle = opendir($dir);
-	$sizeResult = '';
+	$sizeResult = 0;
 	while (false!==($FolderOrFile = readdir($handle)))
 	{ 
 		if($FolderOrFile != "." && $FolderOrFile != "..") 
