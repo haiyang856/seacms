@@ -7,6 +7,9 @@ if(empty($action))
 {
 	$action = '';
 }
+$tid=intval($tid ?? 0);
+foreach(array('type','keyword','n_commend','order','ts','n_recycled') as $__fv){ if(!isset($$__fv)) $$__fv=''; }
+	$info1='';
 	$sql="select * from sea_topic where id=$tid"; //获取之前的影片id'数据
 	$dsql->SetQuery($sql);
 	$dsql->Execute('al') ;
@@ -175,7 +178,7 @@ elseif($action=="save")
 					ShowMsg("文章更新成功",$v_back);
 					exit();
 				}else{
-					ShowMsg("文章更新成功，转向生成页面！","admin_makehtml.php?action=singleNews&id=".$n_id."&from=".$v_back);
+					ShowMsg("文章更新成功，转向生成页面！","admin_makehtml.php?action=singleNews&id=".$n_id."&from=".urlencode($v_back));
 					exit();
 				}
 			}else{

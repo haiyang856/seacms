@@ -225,7 +225,9 @@ function leaveWordgbook(){
 	var obj=document.getElementById("m_content").value;
 	if(!(/.*[\u4e00-\u9fa5]+.*$/.test(obj)))
 	{alert("留言内容请包含中文！");return false;}
-	return true;
+	var f=document.getElementById("f_leaveword");
+	seaAiCheckThen('gbook', obj, function(){ seaAiFillTicket(f); f.submit(); });
+	return false;
 }
 
 function leaveWordgbook2(){
@@ -233,7 +235,9 @@ function leaveWordgbook2(){
 	var obj=document.getElementById("m_content").value;
 	if(!(/.*[\u4e00-\u9fa5]+.*$/.test(obj)))
 	{alert("留言内容请包含中文！");return false;}
-	return true;
+	var f=document.getElementById("f_leaveword");
+	seaAiCheckThen('gbook', obj, function(){ seaAiFillTicket(f); f.submit(); });
+	return false;
 }
 
 function getVideoHit(vid){

@@ -114,7 +114,9 @@ class DB_MySQL
 		$mysqlver = $mysqlver[0].'.'.$mysqlver[1];
 		if($mysqlver>4.0)
 		{
-			@mysqli_query( $this->linkID,"SET NAMES '".$GLOBALS['cfg_db_language']."', character_set_client=binary, sql_mode='' ;");
+			//标准字符集API：同步服务器与客户端库状态，替代遗留的 character_set_client=binary 直通写法
+			mysqli_set_charset($this->linkID, $GLOBALS['cfg_db_language']);
+			@mysqli_query($this->linkID,"SET sql_mode='' ;");
 		}
 		return true;
 	}
@@ -349,11 +351,8 @@ class DB_MySQL
 	//检测是否存在某数据表
 	function IsTable($tbname)
 	{
-            if(mysqli_num_rows(mysqli_query("SHOW TABLES LIKE '". $tbname."'"))==1) {
-				return true;
-            } else {
-                 return false;
-			}
+		$rs = mysqli_query($this->linkID,"SHOW TABLES LIKE '".addslashes($tbname)."'");
+		return $rs && mysqli_num_rows($rs)==1;
 //		$this->result[0] = mysqli_list_tables($this->dbName,$this->linkID);
 //		while ($row = mysqli_fetch_array($this->result[0]))
 //		{
@@ -392,7 +391,7 @@ class DB_MySQL
 	function GetTableFields($tbname,$id="me")
 	{
 		
-		$this->result[$id]=mysqli_query($this->linkID,"SHOW COLUMNS FROM table [LIKE '".$tbname."']");
+		$this->result[$id]=mysqli_query($this->linkID,"SHOW COLUMNS FROM `".$tbname."`");
 		
 		//$this->result[$id] = mysqli_list_fields($this->dbName,$tbname,$this->linkID);
 	}

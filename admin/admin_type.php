@@ -37,6 +37,7 @@ if($action=="add")
 }
 elseif($action=="hide")
 {
+	$id=intval($id);
 	$typePath = getTypePath($id);
 	$dsql->ExecuteNoneQuery("update sea_type set ishidden=1 where tid=".$id);
 	if (!empty($typePath))
@@ -54,6 +55,7 @@ elseif($action=="hide")
 }
 elseif($action=="nohide")
 {
+	$id=intval($id);
 	$dsql->ExecuteNoneQuery("update sea_type set ishidden=0 where tid=".$id);
 	clearTypeCache();
 	header("Location:admin_type.php");
@@ -61,6 +63,7 @@ elseif($action=="nohide")
 }
 elseif($action=="del")
 {
+	$id=intval($id);
 	delVideoTypeById($id);
 	ShowMsg("成功删除一个分类！","admin_type.php");
 	exit;
@@ -72,8 +75,10 @@ elseif($action=="delall")
 		ShowMsg("没有选择分类，请返回选择！","admin_type.php");
 		exit();
 	}
-	foreach($e_id as $id)
+	foreach((array)$e_id as $id)
 	{
+		$id=intval($id);
+		if($id<1) continue;
 		delVideoTypeById($id);
 	}
 	clearTypeCache();
@@ -88,8 +93,10 @@ elseif($action=="move")
 		ShowMsg("请选择需要移动的分类","admin_type.php");
 		exit();
 	}
-	foreach($e_id as $id)
+	foreach((array)$e_id as $id)
 	{
+		$id=intval($id);
+		if($id<1) continue;
 		$subTypeList=",,".getTypeId($id).",,";
 		if(strpos($subTypeList,",".$upid_to.",")<=0) $dsql->ExecuteNoneQuery("update sea_type set upid=".$upid_to." where tid=".$id);
 	}
@@ -104,17 +111,19 @@ elseif($action=="edit")
 		ShowMsg("请选择需要更改的分类","admin_type.php");
 		exit();
 	}
-	foreach($e_id as $id)
+	foreach((array)$e_id as $id)
 	{
-		$tname=$_POST["tname$id"];
-		$templist=$_POST["templist$id"];
-		$templist_1=$_POST["templist_1$id"];
-		$templist_2=$_POST["templist_2$id"];
-		$title=$_POST["title$id"];
-		$keyword=$_POST["keyword$id"];
-		$description=$_POST["description$id"];
-		$tenname=$_POST["tenname$id"];
-		$torder=$_POST["torder$id"];
+		$id = intval($id);
+		if($id < 1) continue;
+		$tname=addslashes($_POST["tname$id"] ?? '');
+		$templist=addslashes($_POST["templist$id"] ?? '');
+		$templist_1=addslashes($_POST["templist_1$id"] ?? '');
+		$templist_2=addslashes($_POST["templist_2$id"] ?? '');
+		$title=addslashes($_POST["title$id"] ?? '');
+		$keyword=addslashes($_POST["keyword$id"] ?? '');
+		$description=addslashes($_POST["description$id"] ?? '');
+		$tenname=addslashes($_POST["tenname$id"] ?? '');
+		$torder=$_POST["torder$id"] ?? '';
 	if(empty($tname))
 	{
 		ShowMsg("分类名称没有填写，请返回检查","-1");
@@ -130,7 +139,7 @@ elseif($action=="edit")
 		$trow=is_array($trow)?$trow:array(); $torder = $trow['dd'];
 		}
 	if (!is_numeric($torder)) $torder=1;
-	$dsql->ExecuteNoneQuery("update sea_type set tname='$tname',tenname='$tenname',templist='$templist',templist_1='$templist_1',templist_2='$templist_2',keyword='$keyword',title='$title',description='$description',torder='$torder' where tid=".$id);
+	$dsql->ExecuteNoneQuery("update sea_type set tname='$tname',tenname='$tenname',templist='$templist',templist_1='$templist_1',templist_2='$templist_2',keyword='$keyword',title='$title',description='$description',torder='".intval($torder)."' where tid=".$id);
 	clearTypeCache();
 	}
 	header("Location:admin_type.php");
@@ -144,7 +153,7 @@ elseif($action=="movevideo")
 		exit();
 	}
 	$typePath = getTypePath($leftSelect);
-	$dsql->ExecuteNoneQuery("update sea_data set tid='$rightSelect' where tid=".$leftSelect);
+	$dsql->ExecuteNoneQuery("update sea_data set tid='".intval($rightSelect)."' where tid=".intval($leftSelect));
 	if (!empty($typePath))
 	{
 		delFolder("../".$typePath);

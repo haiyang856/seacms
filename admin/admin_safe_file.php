@@ -31,9 +31,6 @@ set_time_limit(0);
 include_once('../data/config.cache.inc.php'); 
 include_once('../include/common.func.php');
 $config_adminpath_name='data/admin_'.cn_substr(md5($cfg_cookie_encode),24).'.php';
-$username = "t00ls"; //设置用户名
-$password = "t00ls"; //设置密码
-$md5 = md5(md5($username).md5($password));
 $version = "PHP Web木马扫描器 v1.0";
   
 $realpath = realpath('./');
@@ -63,21 +60,8 @@ a:hover{color: #f00;text-decoration:none;}
 </head>
 <body>
 <?php
-if(!(isset($_COOKIE['t00ls']) && $_COOKIE['t00ls'] == $md5) && !(isset($_POST['username']) && isset($_POST['password']) && (md5(md5($_POST['username']).md5($_POST['password']))==$md5)))
+// 本页已受后台登录+CheckPurview保护；移除扫描器二次认证（硬编码口令与自动Cookie下发）
 {
- setcookie("t00ls", $md5, time()+60*60*24*365,"/");
- header( 'refresh: 1; url='.MYFILE.'?action=scan' );
- exit();
-}
-elseif(isset($_POST['username']) && isset($_POST['password']) && (md5(md5($_POST['username']).md5($_POST['password']))==$md5))
-{
- setcookie("t00ls", $md5, time()+60*60*24*365,"/");
- header( 'refresh: 1; url='.MYFILE.'?action=scan' );
- exit();
-}
-else
-{
- setcookie("t00ls", $md5, time()+60*60*24*365,"/");
  $setting = getSetting();
  $action = isset($_GET['action'])?$_GET['action']:"";
   
@@ -90,11 +74,14 @@ else
  if($action=="download" && isset($_GET['file']) && trim($_GET['file'])!="")
  {
   $file = $_GET['file'];
+  $real = realpath($file);
+  $rootReal = realpath(sea_ROOT);
+  $dataReal = realpath(sea_ROOT.'/data');
   ob_clean();
-  if (@file_exists($file)) {
+  if ($real!==false && $rootReal!==false && strpos($real,$rootReal.'/')===0 && ($dataReal===false || strpos($real,$dataReal.'/')!==0) && is_file($real)) {
    header("Content-type: application/octet-stream");
-      header("Content-Disposition: filename=\"".basename($file)."\"");
-   echo file_get_contents($file);
+      header("Content-Disposition: filename=\"".basename($real)."\"");
+   echo file_get_contents($real);
   }
   exit();
  }
@@ -109,7 +96,7 @@ else
    $Ssetting['user']=isset($_POST['checkuser'])?$_POST['checkuser']:"php | php?";
    $Ssetting['all']=isset($_POST['checkall'])&&$_POST['checkall']=="on"?1:0;
    $Ssetting['hta']=isset($_POST['checkhta'])&&$_POST['checkhta']=="on"?1:0;
-   setcookie("t00ls_s", base64_encode(serialize($Ssetting)), time()+60*60*24*365,"/");
+   setcookie("t00ls_s", base64_encode(json_encode($Ssetting)), time()+60*60*24*365,"/");
    echo "&nbsp;&nbsp;&nbsp;&nbsp;设置完成！";
    header( 'refresh: 1; url='.MYFILE.'?action=setting' );
    exit();
@@ -407,9 +394,10 @@ function scan($path, $is_ext){
 function getSetting()
 {
  $Ssetting = array();
- if(isset($_COOKIE['t00ls_s_file']))
+ if(isset($_COOKIE['t00ls_s']))
  {
-  $Ssetting = unserialize(base64_decode($_COOKIE['t00ls_s']));
+  $Ssetting = json_decode(base64_decode($_COOKIE['t00ls_s']),true);
+  if(!is_array($Ssetting)) $Ssetting=array();
   $Ssetting['user']=isset($Ssetting['user'])?$Ssetting['user']:"php | php?";
   $Ssetting['all']=isset($Ssetting['all'])?intval($Ssetting['all']):0;
   $Ssetting['hta']=isset($Ssetting['hta'])?intval($Ssetting['hta']):1;
@@ -419,7 +407,7 @@ function getSetting()
   $Ssetting['user']="php | php?";
   $Ssetting['all']=0;
   $Ssetting['hta']=1;
-  setcookie("t00ls_s", base64_encode(serialize($Ssetting)), time()+60*60*24*365,"/");
+  setcookie("t00ls_s", base64_encode(json_encode($Ssetting)), time()+60*60*24*365,"/");
  }
  return $Ssetting;
 }

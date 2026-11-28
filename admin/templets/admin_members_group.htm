@@ -143,7 +143,7 @@ else
     }else{
     $TotalResult = 0;
     }
-    $TotalPage = ceil($TotalResult/$numPerPage);
+    $TotalPage = max(1, ceil($TotalResult/$numPerPage));
     if ($page>$TotalPage) $page=$TotalPage;
     $limitstart = ($page-1) * $numPerPage;
     if($limitstart<0) $limitstart=0;
@@ -188,7 +188,32 @@ else
               <input type="submit" value="批量删除" onclick="if(confirm('确定要批量删除吗')){return true}else{return false}" class="rb1"  />
               &nbsp;
               <input type="button" value="添 加" onclick="location.href='?action=add'" class="rb1"  />
-              &nbsp;&nbsp; 页次0/0 每页30 总收录数据0条 <a href="?page=1">首页</a> <a href="?page=1">首页</a> <a href="?page=-1">上一页</a> <a href="?page=1">下一页</a> <a href="?page=0">尾页</a></div>
+              <br />页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条
+              <?php
+              $pagelistLen = min(10, $TotalPage);
+              $beforePages = intval(ceil($pagelistLen / 2) - 1);
+              if ($page - $beforePages < 1) {
+                  $beginPage = 1;
+                  $endPage = $pagelistLen;
+              } elseif ($page - $beforePages + $pagelistLen > $TotalPage) {
+                  $beginPage = $TotalPage - $pagelistLen + 1;
+                  $endPage = $TotalPage;
+              } else {
+                  $beginPage = $page - $beforePages;
+                  $endPage = $page - $beforePages + $pagelistLen - 1;
+              }
+              ?>
+              <a href="?page=1">首页</a>
+              <a href="?page=<?php echo max(1, $page - 1);?>">上一页</a>
+              <?php for ($p = $beginPage; $p <= $endPage; $p++) { ?>
+                <?php if ($p == $page) { ?>
+                  <span><font color=red><?php echo $p;?></font></span>
+                <?php } else { ?>
+                  <a href="?page=<?php echo $p;?>"><?php echo $p;?></a>
+                <?php } ?>
+              <?php } ?>
+              <a href="?page=<?php echo min($TotalPage, $page + 1);?>">下一页</a>
+              <a href="?page=<?php echo $TotalPage;?>">尾页</a></div>
           </div></td>
       </tr>
     </TABLE>

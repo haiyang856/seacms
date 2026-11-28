@@ -21,6 +21,8 @@ function makeIndex($by='video')
 	$content=$mainClassObj->parseMenuList($content,"",$currentTypeId);
 	$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 	$content=$mainClassObj->parseNewsList($content,$currentTypeId,'','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	$content=$mainClassObj->parseLinkList($content);
 	$content=$mainClassObj->parseIf($content);
@@ -65,6 +67,8 @@ function makeAllmovie($by='video')
 	$content=$mainClassObj->parseMenuList($content,"",$currentTypeId);
 	$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 	$content=$mainClassObj->parseNewsList($content,$currentTypeId,'','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	$content=$mainClassObj->parseLinkList($content);
 	$content=$mainClassObj->parseIf($content);
@@ -108,6 +112,8 @@ function makeVideoJs($by='video')
 	$content=$mainClassObj->parseNewsAreaList($content);
 	$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 	$content=$mainClassObj->parseNewsList($content,$currentTypeId,'','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	$content=$mainClassObj->parseIf($content);
 	$content=str_replace("{seacms:member}",front_member(),$content);
@@ -284,17 +290,17 @@ function makeArticleById($vId)
 	$cacheName = $typeFlag.$vType;
 	if($cfg_iscache){
 		if(chkFileCache($cacheName)){
-			$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag);
+			$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag,$vId);
 			if(strpos($content,"{news:typename}")>0) $content=str_replace("{news:typename}",getNewsTypeNameOnCache($vType),$content);
 			$content=str_replace("{news:typeid}",$vType,$content);
 		}else{
-			$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag);
+			$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag,$vId);
 			if(strpos($content,"{news:typename}")>0) $content=str_replace("{news:typename}",getNewsTypeNameOnCache($vType),$content);
 			$content=str_replace("{news:typeid}",$vType,$content);
 			//setFileCache($cacheName,$content);
 		}
 	}else{
-			$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag);
+			$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag,$vId);
 			if(strpos($content,"{news:typename}")>0) $content=str_replace("{news:typename}",getNewsTypeNameOnCache($vType),$content);
 			$content=str_replace("{news:typeid}",$vType,$content);
 	}
@@ -453,12 +459,12 @@ function makeContentById($vId)
 		$cacheName = $typeFlag.$vType;
 		if($cfg_iscache){
 			if(chkFileCache($cacheName)){
-				$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag);
+				$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag,$vId);
 			}else{
-				$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag);
+				$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag,$vId);
 			}
 		}else{
-				$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag);
+				$content = parseCachePart($typeFlag,$templatePath,$currentTypeId,$vtag,$vId);
 		}
 		$content=$mainClassObj->parsePlayList($content,$vId,$vType,date('Y-n',$row['v_addtime']),$row['v_enname'],$row['v_playdata'],'play');
 		$content=$mainClassObj->parsePlayList($content,$vId,$vType,date('Y-n',$row['v_addtime']),$row['v_enname'],$row['v_downdata'],'down');
@@ -522,7 +528,7 @@ function makeContentById($vId)
 		$content=str_replace("{playpage:note}",$row['v_note'],$content);
 		$content=str_replace("{playpage:longtxt}",$row['v_longtxt'],$content);
 		$content=str_replace("{playpage:diggnum}",$row['v_digg'],$content);
-		$score=number_format($row['v_score']/$row['v_scorenum'],1);
+		$score=$row['v_scorenum']>0?number_format($row['v_score']/$row['v_scorenum'],1):'0.0';
 	    $content=str_replace("{playpage:score}",$score,$content);
 		$content=str_replace("{playpage:scorenum}",$row['v_score'],$content);
 		$content=str_replace("{playpage:scorenumer}",$row['v_scorenum'],$content);
@@ -585,6 +591,10 @@ function makeContentById($vId)
 		$v_des=htmlspecialchars_decode($v_des);
 		$content=str_replace("{playpage:actor}",getKeywordsList($v_actor,"&nbsp;"),$content);
 	    $content=str_replace("{playpage:director}",getKeywordsList($row['v_director'],"&nbsp;"),$content);
+		$content=$mainClassObj->parseCreditsList($content,$row);
+		$content=$mainClassObj->parseEpisodeList($content,$row);
+		$content=$mainClassObj->parseRoleList($content,$row);
+		$content=$mainClassObj->parseCastList($content,$row);
 		$content=str_replace("{playpage:money}",getKeywordsList($row['v_money'],"&nbsp;"),$content);
 		$content=str_replace("{playpage:tags}",getTagsList($v_tags,"&nbsp;"),$content);
 		$content=str_replace("{playpage:nolinkactor}",$v_actor,$content);
@@ -611,6 +621,7 @@ function makeContentById($vId)
 		$content=str_replace("{seacms:member}",front_member(),$content);
 		switch ($typeFlag) {
 			case "parse_content_":
+				$content = $mainClassObj->parseCurrentEpisodeText($content,0,'','');
 				$content=str_replace("<head>",'<head><script>var seatype="video"; var seaid='.$row['v_id'].';</script><script src="/'.$GLOBALS['cfg_cmspath'].'js/seajump.js"></script>',$content);
 				$content = $mainClassObj->paresPreNextVideo($content,$vId,$typeFlag,$vType);
 				$content = $mainClassObj->paresPreVideo($content,$vId,$typeFlag,$vType);
@@ -684,6 +695,13 @@ function makePlayByData($vType,$vId,$playArr,$str2,$content,$sdate,$enname,$stri
 {
 	global $cfg_playaddr_enc,$mainClassObj,$dsql;
 	if($GLOBALS['cfg_ismakeplay']==1){
+		$vmodEpisodes = array();
+		$dsql->SetQuery("select e_num,e_title,e_plot from `sea_v_episode` where v_id=".intval($vId)." and e_state=1");
+		$dsql->Execute('vmod_static_episode');
+		while($vmodEp=$dsql->GetObject('vmod_static_episode')){
+			$vmodEpisodes[intval($vmodEp->e_num)] = $vmodEp;
+		}
+		unset($vmodEp);
 		for($i=0;$i<$playArr[0];$i++)
 		{
 			$tmp =$content;
@@ -698,8 +716,8 @@ function makePlayByData($vType,$vId,$playArr,$str2,$content,$sdate,$enname,$stri
 				$partName=getPartName($str2,$i,$n);
 				$partNameN=getPartName($str2,$i,$n+1);
 				$partNameP=getPartName($str2,$i,$n-1);
-				$nextplaylink = getPlayLink2($vType,$vId,date('Y-n',$sdate),$enname,$i,$n+1>=$z?$n:$n+1);
-				$preplaylink  = getPlayLink2($vType,$vId,date('Y-n',$sdate),$enname,$i,$n-1<=0?0:$n-1);
+				$nextplaylink = getPlayLink2($vType,$vId,$sdate,$enname,$i,$n+1>=$z?$n:$n+1);
+				$preplaylink  = getPlayLink2($vType,$vId,$sdate,$enname,$i,$n-1<=0?0:$n-1);
 				$tmp1=str_replace("{playpage:nextplaylink}",$nextplaylink,$tmp1);
 				$tmp1=str_replace("{playpage:preplaylink}",$preplaylink,$tmp1);
 				$tmp1 = str_replace("{playpage:ename}",$partName[3],$tmp1);
@@ -726,6 +744,10 @@ function makePlayByData($vType,$vId,$playArr,$str2,$content,$sdate,$enname,$stri
 				}else{
 					$tmp1 = str_replace("{playpage:playurlinfo}","<script>var vid=\"".$vId."\";var vfrom=\"".$i."\";var vpart=\"".$n."\";var now=\"".$partName[2]."\";var pn=\"".$partName[3]."\"; var next=\"".$partNameN[2]."\";var prePage=\"".$preplaylink."\";var nextPage=\"".$nextplaylink."\";</script>",$tmp1);
 				}
+				$vmodEpNum = $n + 1;
+				$vmodEpTitle = isset($vmodEpisodes[$vmodEpNum]) ? $vmodEpisodes[$vmodEpNum]->e_title : '';
+				$vmodEpPlot = isset($vmodEpisodes[$vmodEpNum]) ? $vmodEpisodes[$vmodEpNum]->e_plot : '';
+				$tmp1 = $mainClassObj->parseCurrentEpisodeText($tmp1,$vmodEpNum,$vmodEpTitle,$vmodEpPlot);
 				$tmp1=$mainClassObj->parseIf($tmp1);
 				createTextFile($tmp1,sea_ROOT.$playLink,"");
 				$stringecho .= echoEach($play, $i, '..'.$playLink, "play");
@@ -1308,6 +1330,8 @@ function makeTopicIndex($page=1)
 	$content=$mainClassObj->parseVideoList($content,'','','');
 	$content=$mainClassObj->parseTopicList($content,'','','');
 	$content=$mainClassObj->parseNewsList($content,'','','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseLinkList($content);
 	$content=str_replace("{seacms:member}",front_member(),$content);
 	$tempStr = $content;
@@ -1460,7 +1484,7 @@ function makeTopicById($topicId)
 	}
 }
 
-function parseCachePart($pageType, $templatePath, $currentTypeId, $vtag)
+function parseCachePart($pageType, $templatePath, $currentTypeId, $vtag, $vId=0)
 {
 	global $mainClassObj;
 	switch ($pageType) {
@@ -1476,6 +1500,8 @@ function parseCachePart($pageType, $templatePath, $currentTypeId, $vtag)
 			$content=$mainClassObj->parseNewsAreaList($content);
 			$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 			$content=$mainClassObj->parseNewsList($content,$currentTypeId,'','');
+			$content=$mainClassObj->parseCommentList($content,0);
+			$content=$mainClassObj->parseGbookList($content);
 			$content=$mainClassObj->parseTopicList($content);
 			$content = str_replace("{channelpage:typetext}",getTypeText($currentTypeId),$content);
 			$content = str_replace("{channelpage:keywords}",getTypeKeywords($currentTypeId),$content);
@@ -1494,6 +1520,8 @@ function parseCachePart($pageType, $templatePath, $currentTypeId, $vtag)
 			$content=$mainClassObj->parseNewsAreaList($content);
 			$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 			$content=$mainClassObj->parseNewsList($content,$currentTypeId,'','');
+			$content=$mainClassObj->parseCommentList($content,0);
+			$content=$mainClassObj->parseGbookList($content);
 			$content=$mainClassObj->parseTopicList($content);
 			$content = str_replace("{newspagelist:typetext}",getTypeText($currentTypeId,1),$content);
 		break;
@@ -1510,6 +1538,8 @@ function parseCachePart($pageType, $templatePath, $currentTypeId, $vtag)
 			$content=$mainClassObj->parseNewsAreaList($content);
 			$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 			$content=$mainClassObj->parseNewsList($content,$currentTypeId,$vtag);
+			$content=$mainClassObj->parseCommentList($content,$vId);
+			$content=$mainClassObj->parseGbookList($content);
 			$content=$mainClassObj->parseTopicList($content);
 		break;
 		case "parse_play_":
@@ -1525,6 +1555,8 @@ function parseCachePart($pageType, $templatePath, $currentTypeId, $vtag)
 			$content=$mainClassObj->parseNewsAreaList($content);
 			$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 			$content=$mainClassObj->parseNewsList($content,$currentTypeId,$vtag);
+			$content=$mainClassObj->parseCommentList($content,$vId);
+			$content=$mainClassObj->parseGbookList($content);
 			$content=$mainClassObj->parseTopicList($content);
 		break;
 		case "topic":
@@ -1539,6 +1571,8 @@ function parseCachePart($pageType, $templatePath, $currentTypeId, $vtag)
 			$content=$mainClassObj->parseNewsAreaList($content);
 			$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 			$content=$mainClassObj->parseNewsList($content,$currentTypeId,'','');
+			$content=$mainClassObj->parseCommentList($content,0);
+			$content=$mainClassObj->parseGbookList($content);
 			$content=$mainClassObj->parseTopicList($content);
 			$content=$mainClassObj->parseLinkList($content);
 		break;
@@ -1555,6 +1589,8 @@ function parseCachePart($pageType, $templatePath, $currentTypeId, $vtag)
 			$content=$mainClassObj->parseNewsAreaList($content);
 			$content=$mainClassObj->parseVideoList($content,$currentTypeId,$topic,$vtag);
 			$content=$mainClassObj->parseNewsList($content,$currentTypeId,$vtag,'');
+			$content=$mainClassObj->parseCommentList($content,0);
+			$content=$mainClassObj->parseGbookList($content);
 			$content=$mainClassObj->parseTopicList($content);
 			$content=$mainClassObj->parseLinkList($content);
 	}
@@ -1575,7 +1611,8 @@ function echoBegin($str,$pType,$mstart='',$mend='')
 
 function echoChannelSuspend($typeIdIndex,$action3,$page=1,$typeId='')
 {
-	include("../data/config.cache.inc.php");
+	$configCacheFile = dirname(__FILE__)."/../data/config.cache.inc.php";
+	if(is_file($configCacheFile)) include($configCacheFile);
 	global $cfg_stoptime,$action,$ids;
 	@ob_flush();
 	@flush();
@@ -1701,6 +1738,8 @@ function makeCustomInfo($templatename)
 	$content=$mainClassObj->parseNewsAreaList($content);
 	$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 	$content=$mainClassObj->parseNewsList($content,$currentTypeId,'','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	$content=$mainClassObj->parseLinkList($content);
 	$content=replaceCurrentTypeId($content,-444);
@@ -1731,7 +1770,7 @@ function makeBaidu()
 		return "<br><div align=center><b>生成视频SiteMap</b>： 总输出数量<input type='text' id='allmakenum' value='500'>每页数量<input type='text' id='makenum' value='100'> <input type='button' class='rb1' value='开始生成' onclick=\"javascript:location.href='?action=baidu&flag=1&allmakenum='+$('allmakenum').value+'&makenum='+$('makenum').value\" /></div>";
 	}else{
 		$stringEcho = '';
-		$makenum = empty($makenum) ? 100 : intval($makenum);
+		$makenum = empty($makenum) ? 100 : max(1, intval($makenum));
 		$allmakenum = empty($allmakenum) ? 500 : intval($allmakenum);
 		$pagesize = $makenum;
 		$pCount = ceil($allmakenum/$pagesize);
@@ -1776,7 +1815,7 @@ function makeBaidun()
 		return "<br><div align=center><b>生成新闻SiteMap</b>： 总输出数量<input type='text' id='allmakenum' value='500'>每页数量<input type='text' id='makenum' value='100'> <input type='button' class='rb1' value='开始生成' onclick=\"javascript:location.href='?action=baidun&flag=1&allmakenum='+$('allmakenum').value+'&makenum='+$('makenum').value\" /></div>";
 	}else{
 		$stringEcho = '';
-		$makenum = empty($makenum) ? 100 : intval($makenum);
+		$makenum = empty($makenum) ? 100 : max(1, intval($makenum));
 		$allmakenum = empty($allmakenum) ? 500 : intval($allmakenum);
 		$pagesize = $makenum;
 		$pCount = ceil($allmakenum/$pagesize);
@@ -1821,7 +1860,7 @@ function makeGoogle()
 		return "<br><div align=center><b>生成视频谷歌SiteMap</b>： 总输出数量<input type='text' id='allmakenum' value='500'>每页数量<input type='text' id='makenum' value='100'> <input type='button' class='rb1' value='开始生成' onclick=\"javascript:location.href='?action=google&flag=1&allmakenum='+$('allmakenum').value+'&makenum='+$('makenum').value\" /></div>";
 	}else{
 		$stringEcho = '';
-		$makenum = empty($makenum) ? 100 : intval($makenum);
+		$makenum = empty($makenum) ? 100 : max(1, intval($makenum));
 		$allmakenum = empty($allmakenum) ? 500 : intval($allmakenum);
 		$pagesize = $makenum;
 		$pCount = ceil($allmakenum/$pagesize);
@@ -1874,7 +1913,7 @@ function makeGooglen()
 		return "<br><div align=center><b>生成新闻谷歌SiteMap</b>： 总输出数量<input type='text' id='allmakenum' value='500'>每页数量<input type='text' id='makenum' value='100'> <input type='button' class='rb1' value='开始生成' onclick=\"javascript:location.href='?action=googlen&flag=1&allmakenum='+$('allmakenum').value+'&makenum='+$('makenum').value\" /></div>";
 	}else{
 		$stringEcho = '';
-		$makenum = empty($makenum) ? 100 : intval($makenum);
+		$makenum = empty($makenum) ? 100 : max(1, intval($makenum));
 		$allmakenum = empty($allmakenum) ? 500 : intval($allmakenum);
 		$pagesize = $makenum;
 		$pCount = ceil($allmakenum/$pagesize);
@@ -1927,7 +1966,7 @@ function makeRss()
 	if ($flag!=1){
 		return "<br><div align=center><b>生成视频RSS</b>： 输出数量<input type='text' id='makenum' value='100'> <input type='button' class='rb1' value='开始生成' onclick=\"javascript:location.href='?action=rss&flag=1&makenum='+$('makenum').value\" /></div>";
 	}else{
-		$makenum = empty($makenum) ? 100 : intval($makenum);
+		$makenum = empty($makenum) ? 100 : max(1, intval($makenum));
 		$sql="select d.v_id,d.v_name,d.v_pic,d.v_actor,d.v_addtime,d.v_enname,d.tid,c.body as v_des from sea_data d left join sea_content c on c.v_id=d.v_id order by d.v_addtime desc limit 0,$makenum";
 		$dsql->SetQuery($sql);
 		$dsql->Execute('makeRss');
@@ -1968,7 +2007,7 @@ function makeRssn()
 	if ($flag!=1){
 		return "<br><div align=center><b>生成新闻RSS</b>： 输出数量<input type='text' id='makenum' value='100'> <input type='button' class='rb1' value='开始生成' onclick=\"javascript:location.href='?action=rssn&flag=1&makenum='+$('makenum').value\" /></div>";
 	}else{
-		$makenum = empty($makenum) ? 100 : intval($makenum);
+		$makenum = empty($makenum) ? 100 : max(1, intval($makenum));
 		$sql="select * from sea_news order by n_addtime desc limit 0,$makenum";
 		$dsql->SetQuery($sql);
 		$dsql->Execute('makeRss');
@@ -2019,7 +2058,7 @@ function makeBaidux()
 		}
 			
 		$stringEcho = '';
-		$makenum = empty($makenum) ? 2000 : intval($makenum);
+		$makenum = empty($makenum) ? 2000 : max(1, intval($makenum));
 		$allmakenum = empty($allmakenum) ? 10000 : intval($allmakenum);
 		$pagesize = $makenum;
 		$pCount = ceil($allmakenum/$pagesize);
@@ -2098,7 +2137,7 @@ function makeBaiduxn()
 		}
 			
 		$stringEcho = '';
-		$makenum = empty($makenum) ? 2000 : intval($makenum);
+		$makenum = empty($makenum) ? 2000 : max(1, intval($makenum));
 		$allmakenum = empty($allmakenum) ? 10000 : intval($allmakenum);
 		$pagesize = $makenum;
 		$pCount = ceil($allmakenum/$pagesize);

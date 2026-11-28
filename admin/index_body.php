@@ -340,6 +340,7 @@ function CmsgetTemplateType($filename){
 	}
 	return $getTemplateType;
 }
+	$serverDay = date('Y-m-d');
 	include(sea_ADMIN.'/templets/index_body.htm');
 // ========== 以下函数仅用于定义，模板已自包含 ==========
 function CMSdownSinglePic($picUrl,$vid,$vname,$filePath,$infotype)

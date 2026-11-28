@@ -436,7 +436,8 @@ function netpay_http_request($url, $body = null, $headers = array(), $timeout = 
         return array('ok' => false, 'body' => '', 'code' => 0, 'error' => 'HTTP 请求失败');
     }
     $code = 0;
-    if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
+    $respHeaders = http_get_last_response_headers();
+    if (is_array($respHeaders) && isset($respHeaders[0]) && preg_match('/\s(\d{3})\s/', $respHeaders[0], $m)) {
         $code = intval($m[1]);
     }
     return array('ok' => true, 'body' => (string)$result, 'code' => $code, 'error' => '');

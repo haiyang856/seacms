@@ -223,10 +223,7 @@ function updateHitNews(){
 function addfav(){
 	@session_start();
 	global $id,$dsql,$cfg_user;
-	$uid=$_SESSION['sea_user_id'];
-	$uid = RemoveXSS(stripslashes($uid));
-	$uid = addslashes(cn_substr($uid,200));
-	$uid = intval($uid);
+	$uid=intval($_SESSION['sea_user_id'] ?? 0);
 	if($uid < 1) return "err";
 	$row = $dsql->GetOne("Select id From `sea_favorite` where vid=$id and uid=$uid ");
 	if(!is_array($row))
@@ -261,7 +258,8 @@ function member()
 	global $cfg_phpurl;
 	if(!empty($_SESSION['sea_user_id'])) {
 		
-		$member = "您好<font id='user_name'>".$_SESSION['sea_user_name']." </font>[<a href='".$cfg_phpurl."member/exit.php'>退出</a>] [<a href='".$cfg_phpurl."member/index.php' target='_blank'>会员中心</a>]";
+		$__uname = htmlspecialchars((string)($_SESSION['sea_user_name'] ?? ''), ENT_QUOTES, 'UTF-8');
+		$member = "您好<font id='user_name'>".$__uname." </font>[<a href='".$cfg_phpurl."member/exit.php'>退出</a>] [<a href='".$cfg_phpurl."member/index.php' target='_blank'>会员中心</a>]";
 	} else {
 		$member = "<a href='".$cfg_phpurl."member/login.php'>登录</a> <a href='".$cfg_phpurl."member/reg.php'>注册</a>";
 	}

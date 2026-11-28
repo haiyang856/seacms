@@ -144,7 +144,17 @@ $v_name=$row->v_name;
 	<input type="submit" value="批量删除" onClick="if(confirm('确定要删除吗')){newslistform.action='?action=delallreporterror';}else{return false}" class="rb1"  />
 	<input type="submit" value="全部删除" onClick="if(confirm('确定要删除全部吗')){newslistform.action='?action=deltotalreporterror'}" class="rb1"/>
 	<input type="submit" value="标记处理" onClick="if(confirm('确定要标记已处理吗')){newslistform.action='?action=checkallreporterror'}" class="rb1"/>
-	&nbsp;&nbsp;页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&action=reporterror">首页</a> <a href="?page=<?php echo ($page-1);?>&action=reporterror">上一页</a> <a href="?page=<?php echo ($page+1);?>&action=reporterror">下一页</a> <a href="?page=<?php echo $TotalPage;?>&action=reporterror">尾页</a>&nbsp;&nbsp;跳转
+页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&action=reporterror">首页</a> <a href="?page=<?php echo ($page-1);?>&action=reporterror">上一页</a> <?php
+              $pgLen = min(10, intval($TotalPage));
+              $pgBefore = intval(ceil($pgLen / 2) - 1);
+              if (intval($page) - $pgBefore < 1) { $pgBegin = 1; $pgEnd = $pgLen; }
+              elseif (intval($page) - $pgBefore + $pgLen > intval($TotalPage)) { $pgBegin = intval($TotalPage) - $pgLen + 1; $pgEnd = intval($TotalPage); }
+              else { $pgBegin = intval($page) - $pgBefore; $pgEnd = intval($page) - $pgBefore + $pgLen - 1; }
+              for ($pgNo = $pgBegin; $pgNo <= $pgEnd; $pgNo++) {
+                  if ($pgNo == intval($page)) echo '<span><font color=red>'.$pgNo.'</font></span>';
+                  else echo '<a href="?page='.$pgNo.'&action=reporterror">'.$pgNo.'</a>';
+              }
+              ?> <a href="?page=<?php echo ($page+1);?>&action=reporterror">下一页</a> <a href="?page=<?php echo $TotalPage;?>&action=reporterror">尾页</a>&nbsp;&nbsp;跳转
                 <input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>
                 &nbsp;&nbsp;
                 <input type="button" value="确 定" class="btn" onclick="location.href='?page='+ document.getElementById('skip').value +'&action=reporterror';"/></div></div>
@@ -214,7 +224,17 @@ $v_name=$row->v_name;
     
 	<input type="submit" value="全部删除" onClick="if(confirm('确定要删除全部吗')){newslistform.action='?action=deltotalcomment'}" class="rb1"/>
 	<input type="submit" value="审核评论" onClick="if(confirm('确定要审核评论吗')){newslistform.action='?action=checkcomment'}" class="rb1"/>
-    &nbsp;&nbsp;页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&action=comment">首页</a> <a href="?page=<?php echo ($page-1);?>&action=comment">上一页</a> <a href="?page=<?php echo ($page+1);?>&action=comment">下一页</a> <a href="?page=<?php echo $TotalPage;?>&action=comment">尾页</a>&nbsp;&nbsp;跳转
+页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&action=comment">首页</a> <a href="?page=<?php echo ($page-1);?>&action=comment">上一页</a> <?php
+              $pgLen = min(10, intval($TotalPage));
+              $pgBefore = intval(ceil($pgLen / 2) - 1);
+              if (intval($page) - $pgBefore < 1) { $pgBegin = 1; $pgEnd = $pgLen; }
+              elseif (intval($page) - $pgBefore + $pgLen > intval($TotalPage)) { $pgBegin = intval($TotalPage) - $pgLen + 1; $pgEnd = intval($TotalPage); }
+              else { $pgBegin = intval($page) - $pgBefore; $pgEnd = intval($page) - $pgBefore + $pgLen - 1; }
+              for ($pgNo = $pgBegin; $pgNo <= $pgEnd; $pgNo++) {
+                  if ($pgNo == intval($page)) echo '<span><font color=red>'.$pgNo.'</font></span>';
+                  else echo '<a href="?page='.$pgNo.'&action=comment">'.$pgNo.'</a>';
+              }
+              ?> <a href="?page=<?php echo ($page+1);?>&action=comment">下一页</a> <a href="?page=<?php echo $TotalPage;?>&action=comment">尾页</a>&nbsp;&nbsp;跳转
                 <input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>
                 &nbsp;&nbsp;
                 <input type="button" value="确 定" class="btn" onclick="location.href='?page='+ document.getElementById('skip').value +'&action=comment';"/></div></div>

@@ -26,6 +26,7 @@ if($action=="add")
 		exit();
 	}
 	$groupid = $groupid ? intval($groupid) : 2;
+	if(!in_array($groupid,array(1,2,3))) $groupid = 2;
 	$mpwd = md5($pwd);
 	$pwd = substr(md5($pwd),5,20);
 
@@ -55,6 +56,7 @@ elseif($action=="save")
 		$pwd = ",password='".substr(md5($pwd),5,20)."'";
 	}
 	$groupid = $groupid ? intval($groupid) : 2;
+	if(!in_array($groupid,array(1,2,3))) $groupid = 2;
 	$query = "Update `sea_admin` set name='$username',groupid='$groupid',state='$state' $pwd where id='$id'";
 	$dsql->ExecuteNoneQuery($query);
 	ShowMsg("成功更改一个帐户！","admin_manager.php");
@@ -85,6 +87,19 @@ elseif($action=="delall")
 	header("Location:admin_manager.php");
 	exit();
 }
+elseif($action=="savevcode")
+{
+	$v2 = (isset($_POST['vcode_open']) && $_POST['vcode_open']=="1") ? "1" : "0";
+	if(@file_put_contents("../data/admin/adminvcode.txt",$v2)===false)
+	{
+		ShowMsg("保存失败，请检查 data/admin/adminvcode.txt 文件是否可写！","admin_manager.php",0,3000);
+	}
+	else
+	{
+		ShowMsg("成功保存设置!","admin_manager.php");
+	}
+	exit();
+}
 else
 {
 	include(sea_ADMIN.'/templets/admin_manager.htm');
@@ -97,6 +112,8 @@ function getManagerLevel($groupid)
 		return "系统管理员";
 	}else if($groupid==2){
 		return "网站编辑员";
+	}else if($groupid==3){
+		return "分销系统管理员";
 	}else{
 		return "未知类型";
 	}

@@ -174,14 +174,14 @@ function cn_substr($str,$slen,$startdd=0)
 
 function GetCkVdValue()
 {
-	@session_start();
+	if(session_status()!==PHP_SESSION_ACTIVE){@session_start();}
 	return isset($_SESSION['sea_ckstr']) ? $_SESSION['sea_ckstr'] : '';
 }
 
 //php某些版本有Bug，不能在同一作用域中同时读session并改注销它，因此调用后需执行本函数
 function ResetVdValue()
 {
-	@session_start();
+	if(session_status()!==PHP_SESSION_ACTIVE){@session_start();}
 	$_SESSION['sea_ckstr'] = '';
 	$_SESSION['sea_ckstr_last'] = '';
 }
@@ -696,7 +696,8 @@ function makePageNumber($currentPage,$pagelistLen,$totalPages,$linkType,$current
 			break;
 			case "videolist":
 			global $action,$order,$type,$keyword,$v_state,$v_commend,$repeat,$topic,$playfrom,$downfrom,$etype,$empty,$rlen,$allrepeat,$v_recycled,$v_isunion,$jqtype,$area,$year,$yuyan,$letter,$commend,$ver,$tid,$v_ispsd,$v_ismoney;
-				$strPageNumber.="<a href='?page=".$pagenumber."&action=".$action."&order=".$order."&type=".$type."&etype=".$etype."&keyword=".$keyword."&v_state=".$v_state."&v_commend=".$v_commend."&repeat=".$repeat."&allrepeat=".$allrepeat."&topic=".$topic."&playfrom=".$playfrom."&downfrom=".$downfrom."&empty=".$empty."&rlen=".$rlen."&v_recycled=".$v_recycled."&v_isunion=".$v_isunion."&v_ismoney=".$v_ismoney."&v_ispsd=".$v_ispsd."&jqtype=".$jqtype."&area=".$area."&year=".$year."&yuyan=".$yuyan."&letter=".$letter."&commend=".$commend."&ver=".$ver."&tid=".$tid."'>".$pagenumber."</a>";
+			foreach(array('action','order','type','keyword','v_state','v_commend','repeat','topic','playfrom','downfrom','etype','empty','rlen','allrepeat','v_recycled','v_isunion','jqtype','area','year','yuyan','letter','commend','ver','tid','v_ispsd','v_ismoney') as $__pv){ if(!isset($$__pv)) $$__pv=''; }
+				$strPageNumber.="<a href='?page=".$pagenumber."&action=".$action."&order=".$order."&type=".$type."&etype=".$etype."&keyword=".urlencode($keyword)."&v_state=".$v_state."&v_commend=".$v_commend."&repeat=".$repeat."&allrepeat=".$allrepeat."&topic=".$topic."&playfrom=".$playfrom."&downfrom=".$downfrom."&empty=".$empty."&rlen=".$rlen."&v_recycled=".$v_recycled."&v_isunion=".$v_isunion."&v_ismoney=".$v_ismoney."&v_ispsd=".$v_ispsd."&jqtype=".$jqtype."&area=".$area."&year=".$year."&yuyan=".$yuyan."&letter=".$letter."&commend=".$commend."&ver=".$ver."&tid=".$tid."'>".$pagenumber."</a>";
 			break;
 			case "collectfilters":
 				$strPageNumber.="<a href='?action=filters&page=".$pagenumber."'>".$pagenumber."</a>";
@@ -815,6 +816,7 @@ function getPageLink($page=1,$pageListType='channel',$currentTypeId=0)
 		break;
 		
 	}
+	return '';
 	
 }
 
@@ -1561,7 +1563,8 @@ function getCache($p_cacheName){
 	global $cfg_cachemark;
 	$cacheFile=sea_ROOT.'/data/cache/'.$cfg_cachemark.$p_cacheName.'.inc';
 	if(file_exists($cacheFile)){
-		return unserialize(file_get_contents($cacheFile));
+		$cacheData = unserialize(file_get_contents($cacheFile));
+		return is_array($cacheData) ? $cacheData : array();
 	}else{
 		return array();
 	}
@@ -1700,7 +1703,7 @@ function RemoveXSS($val) {
    // now the only remaining whitespace attacks are \t, \n, and \r
 
    $ra1 = Array('_GET','_POST','_COOKIE','_REQUEST','if:','javascript', 'vbscript', 'expression', 'applet', 'meta', 'xml', 'blink', 'link', 'style', 'script', 'embed', 'object', 'iframe', 'frame', 'frameset', 'ilayer', 'layer', 'bgsound', 'title', 'base', 'eval', 'passthru', 'exec', 'assert', 'system', 'chroot', 'chgrp', 'chown', 'shell_exec', 'proc_open', 'ini_restore', 'dl', 'readlink', 'symlink', 'popen', 'stream_socket_server', 'pfsockopen', 'putenv', 'cmd','base64_decode','fopen','fputs','replace','input','contents');
-   $ra2 = Array('onabort', 'onactivate', 'onafterprint', 'onafterupdate', 'onbeforeactivate', 'onbeforecopy', 'onbeforecut', 'onbeforedeactivate', 'onbeforeeditfocus', 'onbeforepaste', 'onbeforeprint', 'onbeforeunload', 'onbeforeupdate', 'onblur', 'onbounce', 'oncellchange', 'onchange', 'onclick', 'oncontextmenu', 'oncontrolselect', 'oncopy', 'oncut', 'ondataavailable', 'ondatasetchanged', 'ondatasetcomplete', 'ondblclick', 'ondeactivate', 'ondrag', 'ondragend', 'ondragenter', 'ondragleave', 'ondragover', 'ondragstart', 'ondrop', 'onerror', 'onerrorupdate', 'onfilterchange', 'onfinish', 'onfocus', 'onfocusin', 'onfocusout', 'onhelp', 'onkeydown', 'onkeypress', 'onkeyup', 'onlayoutcomplete', 'onload', 'onlosecapture', 'onmousedown', 'onmouseenter', 'onmouseleave', 'onmousemove', 'onmouseout', 'onmouseover', 'onmouseup', 'onmousewheel', 'onmove', 'onmoveend', 'onmovestart', 'onpaste', 'onpropertychange', 'onreadystatechange', 'onreset', 'onresize', 'onresizeend', 'onresizestart', 'onrowenter', 'onrowexit', 'onrowsdelete', 'onrowsinserted', 'onscroll', 'onselect', 'onselectionchange', 'onselectstart', 'onstart', 'onstop', 'onsubmit', 'onunload');
+   $ra2 = Array('onabort', 'onactivate', 'onafterprint', 'onafterupdate', 'onbeforeactivate', 'onbeforecopy', 'onbeforecut', 'onbeforedeactivate', 'onbeforeeditfocus', 'onbeforepaste', 'onbeforeprint', 'onbeforeunload', 'onbeforeupdate', 'onbegin', 'onend', 'onrepeat', 'onblur', 'onbounce', 'oncellchange', 'onchange', 'onclick', 'oncontextmenu', 'oncontrolselect', 'oncopy', 'oncut', 'ondataavailable', 'ondatasetchanged', 'ondatasetcomplete', 'ondblclick', 'ondeactivate', 'ondrag', 'ondragend', 'ondragenter', 'ondragleave', 'ondragover', 'ondragstart', 'ondrop', 'onerror', 'onerrorupdate', 'onfilterchange', 'onfinish', 'onfocus', 'onfocusin', 'onfocusout', 'onhelp', 'onkeydown', 'onkeypress', 'onkeyup', 'onlayoutcomplete', 'onload', 'onlosecapture', 'onmousedown', 'onmouseenter', 'onmouseleave', 'onmousemove', 'onmouseout', 'onmouseover', 'onmouseup', 'onmousewheel', 'onmove', 'onmoveend', 'onmovestart', 'onpaste', 'onpropertychange', 'onreadystatechange', 'onreset', 'onresize', 'onresizeend', 'onresizestart', 'onrowenter', 'onrowexit', 'onrowsdelete', 'onrowsinserted', 'onscroll', 'onselect', 'onselectionchange', 'onselectstart', 'onstart', 'onstop', 'onsubmit', 'onunload');
    $ra = array_merge($ra1, $ra2);
     
    $found = true; // keep replacing as long as the previous round replaced something
@@ -1917,6 +1920,7 @@ function getNewsTypeKeywords($id,$tptype=1)
 			return $row->keyword;
 		}
 	}
+	return '';
 }
 
 function getNewsTypeDescription($id,$tptype=1)
@@ -1929,6 +1933,7 @@ function getNewsTypeDescription($id,$tptype=1)
 			return $row->description;
 		}
 	}
+	return '';
 }
 
 function getTypeDescription($id,$tptype=0)
@@ -2055,6 +2060,7 @@ function getUpId($id,$tptype=0)
 			return $row->upid;
 		}
 	}
+	return '';
 }
 
 function getHideTypeIDS($tptype=0)
@@ -2340,6 +2346,27 @@ function cget($url,$isref){
 	if($isref=='1'){return getRemoteContent($url);}else{return get($url);}
 }
 
+// DNS 解析失败时的兜底：PHP-FPM 等后台进程在部分 macOS 版本下 getaddrinfo 无法解析域名，
+// 而 libresolv（dns_get_record）仍可用，解析出 IP 后通过 CURLOPT_RESOLVE 直连。
+function curl_resolve_from_dns($url)
+{
+	$parts = @parse_url($url);
+	if(!is_array($parts) || empty($parts['host'])) return array();
+	$host = $parts['host'];
+	$scheme = isset($parts['scheme']) ? strtolower($parts['scheme']) : 'http';
+	$port = isset($parts['port']) ? intval($parts['port']) : ($scheme=='https' ? 443 : 80);
+	$records = @dns_get_record($host, DNS_A);
+	if(!is_array($records)) return array();
+	$resolve = array();
+	foreach($records as $record)
+	{
+		if(empty($record['ip'])) continue;
+		$resolve[] = $host.':'.$port.':'.$record['ip'];
+		if(count($resolve)>=2) break;
+	}
+	return $resolve;
+}
+
 function curl_get_contents($url,$conall=false,$timeout = 30) {
     $user_agent = "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/62.0.3202.94 Safari/537.36";
 	$curl = curl_init();                                         //初始化 curl
@@ -2355,6 +2382,15 @@ function curl_get_contents($url,$conall=false,$timeout = 30) {
 	curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, '0');        //不检查 证书中 SSL 加密算法是否存在
 	curl_setopt($curl, CURLOPT_ENCODING, '');	          //解决网页乱码问题
     $data = curl_exec($curl);
+	if($data===false && curl_errno($curl)==6)  //CURLE_COULDNT_RESOLVE_HOST
+	{
+		$resolve = curl_resolve_from_dns($url);
+		if(!empty($resolve))
+		{
+			curl_setopt($curl, CURLOPT_RESOLVE, $resolve);
+			$data = curl_exec($curl);
+		}
+	}
 	curl_close($curl);
     return $data;
 }
@@ -2536,6 +2572,7 @@ function getFileCache($cacheName)
 
 function getTypeText($id,$tptype=0)
 {
+	$str='';
 	$tlist=getTypeListsOnCache($tptype);
 	foreach($tlist as $row)
 	{
@@ -2583,6 +2620,7 @@ function loadFile($filePath)
 function getMenuArray($sId,$m,$type=0,$getall=false)
 {
 	$i=0;
+	$rsArray=array();
 	$tlist=getTypeListsOnCache($type);
 	if($m=="tid") $m="tid"; else $m="upid";
 	foreach($tlist as $row)
@@ -2764,6 +2802,7 @@ function getTypeEnName($tid)
 
 function getNewsTypeName($tid)
 {
+	$tname='';
 	$tlist=getTypeListsOnCache(1);
 	foreach($tlist as $row)
 	{
@@ -2834,9 +2873,10 @@ function getPageSize($str,$ptype)
 {
 	$labelRule = buildregx("{seacms:".$ptype."list(.*?)size=([0-9]+)(.*?)}","is");
 	preg_match_all($labelRule,$str,$pzar);
+	if(!isset($pzar[2][0])) return 10;
 	$getPageSize=trim(preg_replace("/[ \r\n\t\f]{1,}/"," ",$pzar[2][0]));
 	if(empty($getPageSize)) $getPageSize=10;
-	return $pzar[2][0];
+	return $getPageSize;
 }
 
 function ZgetPagesize($str,$ptype)
@@ -3107,7 +3147,7 @@ return preg_match(chgreg($reg),$p);
 function m_eregi($reg,$p)
 {
 $nreg=chgreg($reg)."i";
-return preg_match(chgreg($reg),$p);
+return preg_match($nreg,$p);
 }
 
 function m_ereg_replace($reg,$mix,$str)
@@ -3322,7 +3362,7 @@ function ResetFromSort($sData)
 
 function getUserAuth($id,$flag)
 {
-	@session_start();
+	if(session_status()!==PHP_SESSION_ACTIVE){@session_start();}
 	$usergroup=isset($_SESSION["sea_user_group"]) ? $_SESSION["sea_user_group"] : '';
 	if (empty($usergroup)) { $usergroup=1; } else { $usergroup=intval($usergroup);}
 	

@@ -1,7 +1,7 @@
 <?php 
 error_reporting(0);
 @set_time_limit(0);
-libxml_disable_entity_loader(true);
+// PHP 8.0+ 外部实体加载默认禁用，libxml_disable_entity_loader 已废弃，无需调用
 define('sea_ADMIN', preg_replace("|[/\\\]{1,}|",'/',dirname(__FILE__) ) );
 require_once(sea_ADMIN."/../include/common.php");
 require_once(sea_INC."/check.admin.php");
@@ -278,7 +278,10 @@ function cache_clear($dir) {
 
 function getFolderList($cDir)
 {
+	if(!is_dir($cDir)) return array();
 	$dh = dir($cDir);
+	if(!$dh) return array();
+	$f=array();
 	$k=0;
 	while($filename=$dh->read())
 	{
@@ -609,7 +612,7 @@ if($action=="list")
       </tr>
       <tr>
         <th colspan="4"> <ul class="ul">
-          <li><a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;url=<?php  echo $url;?>">全部</a></li>
+          <li><a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;url=<?php echo urlencode($url);?>">全部</a></li>
           
           <?php 
           	
@@ -636,7 +639,7 @@ if($action=="list")
 						$isbangding = "<font color='red'>未绑定</font>";
 					}
 					?>
-           <li><a href="?ac=list&amp;url=<?php  echo $var_url?>&amp;rid=<?php  echo $rid ?>&amp;t=<?php  echo $type_id?>" ><?php  echo $type_name; ?></a>&nbsp;&nbsp;<label id="bind_<?php  echo $rid ?>_<?php  echo $type_id ?>"><b><a href="#" onClick="setBindType('<?php  echo $rid ?>_<?php  echo $type_id ?>',0)"><?php  echo $isbangding ?></a></b></label></li>
+           <li><a href="?ac=list&amp;url=<?php echo urlencode($var_url)?>&amp;rid=<?php  echo $rid ?>&amp;t=<?php  echo $type_id?>" ><?php  echo $type_name; ?></a>&nbsp;&nbsp;<label id="bind_<?php  echo $rid ?>_<?php  echo $type_id ?>"><b><a href="#" onClick="setBindType('<?php  echo $rid ?>_<?php  echo $type_id ?>',0)"><?php  echo $isbangding ?></a></b></label></li>
                
                <?php 
 				}
@@ -660,7 +663,7 @@ if($action=="list")
 						$isbangding = "<font color='red'>未绑定</font>";
 					}
 					?>
-           <li><a href="?ac=list&amp;url=<?php  echo $var_url?>&amp;rid=<?php  echo $rid ?>&amp;t=<?php  echo $ty['id']?>" ><?php  echo $ty; ?></a>&nbsp;&nbsp;<label id="bind_<?php  echo $rid ?>_<?php  echo $ty['id'] ?>"><b><a href="#" onClick="setBindType('<?php  echo $rid ?>_<?php  echo $ty['id'] ?>',0)"><?php  echo $isbangding ?></a></b></label></li>
+           <li><a href="?ac=list&amp;url=<?php echo urlencode($var_url)?>&amp;rid=<?php  echo $rid ?>&amp;t=<?php  echo $ty['id']?>" ><?php  echo $ty; ?></a>&nbsp;&nbsp;<label id="bind_<?php  echo $rid ?>_<?php  echo $ty['id'] ?>"><b><a href="#" onClick="setBindType('<?php  echo $rid ?>_<?php  echo $ty['id'] ?>',0)"><?php  echo $isbangding ?></a></b></label></li>
                
                <?php 
 				}
@@ -675,8 +678,8 @@ if($action=="list")
           <div class="pages" style="margin:0">
           共 <?php  echo($totalcount)?> 条数据 每页 <?php  echo $pagesize; ?> 条 当前 <?php  echo $currentpage?>/<?php  echo $pagecount?> 
           页码
-          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=1&amp;url=<?php  echo $var_url?>">首页</a>
-          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($pg-1) ?>&amp;url=<?php  echo $var_url?>">上一页</a>
+          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=1&amp;url=<?php echo urlencode($var_url)?>">首页</a>
+          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($pg-1) ?>&amp;url=<?php echo urlencode($var_url)?>">上一页</a>
           <?php  
 		  	for($i=$pg-3;$i<($pg+4);$i++)
 			{
@@ -685,18 +688,18 @@ if($action=="list")
 				else{
 			
 		  ?>
-          <a href='?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($i) ?>&amp;url=<?php  echo $var_url?>'><?php  echo $i;?></a>
+          <a href='?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($i) ?>&amp;url=<?php echo urlencode($var_url)?>'><?php  echo $i;?></a>
           <?php 
 			}
 			}
 		  ?>
           
-          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($pg+1) ?>&amp;url=<?php  echo $var_url?>">下一页</a>
-          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($pagecount) ?>&amp;url=<?php  echo $var_url?>">尾页</a>&nbsp;&nbsp;
+          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($pg+1) ?>&amp;url=<?php echo urlencode($var_url)?>">下一页</a>
+          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($pagecount) ?>&amp;url=<?php echo urlencode($var_url)?>">尾页</a>&nbsp;&nbsp;
           跳转
             <input type="text" id="skip" value="" onKeyUp="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>
             &nbsp;&nbsp;
-            <input type="button" value="确定" class="btn" onClick="location.href='?ac=list&amp;rid=<?php  echo $rid;?>&amp;url=<?php  echo $var_url?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg='+$('skip').value;"/>
+            <input type="button" value="确定" class="btn" onClick="location.href='?ac=list&amp;rid=<?php  echo $rid;?>&amp;url=<?php echo urlencode($var_url)?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg='+$('skip').value;"/>
           </div>
         </div>
         </th>
@@ -714,10 +717,10 @@ if($action=="list")
           &nbsp;
           <input type="button" class="btn" style="width:45px" onClick="$('choose').submit();" value="采集"/>
           &nbsp;
-          <a onClick="ajaxFunction('?ac=day&amp;url=<?php  echo $var_url?>&rid=<?php  echo $rid;?>&t=<?php  echo $t;?>&h=24&backurl='+encodeURIComponent('admin_reslib2.php?password=<?php  echo $ukey ?>&ac=list&amp;url=<?php  echo $var_url?>&rid=<?php  echo $rid;?>'))" href="#" >
+          <a onClick="ajaxFunction('?ac=day&amp;url=<?php echo urlencode($var_url)?>&rid=<?php  echo $rid;?>&t=<?php  echo $t;?>&h=24&backurl='+encodeURIComponent('admin_reslib2.php?password=<?php  echo $ukey ?>&ac=list&amp;url=<?php echo urlencode($var_url)?>&rid=<?php  echo $rid;?>'))" href="#" >
           <div class="btn" style="display:inline;width:65px;text-align:center;">采集当天</div></a>
           &nbsp;
-          <a onClick="ajaxFunction('?ac=type&amp;url=<?php  echo $var_url?>&rid=<?php  echo $rid;?>&t=<?php  echo $t;?>&backurl='+encodeURIComponent('admin_reslib2.php?password=<?php  echo $ukey ?>&ac=list&amp;url=<?php  echo $var_url?>&rid=<?php  echo $rid;?>'))" href="#" >
+          <a onClick="ajaxFunction('?ac=type&amp;url=<?php echo urlencode($var_url)?>&rid=<?php  echo $rid;?>&t=<?php  echo $t;?>&backurl='+encodeURIComponent('admin_reslib2.php?password=<?php  echo $ukey ?>&ac=list&amp;url=<?php echo urlencode($var_url)?>&rid=<?php  echo $rid;?>'))" href="#" >
           <div class="btn" style="<?php  if($t<1){ ?>display:none;<?php  }else{?>display:inline;<?php  }?>width:65px;text-align:center;">一键采集该分类</div></a>
           &nbsp;
           <input type="button" class="btn" style="width:65px" onClick="location.reload()" value="刷新网页"/>
@@ -726,7 +729,7 @@ if($action=="list")
           &nbsp;
           <input type="submit" class="btn" name="submit" value="搜 索" />
           &nbsp;
-          <select name="select" onChange="location.href='?ac=list&amp;url=<?php  echo $var_url?>&rid=<?php  echo $rid;?>&t='+this.options[this.selectedIndex].value+'&h=&pg=&wd='">
+          <select name="select" onChange="location.href='?ac=list&amp;url=<?php echo urlencode($var_url)?>&rid=<?php  echo $rid;?>&t='+this.options[this.selectedIndex].value+'&h=&pg=&wd='">
            <option value="">按分类查看</option>
            <?php 
 			// 根据数据格式显示分类选项
@@ -843,8 +846,8 @@ if($action=="list")
           <div class="pages" style="margin:0">
           共 <?php  echo($totalcount)?> 条数据 每页 <?php  echo $pagesize; ?> 条 当前 <?php  echo $currentpage?>/<?php  echo $pagecount?> 
           页码
-          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=1&amp;url=<?php  echo $var_url?>">首页</a>
-          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($pg-1) ?>&amp;url=<?php  echo $var_url?>">上一页</a>
+          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=1&amp;url=<?php echo urlencode($var_url)?>">首页</a>
+          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($pg-1) ?>&amp;url=<?php echo urlencode($var_url)?>">上一页</a>
           <?php  
 		  	for($i=$pg-3;$i<($pg+4);$i++)
 			{
@@ -853,18 +856,18 @@ if($action=="list")
 				else{
 			
 		  ?>
-          <a href='?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($i) ?>&amp;url=<?php  echo $var_url?>'><?php  echo $i;?></a>
+          <a href='?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($i) ?>&amp;url=<?php echo urlencode($var_url)?>'><?php  echo $i;?></a>
           <?php 
 			}
 			}
 		  ?>
           
-          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;url=<?php  echo $var_url?>&amp;pg=<?php  echo ($pg+1) ?>">下一页</a>
-          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;url=<?php  echo $var_url?>&amp;pg=<?php  echo ($pagecount) ?>">尾页</a>&nbsp;&nbsp;
+          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;url=<?php echo urlencode($var_url)?>&amp;pg=<?php  echo ($pg+1) ?>">下一页</a>
+          <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;url=<?php echo urlencode($var_url)?>&amp;pg=<?php  echo ($pagecount) ?>">尾页</a>&nbsp;&nbsp;
           跳转
             <input type="text" id="skip2" value="" onKeyUp="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>
             &nbsp;&nbsp;
-            <input type="button" value="确定" class="btn" onClick="location.href='?ac=list&amp;rid=<?php  echo $rid;?>&amp;url=<?php  echo $var_url?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg='+$('skip2').value;"/>
+            <input type="button" value="确定" class="btn" onClick="location.href='?ac=list&amp;rid=<?php  echo $rid;?>&amp;url=<?php echo urlencode($var_url)?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg='+$('skip2').value;"/>
           </div>
         </div></td>
     </tr>

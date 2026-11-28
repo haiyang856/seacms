@@ -98,7 +98,7 @@ function hide(){
 ?>
 	<tr>
 		<td colspan="6"><div class="cuspages"><div class="pages"><label>全选<input type="checkbox" name="chkall" id="chkall" class="checkbox" onclick="checkAll(this.checked,'input','id[]')" /></label><label>反选<input type="checkbox" name="chkothers" id="chkothers" class="checkbox" onclick="checkOthers('input','id[]')" /></label><input type="submit" value="批量删除" onclick="if(confirm('确定要删除吗')){this.form.action='?action=filtersdelall';}else{return false}" class="btn"/>
-&nbsp;页次：<?php echo $page;?>/<?php echo $TotalPage;?>  每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?action=filters&page=1">首页</a> <a href="?action=filters&page=<?php echo ($page-1);?>">上一页</a> 
+页次：<?php echo $page;?>/<?php echo $TotalPage;?>  每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?action=filters&page=1">首页</a> <a href="?action=filters&page=<?php echo ($page-1);?>">上一页</a> 
 <?php echo makePageNumber($page, 10, $TotalPage, "collectfilters");?>
 <a href="?action=filters&page=<?php echo ($page+1);?>">下一页</a> <a href="?action=filters&page=<?php echo $TotalPage;?>">尾页</a>&nbsp;&nbsp;跳转<input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>&nbsp;&nbsp;<input type="button" value="确 定" class="btn" onclick="location.href='?action=filters&page='+document.getElementById('skip').value+'';"/></div></div></td>
 

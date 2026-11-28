@@ -8,6 +8,7 @@ if (!defined('sea_INC')) {
 
 //取消单个收藏
 if ($member_action == 'cancelfav') {
+    member_csrf_check(true);
     $id = intval($id ?? 0);
     if ($id > 0) {
         $dsql->ExecuteNoneQuery("delete from sea_favorite where id=$id and uid=$uid");
@@ -18,6 +19,7 @@ if ($member_action == 'cancelfav') {
 
 //批量取消收藏
 if ($member_action == 'cancelfavs') {
+    member_csrf_check();
     $fid = isset($_POST['fid']) && is_array($_POST['fid']) ? $_POST['fid'] : array();
     if (empty($fid)) {
         ShowMsg("请选择要取消收藏的视频", 'index.php?action=favorite');

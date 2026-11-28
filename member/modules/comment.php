@@ -8,6 +8,7 @@ if (!defined('sea_INC')) {
 
 //删除评论
 if ($member_action == 'del_pl') {
+    member_csrf_check(true);
     $id = intval($id ?? 0);
     $vid = intval($vid ?? 0);
     $itype = intval($itype ?? 0);

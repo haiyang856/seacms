@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+	<head>
+		<title>{seacms:sitename} - 领先的娱乐资讯网站</title>
+		<meta name="keywords" content="明星走光,隐私,婚外,结婚,丑闻,艳星,传闻,爆料" />
+		<meta name="description" content="本站是国内娱乐资讯网站，致力于报道全方位的娱乐资讯，提供最权威的中国娱乐资讯。" />
+{seacms:load include.html}
+	</head>
+	<body>
+		{seacms:top}
+		<script>var element = document.getElementById("zx");if(element){element.className += " active";}</script>
+		<div class="container">
+			<div class="row">
+				{seacms:load newshead.html}
+
+				<div class="col-xs-1">
+					<!-- 推荐资讯 -->
+					<div class="myui-panel myui-panel-bg clearfix">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_hd">
+								<div class="myui-panel__head active bottom-line clearfix">
+									<h3 class="title">推荐资讯</h3>
+								</div>
+							</div>
+							<div class="myui-panel_bd clearfix">
+								<ul class="myui-vodlist__text news-text-list col-pd clearfix">
+									{seacms:newslist num=5 type=all order=dayhit}
+									<li>
+										<a href="[newslist:link]" title="[newslist:name]">
+											<span class="text">[newslist:name]</span>
+											<span class="date">[newslist:time style=yyyy-mm-dd]</span>
+										</a>
+									</li>
+									{/seacms:newslist}
+								</ul>
+							</div>
+						</div>
+					</div>
+
+					<!-- 最新资讯 -->
+					<div class="myui-panel myui-panel-bg clearfix">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_hd">
+								<div class="myui-panel__head active bottom-line clearfix">
+									<h3 class="title">最新资讯</h3>
+								</div>
+							</div>
+							<div class="myui-panel_bd clearfix">
+								<ul class="myui-vodlist__text news-text-list col-pd clearfix">
+									{seacms:newslist num=10 type=all order=time}
+									<li>
+										<a href="[newslist:link]" title="[newslist:name]">
+											<span class="text">[newslist:name]</span>
+											<span class="date">[newslist:time style=yyyy-mm-dd]</span>
+										</a>
+									</li>
+									{/seacms:newslist}
+								</ul>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+		{seacms:foot}
+	</body>
+</html>

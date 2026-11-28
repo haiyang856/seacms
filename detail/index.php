@@ -55,10 +55,10 @@ function echoContent($vId)
 		if(chkFileCache($cacheName)){
 			$content = getFileCache($cacheName);
 		}else{
-			$content = parseContentPart($contentTemplatePath,$currentTypeId,$vtag);
+			$content = parseContentPart($contentTemplatePath,$currentTypeId,$vtag,$vId);
 		}
 	}else{
-			$content = parseContentPart($contentTemplatePath,$currentTypeId,$vtag);
+			$content = parseContentPart($contentTemplatePath,$currentTypeId,$vtag,$vId);
 	}
 	$content=$mainClassObj->parsePlayList($content,$vId,$vType,date('Y-n',$row['v_addtime']),$row['v_enname'],$row['v_playdata'],'play');
 	$content=$mainClassObj->parsePlayList($content,$vId,$vType,date('Y-n',$row['v_addtime']),$row['v_enname'],$row['v_downdata'],'down');
@@ -115,7 +115,7 @@ function echoContent($vId)
 	$content=str_replace("{playpage:diggnum}",$row['v_digg'],$content);
 	$content=str_replace("{playpage:scorenum}",$row['v_score'],$content);
 	$content=str_replace("{playpage:scorenumer}",$row['v_scorenum'],$content);
-	$score=number_format($row['v_score']/$row['v_scorenum'],1);
+	$score=$row['v_scorenum']>0?number_format($row['v_score']/$row['v_scorenum'],1):'0.0';
 	$content=str_replace("{playpage:score}",$score,$content);
 	$content=str_replace("{playpage:treadnum}",$row['v_tread'],$content);
 	$content=str_replace("{playpage:nolinkkeywords}",$row['v_tags'],$content);
@@ -191,6 +191,11 @@ function echoContent($vId)
 	$v_des=doPseudo($v_des, $vId);
 	$content=str_replace("{playpage:actor}",getKeywordsList($v_actor,"&nbsp;&nbsp;"),$content);
 	$content=str_replace("{playpage:director}",getKeywordsList($row['v_director'],"&nbsp;&nbsp;"),$content);
+	$content=$mainClassObj->parseCreditsList($content,$row);
+	$content=$mainClassObj->parseEpisodeList($content,$row);
+	$content=$mainClassObj->parseRoleList($content,$row);
+	$content=$mainClassObj->parseCastList($content,$row);
+	$content=$mainClassObj->parseCurrentEpisode($content,$row,-1);
 	$content=str_replace("{playpage:tags}",getTagsList($v_tags,"&nbsp;&nbsp;"),$content);
 	$content=str_replace("{playpage:nolinkactor}",$v_actor,$content);
 	$content=str_replace("{playpage:nolinkdirector}",$row['v_director'],$content);
@@ -219,7 +224,7 @@ function echoContent($vId)
 	echo str_replace("{seacms:runinfo}",getRunTime($t1),$content) ;
 }
 
-function parseContentPart($templatePath,$currentTypeId,$vtag)
+function parseContentPart($templatePath,$currentTypeId,$vtag,$vId=0)
 {
 	global $mainClassObj;
 	$content=loadFile(sea_ROOT.$templatePath);
@@ -233,6 +238,8 @@ function parseContentPart($templatePath,$currentTypeId,$vtag)
 	$content=$mainClassObj->parseAreaList($content);
 	$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 	$content=$mainClassObj->parseNewsList($content,$currentTypeId,$vtag,'');
+	$content=$mainClassObj->parseCommentList($content,$vId);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	return $content;
 }

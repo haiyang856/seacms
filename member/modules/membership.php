@@ -8,6 +8,7 @@ if (!defined('sea_INC')) {
 
 //购买会员组
 if ($member_action == 'hyz') {
+    member_csrf_check(true);
     $gidBuy = intval($gid ?? 0);
     if (empty($gidBuy)) {
         ShowMsg("请选择要购买的会员组", "index.php?action=cc");

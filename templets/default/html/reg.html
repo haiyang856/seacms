@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+	<title>用户注册 - {seacms:sitename}</title>
+	<meta name="keywords" content="用户注册,{seacms:sitename}" />
+	<meta name="description" content="注册 {seacms:sitename} 会员账号。" />
+	{seacms:load include.html}
+</head>
+<body>
+	{seacms:top}
+	<div class="container">
+		<div class="row">
+			<div class="col-xs-1">
+				<div class="myui-login__form clearfix">
+					<div class="myui-panel myui-panel-bg clearfix">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_bd">
+								<div class="head text-center">
+									<a href="/"><img class="img-responsive" src="images/img/logo_s.png" alt="{seacms:sitename}" style="max-width:64px;margin-bottom:12px;" /></a>
+									<h5>注册新账号</h5>
+									<p class="text-muted font-12 margin-0">注册即可收藏影片、发表评论并同步观看记录</p>
+								</div>
+								<form id="f_Activation" action="{register:action}" method="post">
+									<ul class="input-list">
+										<li><input type="text" name="m_user" id="m_user" autofocus autocomplete="username" class="form-control" placeholder="用户名" /></li>
+										<li><input type="password" name="m_pwd" id="m_pwd" autocomplete="new-password" class="form-control" placeholder="密码" /></li>
+										<li><input type="password" name="m_pwd2" id="m_pwd2" autocomplete="new-password" class="form-control" placeholder="确认密码" /></li>
+										<li><input type="email" name="email" id="email" autocomplete="email" class="form-control" placeholder="邮箱地址" /></li>
+										{if:{register:ref}==1}
+										<li><input type="text" name="ref" id="ref" maxlength="16" autocomplete="off" class="form-control" placeholder="邀请码（选填）" style="text-transform:uppercase;" value="{register:refvalue}" /></li>
+										{end if}
+										<li><input type="tel" name="phone" id="sea_phone" maxlength="11" inputmode="tel" autocomplete="tel" class="form-control" placeholder="手机号（选填）" /></li>
+										{if:{register:sms}==1}
+										<li class="mt-code-row">
+											<input type="text" name="sms_code" maxlength="6" class="form-control" placeholder="6 位短信验证码" style="flex:1;" />
+											<button type="button" class="btn btn-default" style="white-space:nowrap;" onclick="seaSendCode('sms',this)">获取短信码</button>
+										</li>
+										{end if}
+										{if:{register:mail}==1}
+										<li class="mt-code-row">
+											<input type="text" name="email_code" maxlength="6" class="form-control" placeholder="6 位邮件验证码" style="flex:1;" />
+											<button type="button" class="btn btn-default" style="white-space:nowrap;" onclick="seaSendCode('email',this)">获取邮件码</button>
+										</li>
+										{end if}
+										{if:{register:captcha}==1}
+										<li>
+											<img id="vdimgck" src="../include/vdimgck.php" alt="看不清？点击更换" class="pull-right" style="width:120px;height:40px;cursor:pointer;" onClick="this.src='../include/vdimgck.php?'+Math.random()" />
+											<input type="text" name="validate" id="vdcode" maxlength="6" placeholder="验证码" style="width:calc(100% - 136px);text-transform:uppercase;" class="form-control" />
+										</li>
+										{end if}
+										<li><input type="submit" value="注册" class="btn btn-block btn-warning" /></li>
+										<li class="text-center"><a class="text-muted" href="{register:loginurl}">已有账号，直接登录？</a></li>
+									</ul>
+								</form>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+{if:{register:verify}==1}
+<script>
+function seaSendCode(channel, btn) {
+    var f = document.getElementById('f_Activation');
+    if (!f) { return; }
+    var phone = f.phone ? f.phone.value : '';
+    var mail = f.email ? f.email.value : '';
+    var target = channel === 'sms' ? phone : mail;
+    var vd = f.validate ? f.validate.value : '';
+    if (!target) { alert(channel === 'sms' ? '请先填写手机号' : '请先填写邮箱'); return; }
+    if (!vd) { alert('请先填写图形验证码'); return; }
+    var old = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '发送中...';
+    var body = 'scene=register&channel=' + encodeURIComponent(channel)
+        + '&target=' + encodeURIComponent(target)
+        + '&validate=' + encodeURIComponent(vd);
+    fetch('sendcode.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: body
+    }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.code === 0) {
+            var n = (d.data && d.data.interval) ? d.data.interval : 60;
+            btn.innerHTML = n + 's 后重发';
+            var timer = setInterval(function () {
+                n--;
+                if (n <= 0) { clearInterval(timer); btn.disabled = false; btn.innerHTML = old; }
+                else { btn.innerHTML = n + 's 后重发'; }
+            }, 1000);
+            var img = document.getElementById('vdimgck');
+            if (img) { img.src = '../include/vdimgck.php?' + Math.random(); }
+            if (f.validate) { f.validate.value = ''; }
+            alert('验证码已发送');
+        } else {
+            btn.disabled = false;
+            btn.innerHTML = old;
+            alert(d.msg || '发送失败');
+        }
+    }).catch(function () {
+        btn.disabled = false;
+        btn.innerHTML = old;
+        alert('网络错误，请重试');
+    });
+}
+</script>
+{end if}
+	{seacms:foot}
+</body>
+</html>

@@ -1,5 +1,5 @@
 <?php
-@session_start();
+if(session_status()!==PHP_SESSION_ACTIVE){@session_start();}
 if (! defined ( 'sea_INC' )) {
 	exit ( "Request Error!" );
 }
@@ -1194,7 +1194,7 @@ class MainClass_Template {
 								$loopstrVlistNew = str_replace ( $matchfieldvalue, $row->n_scorenum, $loopstrVlistNew );
 								break;
 							case "score" :
-								$score = number_format ( $row->n_score / $row->n_scorenum, 1 );
+								$score = $row->n_scorenum > 0 ? number_format ( $row->n_score / $row->n_scorenum, 1 ) : '0.0';
 								$loopstrVlistNew = str_replace ( $matchfieldvalue, $score, $loopstrVlistNew );
 								break;
 						}
@@ -1831,7 +1831,7 @@ class MainClass_Template {
 								$loopstrVlistNew = str_replace ( $matchfieldvalue, $row->v_scorenum, $loopstrVlistNew );
 								break;
 							case "score" :
-								$score = number_format ( $row->v_score / $row->v_scorenum, 1 );
+								$score = $row->v_scorenum > 0 ? number_format ( $row->v_score / $row->v_scorenum, 1 ) : '0.0';
 								$loopstrVlistNew = str_replace ( $matchfieldvalue, $score, $loopstrVlistNew );
 								break;
 							case "from" :
@@ -1899,7 +1899,7 @@ class MainClass_Template {
 			$attrStr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $ar [1] [$m] ) );
 			$loopstrChannel = $ar [2] [$m];
 			$attrDictionary = $this->parseAttr ( $attrStr );
-			$vsize = empty ( $attrDictionary ["size"] ) ? 12 : intval ( $attrDictionary ["size"] );
+			$vsize = empty ( $attrDictionary ["size"] ) ? 12 : max ( 1, intval ( $attrDictionary ["size"] ) );
 			$vorder = empty ( $attrDictionary ["order"] ) ? "time" : $attrDictionary ["order"];
 			unset ( $attrDictionary );
 			if (intval ( $currentPage ) > intval ( $TotalPage ))
@@ -2386,7 +2386,7 @@ class MainClass_Template {
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $row->v_scorenum, $loopstrChannelNew );
 								break;
 							case "score" :
-								$score = number_format ( $row->v_score / $row->v_scorenum, 1 );
+								$score = $row->v_scorenum > 0 ? number_format ( $row->v_score / $row->v_scorenum, 1 ) : '0.0';
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $score, $loopstrChannelNew );
 								break;
 							case "keyword" :
@@ -2465,7 +2465,7 @@ class MainClass_Template {
 			$attrStr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $ar [1] [$m] ) );
 			$loopstrChannel = $ar [2] [$m];
 			$attrDictionary = $this->parseAttr ( $attrStr );
-			$vsize = empty ( $attrDictionary ["size"] ) ? 12 : intval ( $attrDictionary ["size"] );
+			$vsize = empty ( $attrDictionary ["size"] ) ? 12 : max ( 1, intval ( $attrDictionary ["size"] ) );
 			$vorder = empty ( $attrDictionary ["order"] ) ? "time" : $attrDictionary ["order"];
 			if (intval ( $currentPage ) > intval ( $totalPages ))
 				$currentPage = $totalPages;
@@ -2662,7 +2662,7 @@ class MainClass_Template {
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $row->n_digg, $loopstrChannelNew );
 								break;
 							case "score" :
-								$score = number_format ( $row->n_score / $row->n_scorenum, 1 );
+								$score = $row->n_scorenum > 0 ? number_format ( $row->n_score / $row->n_scorenum, 1 ) : '0.0';
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $score, $loopstrChannelNew );
 								break;
 							case "tread" :
@@ -2989,7 +2989,7 @@ class MainClass_Template {
 				$attrStr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $ar [1] [$m] ) );
 				$loopstrTopiclist = $ar [2] [$m];
 				$attrDictionary = $this->parseAttr ( $attrStr );
-				$vsize = empty ( $attrDictionary ["size"] ) ? 12 : $attrDictionary ["size"];
+				$vsize = empty ( $attrDictionary ["size"] ) ? 12 : max ( 1, intval ( $attrDictionary ["size"] ) );
 				unset ( $attrDictionary );
 				$cquery = "Select count(*) as dd From `sea_topic`";
 				$row = $this->dsql->GetOne ( $cquery );
@@ -3017,6 +3017,7 @@ class MainClass_Template {
 						}
 						unset ( $rowr );
 					}
+					$loopstrTotal = "";
 				}
 				$labelRuleField = buildregx ( "\[topicindexlist:(.*?)\]", "is" );
 				preg_match_all ( $labelRuleField, $content, $lar );
@@ -3908,140 +3909,1674 @@ class MainClass_Template {
 			return $content;
 		}
 	}
-	function parseCommentList($content, $vId, $currentPage, $totalPages, $pageListType, $type = 0) {
-		$attrDictionary = array ();
-		$labelRule = buildregx ( "{seacms:" . $pageListType . "list(.*?)}(.*?){/seacms:" . $pageListType . "list}", "is" );
-		$labelRuleField = "\[" . $pageListType . "list:(.*?)\]";
-		$labelRulePagelist = "\[" . $pageListType . "list:pagenumber(.*?)\]";
+	function parseCommentList($content, $currentVid = 0) {
+		if (strpos ( $content, '{seacms:commentlist' ) === false) {
+			return $content;
+		}
+		global $cfg_issqlcache, $cfg_runmode, $id, $vid;
+		$labelRule = buildregx ( "{seacms:commentlist(.*?)}(.*?){/seacms:commentlist}", "is" );
 		preg_match_all ( $labelRule, $content, $ar );
 		$arlen = count ( $ar [1] );
+		$labelRuleField = buildregx ( "\[commentlist:(.*?)\]", "is" );
+		$videoTagMap = array (
+			'vname' => 'v_name', 'venname' => 'v_enname', 'vcolor' => 'v_color', 'vcolorname' => 'v_color',
+			'vstate' => 'v_state', 'vpublishyear' => 'v_publishyear', 'varea' => 'v_publisharea',
+			'vlang' => 'v_lang', 'vletter' => 'v_letter', 'vnote' => 'v_note', 'vactor' => 'v_actor',
+			'vnolinkactor' => 'v_actor', 'vdirector' => 'v_director', 'vnickname' => 'v_nickname',
+			'vtags' => 'v_tags', 'vnolinktags' => 'v_tags', 'vjq' => 'v_jq', 'vnolinkjq' => 'v_jq',
+			'vextratype' => 'v_extratype', 'vpic' => 'v_pic', 'vspic' => 'v_spic', 'vgpic' => 'v_gpic',
+			'vhit' => 'v_hit', 'vdayhit' => 'v_dayhit', 'vweekhit' => 'v_weekhit', 'vmonthhit' => 'v_monthhit',
+			'vmoney' => 'v_money', 'vvip' => 'v_vip', 'vrank' => 'v_rank', 'vdigg' => 'v_digg',
+			'vtread' => 'v_tread', 'vcommend' => 'v_commend', 'vwrong' => 'v_wrong', 'vismake' => 'v_ismake',
+			'visunion' => 'v_isunion', 'vtopic' => 'v_topic', 'vaddtime' => 'v_addtime', 'vscore' => 'v_score',
+			'vscorenum' => 'v_scorenum', 'vdouban' => 'v_douban', 'vmtime' => 'v_mtime', 'vimdb' => 'v_imdb',
+			'vtvs' => 'v_tvs', 'vcompany' => 'v_company', 'vreweek' => 'v_reweek', 'vodlen' => 'v_len',
+			'vodtotal' => 'v_total', 'vver' => 'v_ver', 'vpsd' => 'v_psd', 'vlongtxt' => 'v_longtxt',
+			'vpush' => 'v_push', 'vtry' => 'v_try', 'vai' => 'v_ai', 'vtypeid' => 'tid'
+		);
+		$videoDerived = array ( 'vlink', 'vplaylink', 'vtypename', 'vtypelink', 'vdes', 'vfrom', 'vplnum', 'vscnum' );
+		$newsTagMap = array (
+			'ntitle' => 'n_title', 'nentitle' => 'n_entitle', 'ncolor' => 'n_color', 'ncolorname' => 'n_color',
+			'npic' => 'n_pic', 'nspic' => 'n_spic', 'ngpic' => 'n_gpic', 'nhit' => 'n_hit', 'nmoney' => 'n_money',
+			'nrank' => 'n_rank', 'ndigg' => 'n_digg', 'ntread' => 'n_tread', 'ncommend' => 'n_commend',
+			'nauthor' => 'n_author', 'naddtime' => 'n_addtime', 'nnote' => 'n_note', 'nletter' => 'n_letter',
+			'nisunion' => 'n_isunion', 'noutline' => 'n_outline', 'nkeyword' => 'n_keyword', 'nfrom' => 'n_from',
+			'nscore' => 'n_score', 'nscorenum' => 'n_scorenum', 'ncontent' => 'n_content', 'ntypeid' => 'tid'
+		);
+		$newsDerived = array ( 'nlink', 'ntypename', 'ntypelink', 'ndes' );
 		for($m = 0; $m < $arlen; $m ++) {
 			$attrStr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $ar [1] [$m] ) );
-			$loopstrcomment = $ar [2] [$m];
+			$loopstrComment = $ar [2] [$m];
 			$attrDictionary = $this->parseAttr ( $attrStr );
-			$vsize = empty ( $attrDictionary ["size"] ) ? 12 : intval ( $attrDictionary ["size"] );
-			$vorder = empty ( $attrDictionary ["order"] ) ? "time" : $attrDictionary ["order"];
+			$vnum = empty ( $attrDictionary ["num"] ) ? 10 : intval ( $attrDictionary ["num"] );
+			if ($vnum < 1)
+				$vnum = 10;
+			if ($vnum > 100)
+				$vnum = 100;
+			$vstart = empty ( $attrDictionary ["start"] ) ? 0 : intval ( $attrDictionary ["start"] ) - 1;
+			if ($vstart < 0)
+				$vstart = 0;
+			$vorder = empty ( $attrDictionary ["order"] ) ? "time" : trim ( $attrDictionary ["order"] );
+			$vtype = empty ( $attrDictionary ["type"] ) ? "video" : trim ( $attrDictionary ["type"] );
+			$vvid = isset ( $attrDictionary ["vid"] ) ? trim ( $attrDictionary ["vid"] ) : "";
+			$vuid = isset ( $attrDictionary ["uid"] ) ? intval ( $attrDictionary ["uid"] ) : 0;
+			$vusername = isset ( $attrDictionary ["username"] ) ? trim ( $attrDictionary ["username"] ) : "";
+			$vreply = isset ( $attrDictionary ["reply"] ) ? trim ( $attrDictionary ["reply"] ) : "all";
+			$vtime = isset ( $attrDictionary ["time"] ) ? trim ( $attrDictionary ["time"] ) : "";
+			$vpage = isset ( $attrDictionary ["page"] ) ? intval ( $attrDictionary ["page"] ) : 0;
+			$vpagesize = isset ( $attrDictionary ["pagesize"] ) ? intval ( $attrDictionary ["pagesize"] ) : 12;
 			unset ( $attrDictionary );
-			$limitstart = ($currentPage - 1) * $vsize;
-			$row = $vsize;
+			$forceEmpty = false;
+			if (strtolower ( $vvid ) == "current") {
+				if (intval ( $currentVid ) > 0) {
+					$vvid = intval ( $currentVid );
+				} elseif (isset ( $id ) && intval ( $id ) > 0) {
+					$vvid = intval ( $id );
+				} elseif (isset ( $vid ) && intval ( $vid ) > 0) {
+					$vvid = intval ( $vid );
+				} elseif (isset ( $GLOBALS ['zid'] ) && intval ( $GLOBALS ['zid'] ) > 0) {
+					$vvid = intval ( $GLOBALS ['zid'] );
+				} else {
+					$vvid = "";
+					$forceEmpty = true;
+				}
+			}
+			if ($vpage > 0) {
+				if ($vpage < 1)
+					$vpage = 1;
+				if ($vpagesize < 1)
+					$vpagesize = 12;
+				if ($vpagesize > 100)
+					$vpagesize = 100;
+				$vnum = $vpagesize;
+				$vstart = ($vpage - 1) * $vpagesize;
+			}
+			$orderStr = " order by c.dtime desc";
 			switch ($vorder) {
 				case "id" :
-					$orderStr = " order by id desc";
+					$orderStr = " order by c.id desc";
+					break;
+				case "idasc" :
+					$orderStr = " order by c.id asc";
+					break;
+				case "timeasc" :
+					$orderStr = " order by c.dtime asc";
+					break;
+				case "agree" :
+				case "hot" :
+					$orderStr = " order by c.agree desc";
+					break;
+				case "agreeasc" :
+					$orderStr = " order by c.agree asc";
+					break;
+				case "anti" :
+					$orderStr = " order by c.anti desc";
+					break;
+				case "antiasc" :
+					$orderStr = " order by c.anti asc";
+					break;
+				case "random" :
+					$orderStr = " order by rand()";
 					break;
 				case "time" :
-					$orderStr = " order by dtime desc";
+				default :
+					$orderStr = " order by c.dtime desc";
+			}
+			$typeVal = 0;
+			if ($vtype == "news" || $vtype === "1")
+				$typeVal = 1;
+			$whereType = " and c.m_type=" . $typeVal;
+			$whereStr = " where c.ischeck=1" . $whereType;
+			if ($vvid !== "") {
+				$vidArray = array ();
+				foreach ( explode ( ",", $vvid ) as $vidItem ) {
+					$vidItem = intval ( $vidItem );
+					if ($vidItem > 0)
+						$vidArray [] = $vidItem;
+				}
+				if (count ( $vidArray ) > 0) {
+					$whereStr .= " and c.v_id in (" . implode ( ",", $vidArray ) . ")";
+				} else {
+					$forceEmpty = true;
+				}
+			}
+			if ($vuid > 0)
+				$whereStr .= " and c.uid=" . $vuid;
+			if ($vusername !== "")
+				$whereStr .= " and c.username='" . addslashes ( $vusername ) . "'";
+			if ($vreply === "0") {
+				$whereStr .= " and c.reply=0";
+			} elseif ($vreply === "1") {
+				$whereStr .= " and c.reply>0";
+			}
+			switch (trim ( $vtime )) {
+				case "day" :
+					$ntime = gmmktime ( 0, 0, 0, gmdate ( 'm' ), gmdate ( 'd' ), gmdate ( 'Y' ) );
+					$whereStr .= " and c.dtime>" . ($ntime - 86400);
+					break;
+				case "week" :
+					$ntime = gmmktime ( 0, 0, 0, gmdate ( 'm' ), gmdate ( 'd' ), gmdate ( 'Y' ) );
+					$whereStr .= " and c.dtime>" . ($ntime - 7 * 86400);
+					break;
+				case "month" :
+					$ntime = gmmktime ( 0, 0, 0, gmdate ( 'm' ), gmdate ( 'd' ), gmdate ( 'Y' ) );
+					$whereStr .= " and c.dtime>" . ($ntime - 30 * 86400);
 					break;
 			}
-			$sql = "select * from `sea_comment` where v_id='$vId' and ischeck='1' " . $orderStr . " limit $limitstart,$row";
-			$cquery = "Select count(*) as dd From `sea_comment` where v_id='$vId' and ischeck='1'";
-			$row = $this->dsql->GetOne ( $cquery );
-			if (is_array ( $row )) {
-				$TotalResult = $row ['dd'];
-			} else {
-				$TotalResult = 0;
-			}
-			$TotalPage = ceil ( $TotalResult / $vsize );
-			$labelRuleField = buildregx ( $labelRuleField, "is" );
-			preg_match_all ( $labelRuleField, $content, $lar );
+			preg_match_all ( $labelRuleField, $loopstrComment, $lar );
 			$matchfieldarr = $lar [1];
 			$matchfieldstrarr = $lar [0];
-			$loopstrTotal = "";
-			$i = 1;
-			$this->dsql->SetQuery ( $sql );
-			$this->dsql->Execute ( $pageListType . 'list' );
-			if ($TotalResult == 0) {
-				$commentlistInfo [0] = "<font color='red'> 还没有评论，等您来抢沙发呢！ </font>";
-				if ($pageListType == "comment")
-					$loopstrTotal = $commentlistInfo [0];
+			$usedTags = array ();
+			foreach ( $matchfieldarr as $fieldScanStr ) {
+				$fieldScanStr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $fieldScanStr ) );
+				$fieldScanArr = explode ( " ", $fieldScanStr );
+				$usedTags [] = strtolower ( $fieldScanArr [0] );
+			}
+			$usedTags = array_unique ( $usedTags );
+			$needMember = count ( array_intersect ( $usedTags, array ( 'avatar', 'nickname', 'ulevel' ) ) ) > 0;
+			$needVideo = count ( array_intersect ( $usedTags, array_merge ( array_keys ( $videoTagMap ), $videoDerived ) ) ) > 0;
+			if ($typeVal !== 0)
+				$needVideo = false;
+			$needNews = count ( array_intersect ( $usedTags, array_merge ( array_keys ( $newsTagMap ), $newsDerived ) ) ) > 0;
+			if ($typeVal !== 1)
+				$needNews = false;
+			$needContent = $needVideo && in_array ( 'vdes', $usedTags );
+			$needPlaydata = $needVideo && in_array ( 'vfrom', $usedTags );
+			$selectArr = array ( 'c.id', 'c.uid', 'c.v_id', 'c.username', 'c.msg', 'c.dtime', 'c.reply', 'c.agree', 'c.anti', 'c.pic', 'c.vote', 'c.m_type', 'c.ip' );
+			$joinStr = "";
+			if ($needMember) {
+				$selectArr [] = 'mb.pic as m_pic';
+				$selectArr [] = 'mb.gid as m_gid';
+				$joinStr .= " left join `sea_member` mb on mb.id=c.uid ";
+			}
+			if ($needVideo) {
+				$videoCols = array ( 'm.tid' );
+				foreach ( $usedTags as $usedTag ) {
+					if (isset ( $videoTagMap [$usedTag] ))
+						$videoCols [] = 'm.' . $videoTagMap [$usedTag];
+				}
+				if (in_array ( 'vlink', $usedTags ) || in_array ( 'vplaylink', $usedTags )) {
+					$videoCols [] = 'm.v_addtime';
+					$videoCols [] = 'm.v_enname';
+				}
+				$videoCols = array_unique ( $videoCols );
+				$selectArr = array_merge ( $selectArr, $videoCols );
+				$joinStr .= " left join `sea_data` m on m.v_id=c.v_id and c.m_type=0 ";
+			}
+			if ($needNews) {
+				$newsCols = array ( 'n.tid' );
+				foreach ( $usedTags as $usedTag ) {
+					if (isset ( $newsTagMap [$usedTag] ))
+						$newsCols [] = 'n.' . $newsTagMap [$usedTag];
+				}
+				$newsCols = array_unique ( $newsCols );
+				$selectArr = array_merge ( $selectArr, $newsCols );
+				$joinStr .= " left join `sea_news` n on n.n_id=c.v_id and c.m_type=1 ";
+			}
+			if ($needContent) {
+				$selectArr [] = 'ct.body as v_content';
+				$joinStr .= " left join `sea_content` ct on ct.v_id=c.v_id ";
+			}
+			if ($needPlaydata) {
+				$selectArr [] = 'pd.body as v_playdata';
+				$joinStr .= " left join `sea_playdata` pd on pd.v_id=c.v_id ";
+			}
+			$sql = "select " . implode ( ",", $selectArr ) . " from `sea_comment` c " . $joinStr . $whereStr . $orderStr . " limit $vstart,$vnum";
+			$totalPage = 0;
+			$totalResult = 0;
+			if ($vpage > 0) {
+				$countRow = $this->dsql->GetOne ( "select count(*) as dd from `sea_comment` c" . $whereStr );
+				if (is_array ( $countRow ))
+					$totalResult = intval ( $countRow ['dd'] );
+				$totalPage = $vpagesize > 0 ? ceil ( $totalResult / $vpagesize ) : 0;
+			}
+			if ($forceEmpty) {
+				$rows = array ();
+			} elseif ($cfg_issqlcache || $cfg_runmode == '0') {
+				$mycachefile = md5 ( 'commentlist' . $sql );
+				setCache ( $mycachefile, $sql );
+				$rows = getCache ( $mycachefile );
+				if (! is_array ( $rows ))
+					$rows = array ();
 			} else {
 				$rows = array ();
 				$this->dsql->SetQuery ( $sql );
-				$this->dsql->Execute ( $pageListType . 'list' );
-				while ( $rowr = $this->dsql->GetObject ( $pageListType . 'list' ) ) {
+				$this->dsql->Execute ( 'commentlist' );
+				while ( $rowr = $this->dsql->GetObject ( 'commentlist' ) ) {
 					$rows [] = $rowr;
 				}
 				unset ( $rowr );
-				foreach ( $rows as $row ) {
-					$loopstrcommentNew = $loopstrcomment;
-					foreach ( $matchfieldarr as $f => $matchfieldstr ) {
-						$matchfieldvalue = $matchfieldstrarr [$f];
-						$matchfieldstr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $matchfieldstr ) );
-						if (strpos ( $matchfieldstr, " " ) > 0) {
-							$fieldtemparr = explode ( " ", $matchfieldstr );
-							$fieldName = $fieldtemparr [0];
-							$fieldAttr = $fieldtemparr [1];
-						} else {
-							$fieldName = $matchfieldstr;
-							$fieldAttr = "";
-						}
-						switch (trim ( $fieldName )) {
-							case "id" :
-								$loopstrcommentNew = str_replace ( $matchfieldvalue, $row->id, $loopstrcommentNew );
-								break;
-							case "vid" :
-								$loopstrcommentNew = str_replace ( $matchfieldvalue, $row->v_id, $loopstrcommentNew );
-								break;
-							case "username" :
-								$v_username = $row->username;
-								$fieldAttrarr = explode ( chr ( 61 ), $fieldAttr );
-								$namelen = empty ( $fieldAttr ) ? "" : intval ( $fieldAttrarr [1] );
-								$v_username = ! empty ( $namelen ) && strlen ( $v_username ) > $namelen ? trimmed_title ( $v_username, $namelen ) : $v_username;
-								$loopstrcommentNew = str_replace ( $matchfieldvalue, $v_username, $loopstrcommentNew );
-								break;
-							case "msg" :
-								$v_msg = $row->msg;
-								$fieldAttrarr = explode ( chr ( 61 ), $fieldAttr );
-								$msglen = empty ( $fieldAttr ) ? "" : intval ( $fieldAttrarr [1] );
-								$v_msg = ! empty ( $msglen ) && strlen ( $v_msg ) > $msglen ? trimmed_title ( $v_msg, $msglen ) : $v_msg;
-								$loopstrcommentNew = str_replace ( $matchfieldvalue, showFace ( $v_msg ), $loopstrcommentNew );
-								break;
-							case "time" :
-								$timestyle = "";
-								$videoTime = $row->dtime;
-								$fieldAttrarr = explode ( chr ( 61 ), $fieldAttr );
-								$timestyle = empty ( $fieldAttr ) ? "m-d" : $fieldAttrarr [1];
-								switch (trim ( $timestyle )) {
-									case "yyyy-mm-dd" :
-										$loopstrcommentNew = str_replace ( $matchfieldvalue, MyDate ( "Y-m-d", $videoTime ), $loopstrcommentNew );
-										break;
-									case "yy-mm-dd" :
-										$loopstrcommentNew = str_replace ( $matchfieldvalue, MyDate ( "y-m-d", $videoTime ), $loopstrcommentNew );
-										break;
-									case "yyyy-m-d" :
-										$loopstrcommentNew = str_replace ( $matchfieldvalue, MyDate ( "Y-n-j", $videoTime ), $loopstrcommentNew );
-										break;
-									case "mm-dd" :
-									default :
-										$loopstrcommentNew = str_replace ( $matchfieldvalue, MyDate ( "m-d", $videoTime ), $loopstrcommentNew );
-								}
-								break;
-							case "i" :
-								$loopstrcommentNew = str_replace ( $matchfieldvalue, ($TotalResult - $i - ($currentPage - 1) * $vsize + 1), $loopstrcommentNew );
-								break;
-							case "ip" :
-								$loopstrcommentNew = str_replace ( $matchfieldvalue, preg_replace ( '/((?:\d+\.){3})\d+/', "\\1*", $row->ip ), $loopstrcommentNew );
-								break;
-						}
+			}
+			$plnumCache = array ();
+			$scnumCache = array ();
+			$loopstrTotal = "";
+			$i = $vstart + 1;
+			$n = 1;
+			foreach ( $rows as $row ) {
+				$loopstrCommentNew = $loopstrComment;
+				foreach ( $matchfieldarr as $f => $matchfieldstr ) {
+					$matchfieldvalue = $matchfieldstrarr [$f];
+					$matchfieldstr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $matchfieldstr ) );
+					if (strpos ( $matchfieldstr, " " ) > 0) {
+						$fieldtemparr = explode ( " ", $matchfieldstr );
+						$fieldName = strtolower ( $fieldtemparr [0] );
+						$fieldAttr = $fieldtemparr [1];
+					} else {
+						$fieldName = strtolower ( $matchfieldstr );
+						$fieldAttr = "";
 					}
-					$i = $i + 1;
-					$loopstrTotal = $loopstrTotal . $loopstrcommentNew;
+					$fieldAttrVal = "";
+					if ($fieldAttr != "") {
+						$fieldAttrArr = explode ( chr ( 61 ), $fieldAttr );
+						$fieldAttrVal = isset ( $fieldAttrArr [1] ) ? $fieldAttrArr [1] : "";
+					}
+					switch ( trim ( $fieldName ) ) {
+						case "id" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $row->id, $loopstrCommentNew );
+							break;
+						case "vid" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $row->v_id, $loopstrCommentNew );
+							break;
+						case "uid" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $row->uid, $loopstrCommentNew );
+							break;
+						case "username" :
+							$v_username = str_replace(array('{','}'),array('&#123;','&#125;'),$row->username);
+							if ($fieldAttrVal != "" && strlen ( $v_username ) > intval ( $fieldAttrVal ))
+								$v_username = trimmed_title ( $v_username, intval ( $fieldAttrVal ) );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_username, $loopstrCommentNew );
+							break;
+						case "msg" :
+							$v_msg = str_replace(array('{','}'),array('&#123;','&#125;'),stripslashes ( $row->msg ));
+							if ($fieldAttrVal != "" && strlen ( $v_msg ) > intval ( $fieldAttrVal ))
+								$v_msg = trimmed_title ( $v_msg, intval ( $fieldAttrVal ) );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, showFace ( $v_msg ), $loopstrCommentNew );
+							break;
+						case "time" :
+							$timestyle = $fieldAttrVal == "" ? "m-d" : $fieldAttrVal;
+							switch ( trim ( $timestyle ) ) {
+								case "yyyy-mm-dd" :
+									$timeStr = MyDate ( "Y-m-d", $row->dtime );
+									break;
+								case "yy-mm-dd" :
+									$timeStr = MyDate ( "y-m-d", $row->dtime );
+									break;
+								case "yyyy-m-d" :
+									$timeStr = MyDate ( "Y-n-j", $row->dtime );
+									break;
+								case "mm-dd" :
+								default :
+									$timeStr = MyDate ( "m-d", $row->dtime );
+							}
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $timeStr, $loopstrCommentNew );
+							break;
+						case "ip" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, preg_replace ( '/((?:\d+\.){3})\d+/', "\\1*", $row->ip ), $loopstrCommentNew );
+							break;
+						case "agree" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $row->agree, $loopstrCommentNew );
+							break;
+						case "anti" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $row->anti, $loopstrCommentNew );
+							break;
+						case "reply" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $row->reply, $loopstrCommentNew );
+							break;
+						case "mtype" :
+						case "m_type" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $row->m_type, $loopstrCommentNew );
+							break;
+						case "pic" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $row->pic, $loopstrCommentNew );
+							break;
+						case "vote" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $row->vote, $loopstrCommentNew );
+							break;
+						case "avatar" :
+							$v_face = isset ( $row->m_pic ) ? trim ( $row->m_pic ) : "";
+							if ($v_face == "")
+								$v_face = "uploads/user/a.png";
+							if (strpos ( ' ' . $v_face, '://' ) === false)
+								$v_face = '/' . $GLOBALS ['cfg_cmspath'] . ltrim ( $v_face, '/' );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_face, $loopstrCommentNew );
+							break;
+						case "nickname" :
+							$v_nick = (string) $row->username;
+							if ($fieldAttrVal != "" && strlen ( $v_nick ) > intval ( $fieldAttrVal ))
+								$v_nick = trimmed_title ( $v_nick, intval ( $fieldAttrVal ) );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_nick, $loopstrCommentNew );
+							break;
+						case "ulevel" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, isset ( $row->m_gid ) ? $row->m_gid : "", $loopstrCommentNew );
+							break;
+						case "vname" :
+							$v_val = isset ( $row->v_name ) ? $row->v_name : "";
+							if ($fieldAttrVal != "" && strlen ( $v_val ) > intval ( $fieldAttrVal ))
+								$v_val = trimmed_title ( $v_val, intval ( $fieldAttrVal ) );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_val, $loopstrCommentNew );
+							break;
+						case "vcolorname" :
+							$v_val = isset ( $row->v_name ) ? $row->v_name : "";
+							if ($fieldAttrVal != "" && strlen ( $v_val ) > intval ( $fieldAttrVal ))
+								$v_val = trimmed_title ( $v_val, intval ( $fieldAttrVal ) );
+							if (isset ( $row->v_color ) && $row->v_color != "")
+								$v_val = "<font color=" . $row->v_color . ">" . $v_val . "</font>";
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_val, $loopstrCommentNew );
+							break;
+						case "vnote" :
+							$v_val = isset ( $row->v_note ) ? $row->v_note : "";
+							if ($fieldAttrVal != "" && strlen ( $v_val ) > intval ( $fieldAttrVal ))
+								$v_val = trimmed_title ( $v_val, intval ( $fieldAttrVal ) );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_val, $loopstrCommentNew );
+							break;
+						case "vactor" :
+							$v_val = isset ( $row->v_actor ) ? $row->v_actor : "";
+							if ($fieldAttrVal != "" && strlen ( $v_val ) > intval ( $fieldAttrVal ))
+								$v_val = trimmed_title ( $v_val, intval ( $fieldAttrVal ) );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, getKeywordsList ( $v_val, "&nbsp;" ), $loopstrCommentNew );
+							break;
+						case "vnolinkactor" :
+							$v_val = isset ( $row->v_actor ) ? $row->v_actor : "";
+							if ($fieldAttrVal != "" && strlen ( $v_val ) > intval ( $fieldAttrVal ))
+								$v_val = trimmed_title ( $v_val, intval ( $fieldAttrVal ) );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_val, $loopstrCommentNew );
+							break;
+						case "vtags" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, getKeywordsList ( isset ( $row->v_tags ) ? $row->v_tags : "", "&nbsp;" ), $loopstrCommentNew );
+							break;
+						case "vnolinktags" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, isset ( $row->v_tags ) ? $row->v_tags : "", $loopstrCommentNew );
+							break;
+						case "vjq" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, getJqList ( isset ( $row->v_jq ) ? $row->v_jq : "", "&nbsp;" ), $loopstrCommentNew );
+							break;
+						case "vnolinkjq" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, isset ( $row->v_jq ) ? $row->v_jq : "", $loopstrCommentNew );
+							break;
+						case "vpic" :
+						case "vspic" :
+						case "vgpic" :
+							$fieldCol = $fieldName == "vspic" ? "v_spic" : ($fieldName == "vgpic" ? "v_gpic" : "v_pic");
+							$v_val = isset ( $row->$fieldCol ) ? trim ( $row->$fieldCol ) : "";
+							if ($v_val == "") {
+								$v_val = '/' . $GLOBALS ['cfg_cmspath'] . 'pic/nopic.gif';
+							} elseif (strpos ( ' ' . $v_val, '://' ) === false) {
+								$v_val = '/' . $GLOBALS ['cfg_cmspath'] . ltrim ( $v_val, '/' );
+							}
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_val, $loopstrCommentNew );
+							break;
+						case "vaddtime" :
+							$timestyle = $fieldAttrVal == "" ? "yyyy-mm-dd" : $fieldAttrVal;
+							$v_time = isset ( $row->v_addtime ) ? $row->v_addtime : 0;
+							switch ( trim ( $timestyle ) ) {
+								case "yyyy-mm-dd" :
+									$timeStr = MyDate ( "Y-m-d", $v_time );
+									break;
+								case "yy-mm-dd" :
+									$timeStr = MyDate ( "y-m-d", $v_time );
+									break;
+								case "yyyy-m-d" :
+									$timeStr = MyDate ( "Y-n-j", $v_time );
+									break;
+								case "mm-dd" :
+								default :
+									$timeStr = MyDate ( "m-d", $v_time );
+							}
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $timeStr, $loopstrCommentNew );
+							break;
+						case "vscore" :
+							$v_scorenum = isset ( $row->v_scorenum ) ? intval ( $row->v_scorenum ) : 0;
+							$v_score = $v_scorenum > 0 ? number_format ( floatval ( $row->v_score ) / $v_scorenum, 1 ) : "0.0";
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_score, $loopstrCommentNew );
+							break;
+						case "vlink" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, getContentLink ( $row->tid, $row->v_id, "link", date ( 'Y-n', $row->v_addtime ), $row->v_enname ), $loopstrCommentNew );
+							break;
+						case "vplaylink" :
+							if ($GLOBALS ['cfg_isalertwin'] == 1)
+								$playlink_str = "javascript:openWin('" . getPlayLink2 ( $row->tid, $row->v_id, date ( 'Y-n', $row->v_addtime ), $row->v_enname ) . "'," . ($GLOBALS ['cfg_alertwinw']) . "," . ($GLOBALS ['cfg_alertwinh']) . ",250,100,1)";
+							else
+								$playlink_str = getPlayLink2 ( $row->tid, $row->v_id, date ( 'Y-n', $row->v_addtime ), $row->v_enname );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $playlink_str, $loopstrCommentNew );
+							break;
+						case "vtypename" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, getTypeNameOnCache ( $row->tid ), $loopstrCommentNew );
+							break;
+						case "vtypelink" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, getChannelPagesLink ( $row->tid ), $loopstrCommentNew );
+							break;
+						case "vdes" :
+							$v_des = Html2Text ( htmlspecialchars_decode ( isset ( $row->v_content ) ? $row->v_content : "" ) );
+							$deslen = $fieldAttrVal == "" ? 200 : intval ( $fieldAttrVal );
+							if ($deslen > 0 && strlen ( $v_des ) > $deslen)
+								$v_des = trimmed_title ( $v_des, $deslen );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_des, $loopstrCommentNew );
+							break;
+						case "vfrom" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, getFromStr ( isset ( $row->v_playdata ) ? $row->v_playdata : "" ), $loopstrCommentNew );
+							break;
+						case "vplnum" :
+							$cacheVid = intval ( $row->v_id );
+							if (! isset ( $plnumCache [$cacheVid] )) {
+								$plRow = $this->dsql->GetOne ( "select count(*) as dd from `sea_comment` where v_id=$cacheVid and ischeck=1" );
+								$plnumCache [$cacheVid] = is_array ( $plRow ) ? intval ( $plRow ['dd'] ) : 0;
+							}
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $plnumCache [$cacheVid], $loopstrCommentNew );
+							break;
+						case "vscnum" :
+							$cacheVid = intval ( $row->v_id );
+							if (! isset ( $scnumCache [$cacheVid] )) {
+								$scRow = $this->dsql->GetOne ( "select count(*) as dd from `sea_favorite` where vid=$cacheVid" );
+								$scnumCache [$cacheVid] = is_array ( $scRow ) ? intval ( $scRow ['dd'] ) : 0;
+							}
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $scnumCache [$cacheVid], $loopstrCommentNew );
+							break;
+						case "ntitle" :
+							$n_val = isset ( $row->n_title ) ? $row->n_title : "";
+							if ($fieldAttrVal != "" && strlen ( $n_val ) > intval ( $fieldAttrVal ))
+								$n_val = trimmed_title ( $n_val, intval ( $fieldAttrVal ) );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $n_val, $loopstrCommentNew );
+							break;
+						case "ncolorname" :
+							$n_val = isset ( $row->n_title ) ? $row->n_title : "";
+							if ($fieldAttrVal != "" && strlen ( $n_val ) > intval ( $fieldAttrVal ))
+								$n_val = trimmed_title ( $n_val, intval ( $fieldAttrVal ) );
+							if (isset ( $row->n_color ) && $row->n_color != "")
+								$n_val = "<font color=" . $row->n_color . ">" . $n_val . "</font>";
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $n_val, $loopstrCommentNew );
+							break;
+						case "nkeyword" :
+							$n_val = isset ( $row->n_keyword ) ? $row->n_keyword : "";
+							if ($fieldAttrVal != "" && strlen ( $n_val ) > intval ( $fieldAttrVal ))
+								$n_val = trimmed_title ( $n_val, intval ( $fieldAttrVal ) );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, getnewsKeywordsList ( $n_val, "&nbsp;" ), $loopstrCommentNew );
+							break;
+						case "nauthor" :
+							$n_val = isset ( $row->n_author ) ? $row->n_author : "";
+							if ($fieldAttrVal != "" && strlen ( $n_val ) > intval ( $fieldAttrVal ))
+								$n_val = trimmed_title ( $n_val, intval ( $fieldAttrVal ) );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $n_val, $loopstrCommentNew );
+							break;
+						case "noutline" :
+							$n_val = Html2Text ( htmlspecialchars_decode ( isset ( $row->n_outline ) ? $row->n_outline : "" ) );
+							$nlen = $fieldAttrVal == "" ? 200 : intval ( $fieldAttrVal );
+							if ($nlen > 0 && strlen ( $n_val ) > $nlen)
+								$n_val = trimmed_title ( $n_val, $nlen );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $n_val, $loopstrCommentNew );
+							break;
+						case "ndes" :
+						case "ncontent" :
+							$n_val = Html2Text ( htmlspecialchars_decode ( isset ( $row->n_content ) ? $row->n_content : "" ) );
+							$n_val = preg_replace ( '/\{news\:video(.*?)\}/is', '', $n_val );
+							$nlen = $fieldAttrVal == "" ? 200 : intval ( $fieldAttrVal );
+							if ($nlen > 0 && strlen ( $n_val ) > $nlen)
+								$n_val = trimmed_title ( $n_val, $nlen );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $n_val, $loopstrCommentNew );
+							break;
+						case "naddtime" :
+							$timestyle = $fieldAttrVal == "" ? "yyyy-mm-dd" : $fieldAttrVal;
+							$n_time = isset ( $row->n_addtime ) ? $row->n_addtime : 0;
+							switch ( trim ( $timestyle ) ) {
+								case "yyyy-mm-dd" :
+									$timeStr = MyDate ( "Y-m-d", $n_time );
+									break;
+								case "yy-mm-dd" :
+									$timeStr = MyDate ( "y-m-d", $n_time );
+									break;
+								case "yyyy-m-d" :
+									$timeStr = MyDate ( "Y-n-j", $n_time );
+									break;
+								case "mm-dd" :
+								default :
+									$timeStr = MyDate ( "m-d", $n_time );
+							}
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $timeStr, $loopstrCommentNew );
+							break;
+						case "npic" :
+						case "nspic" :
+						case "ngpic" :
+							$fieldCol = $fieldName == "nspic" ? "n_spic" : ($fieldName == "ngpic" ? "n_gpic" : "n_pic");
+							$n_val = isset ( $row->$fieldCol ) ? trim ( $row->$fieldCol ) : "";
+							if ($n_val == "") {
+								$n_val = '/' . $GLOBALS ['cfg_cmspath'] . 'pic/nopic.gif';
+							} elseif (strpos ( ' ' . $n_val, '://' ) === false) {
+								$n_val = '/' . $GLOBALS ['cfg_cmspath'] . ltrim ( $n_val, '/' );
+							}
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $n_val, $loopstrCommentNew );
+							break;
+						case "nscore" :
+							$n_scorenum = isset ( $row->n_scorenum ) ? intval ( $row->n_scorenum ) : 0;
+							$n_val = $n_scorenum > 0 ? number_format ( floatval ( $row->n_score ) / $n_scorenum, 1 ) : "0.0";
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $n_val, $loopstrCommentNew );
+							break;
+						case "nlink" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, getArticleLink ( $row->tid, $row->v_id, '' ), $loopstrCommentNew );
+							break;
+						case "ntypename" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, getNewsTypeName ( $row->tid ), $loopstrCommentNew );
+							break;
+						case "ntypelink" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, getnewspageLink ( $row->tid ), $loopstrCommentNew );
+							break;
+						case "i" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $i, $loopstrCommentNew );
+							break;
+						case "n" :
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $n, $loopstrCommentNew );
+							break;
+						default :
+							if (isset ( $videoTagMap [$fieldName] )) {
+								$fieldCol = $videoTagMap [$fieldName];
+								$v_val = isset ( $row->$fieldCol ) ? $row->$fieldCol : "";
+								$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_val, $loopstrCommentNew );
+							} elseif (isset ( $newsTagMap [$fieldName] )) {
+								$fieldCol = $newsTagMap [$fieldName];
+								$v_val = isset ( $row->$fieldCol ) ? $row->$fieldCol : "";
+								$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_val, $loopstrCommentNew );
+							}
+					}
 				}
+				$i = $i + 1;
+				$n = $n + 1;
+				$loopstrTotal = $loopstrTotal . $loopstrCommentNew;
+			}
+			unset ( $rows );
+			$content = str_replace ( $ar [0] [$m], $loopstrTotal, $content );
+			$labelRulePage = buildregx ( "\[commentlist:pagenumber(.*?)\]", "is" );
+			preg_match_all ( $labelRulePage, $content, $plar );
+			$plarlen = count ( $plar [1] );
+			for($p = 0; $p < $plarlen; $p ++) {
+				if ($vpage > 0 && $totalPage > 0) {
+					$plenAttr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $plar [1] [$p] ) );
+					$plenArr = explode ( chr ( 61 ), $plenAttr );
+					$plen = $plenAttr == "" ? 10 : intval ( $plenArr [1] );
+					$pageVid = is_numeric ( $vvid ) ? intval ( $vvid ) : 0;
+					$pageStr = pageNumberLinkInfo ( $vpage, $plen, $totalPage, 'comment', $totalResult, $pageVid );
+					$content = str_replace ( $plar [0] [$p], $pageStr, $content );
+				} else {
+					$content = str_replace ( $plar [0] [$p], "", $content );
+				}
+			}
+		}
+		return $content;
+	}
+	function parseCreditsList($content, $row = array()) {
+		if (strpos ( $content, '{playpage:creditslist' ) === false) {
+			return $content;
+		}
+		global $cfg_issqlcache, $cfg_runmode, $cfg_cmspath;
+		$labelRule = buildregx ( "{playpage:creditslist(.*?)}(.*?){/playpage:creditslist}", "is" );
+		preg_match_all ( $labelRule, $content, $ar );
+		$arlen = count ( $ar [1] );
+		if ($arlen == 0) {
+			return $content;
+		}
+		$worksRule = buildregx ( "{creditslist:works}(.*?){/creditslist:works}", "is" );
+		$labelRuleField = buildregx ( "\[creditslist:(.*?)\]", "is" );
+		$currentVid = 0;
+		if (is_object ( $row )) {
+			$currentVid = isset ( $row->v_id ) ? intval ( $row->v_id ) : 0;
+			$row = get_object_vars ( $row );
+		} elseif (is_array ( $row )) {
+			$currentVid = isset ( $row ['v_id'] ) ? intval ( $row ['v_id'] ) : 0;
+		}
+		if ($currentVid <= 0 && isset ( $GLOBALS ['id'] )) {
+			$currentVid = intval ( $GLOBALS ['id'] );
+		}
+		if ($currentVid <= 0) {
+			return str_replace ( $ar [0], "", $content );
+		}
+		if (! is_array ( $row ) || ! isset ( $row ['v_actor'] )) {
+			$tmpRow = $this->dsql->GetOne ( "select v_actor,v_director from `sea_data` where v_id=$currentVid" );
+			$row = is_array ( $tmpRow ) ? $tmpRow : array ();
+		}
+		for($m = 0; $m < $arlen; $m ++) {
+			$attrStr = trim ( preg_replace ( "/[\r\n\t\f ]+/", " ", $ar [1] [$m] ) );
+			$loopstrCredits = $ar [2] [$m];
+			$attrDictionary = $this->parseAttr ( $attrStr );
+			$ctypeStr = isset ( $attrDictionary ['type'] ) ? strtolower ( trim ( $attrDictionary ['type'] ) ) : "";
+			$vnum = empty ( $attrDictionary ['num'] ) ? 20 : intval ( $attrDictionary ['num'] );
+			if ($vnum < 1)
+				$vnum = 20;
+			if ($vnum > 50)
+				$vnum = 50;
+			$worksnum = empty ( $attrDictionary ['worksnum'] ) ? 6 : intval ( $attrDictionary ['worksnum'] );
+			if ($worksnum < 1)
+				$worksnum = 6;
+			if ($worksnum > 12)
+				$worksnum = 12;
+			$worksorder = isset ( $attrDictionary ['worksorder'] ) ? strtolower ( trim ( $attrDictionary ['worksorder'] ) ) : "addtime";
+			unset ( $attrDictionary );
+			if ($ctypeStr === "actor" || $ctypeStr === "1") {
+				$ctype = 1;
+				$typeName = "演员";
+				$typeField = "v_actor";
+			} elseif ($ctypeStr === "director" || $ctypeStr === "2") {
+				$ctype = 2;
+				$typeName = "导演";
+				$typeField = "v_director";
+			} else {
+				$content = str_replace ( $ar [0] [$m], "", $content );
+				continue;
+			}
+			$nameStr = isset ( $row [$typeField] ) ? $row [$typeField] : "";
+			$nameStr = str_replace ( array ( "，", "、", "；", ";", "/" ), ",", $nameStr );
+			$segments = array ();
+			foreach ( explode ( ",", trim ( $nameStr ) ) as $tmpSeg ) {
+				$tmpSeg = trim ( preg_replace ( '/\s+/u', ' ', $tmpSeg ) );
+				if ($tmpSeg !== "" && ! in_array ( $tmpSeg, $segments, true ))
+					$segments [] = $tmpSeg;
+			}
+			if (count ( $segments ) == 0) {
+				$content = str_replace ( $ar [0] [$m], "", $content );
+				continue;
+			}
+			$nameTokens = array ();
+			foreach ( $segments as $tmpSeg ) {
+				foreach ( preg_split ( '/\s+/u', $tmpSeg ) as $tmpName ) {
+					$tmpName = trim ( $tmpName );
+					if ($tmpName !== "" && ! in_array ( $tmpName, $nameTokens, true ))
+						$nameTokens [] = $tmpName;
+				}
+			}
+			$uniqQuotes = array ();
+			foreach ( $segments as $tmpSeg )
+				$uniqQuotes [] = "'" . addslashes ( $tmpSeg ) . "'";
+			$nameQuotes = array ();
+			foreach ( $nameTokens as $tmpName )
+				$nameQuotes [] = "'" . addslashes ( $tmpName ) . "'";
+			$csql = "select id,name,uniqname,type,ename,pic,area,birthday,intro from `sea_credits` where ischeck=1 and (uniqname in (" . implode ( ",", $uniqQuotes ) . ") or name in (" . implode ( ",", $nameQuotes ) . "))";
+			$crows = array ();
+			$this->dsql->SetQuery ( $csql );
+			$this->dsql->Execute ( "creditsinfo" );
+			while ( $cr = $this->dsql->GetObject ( "creditsinfo" ) ) {
+				$crows [] = $cr;
+			}
+			unset ( $cr );
+			$creditByUniq = array ();
+			$creditByName = array ();
+			foreach ( $crows as $cr ) {
+				$crUniq = isset ( $cr->uniqname ) ? trim ( $cr->uniqname ) : "";
+				if ($crUniq !== "" && (! isset ( $creditByUniq [$crUniq] ) || intval ( $cr->type ) === $ctype))
+					$creditByUniq [$crUniq] = $cr;
+				$crName = $cr->name;
+				if (! isset ( $creditByName [$crName] ) || intval ( $cr->type ) === $ctype)
+					$creditByName [$crName] = $cr;
+			}
+			$units = array ();
+			foreach ( $segments as $tmpSeg ) {
+				if (isset ( $creditByUniq [$tmpSeg] )) {
+					$units [] = array ( "key" => $tmpSeg, "name" => $creditByUniq [$tmpSeg]->name, "person" => $creditByUniq [$tmpSeg] );
+					continue;
+				}
+				foreach ( preg_split ( '/\s+/u', $tmpSeg ) as $tmpName ) {
+					$tmpName = trim ( $tmpName );
+					if ($tmpName === "")
+						continue;
+					$person = isset ( $creditByName [$tmpName] ) ? $creditByName [$tmpName] : null;
+					$units [] = array ( "key" => $tmpName, "name" => $person ? $person->name : $tmpName, "person" => $person );
+				}
+			}
+			$seenKeys = array ();
+			$finalUnits = array ();
+			foreach ( $units as $unit ) {
+				if (isset ( $seenKeys [$unit ["key"]] ))
+					continue;
+				$seenKeys [$unit ["key"]] = 1;
+				$finalUnits [] = $unit;
+				if (count ( $finalUnits ) >= $vnum)
+					break;
+			}
+			$units = $finalUnits;
+			$needWorks = strpos ( $loopstrCredits, '{creditslist:works}' ) !== false;
+			$worksMap = array ();
+			if ($needWorks) {
+			$likeArr = array ();
+			foreach ( $units as $unit ) {
+				$escName = addcslashes ( addslashes ( $unit ["key"] ), '%_\\' );
+				$likeArr [] = "d." . $typeField . " like '%" . $escName . "%'";
+			}
+			$wlimit = $vnum * $worksnum * 3;
+			if ($wlimit < 20)
+				$wlimit = 20;
+			if ($wlimit > 300)
+				$wlimit = 300;
+			$worder = $worksorder == "hit" ? " order by d.v_hit desc" : " order by d.v_addtime desc";
+			$wsql = "select d.v_id,d.v_name,d.v_pic,d.v_publishyear,d.v_addtime,d.v_hit,d.v_score,d.v_scorenum,d.tid,d.v_enname,d." . $typeField . " as person_field from `sea_data` d where d.v_recycled=0 and d.v_id<>$currentVid and (" . implode ( " or ", $likeArr ) . ")" . $worder . " limit $wlimit";
+			if ($cfg_issqlcache || $cfg_runmode == '0') {
+				$wkey = md5 ( 'creditslist' . $wsql );
+				setCache ( $wkey, $wsql );
+				$wrows = getCache ( $wkey );
+				if (! is_array ( $wrows ))
+					$wrows = array ();
+			} else {
+				$wrows = array ();
+				$this->dsql->SetQuery ( $wsql );
+				$this->dsql->Execute ( "creditsworks" );
+				while ( $wr = $this->dsql->GetObject ( "creditsworks" ) ) {
+					$wrows [] = $wr;
+				}
+				unset ( $wr );
+			}
+			foreach ( $wrows as $workRow ) {
+				$personField = isset ( $workRow->person_field ) ? $workRow->person_field : "";
+				$tokStr = str_replace ( array ( "，", "、", "；", ";", "/" ), ",", $personField );
+				$workSegs = array ();
+				$workTokens = array ();
+				foreach ( explode ( ",", $tokStr ) as $tmpSeg ) {
+					$tmpSeg = trim ( preg_replace ( '/\s+/u', ' ', $tmpSeg ) );
+					if ($tmpSeg === "")
+						continue;
+					$workSegs [] = $tmpSeg;
+					foreach ( preg_split ( '/\s+/u', $tmpSeg ) as $tmpToken ) {
+						$tmpToken = trim ( $tmpToken );
+						if ($tmpToken !== "")
+							$workTokens [] = $tmpToken;
+					}
+				}
+				foreach ( $units as $unit ) {
+					$ukey = $unit ["key"];
+					if (! in_array ( $ukey, $workSegs, true ) && ! in_array ( $ukey, $workTokens, true ))
+						continue;
+					if (! isset ( $worksMap [$ukey] ))
+						$worksMap [$ukey] = array ();
+					if (count ( $worksMap [$ukey] ) < $worksnum)
+						$worksMap [$ukey] [] = $workRow;
+				}
+			}
+			}
+			$loopstrTotal = "";
+			$i = 1;
+			$n = 1;
+			foreach ( $units as $unit ) {
+				$pname = $unit ["name"];
+				$item = $loopstrCredits;
+				$person = $unit ["person"];
+				$personId = $person ? intval ( $person->id ) : 0;
+				$pPic = $person && trim ( $person->pic ) != "" ? trim ( $person->pic ) : "uploads/user/a.png";
+				if (strpos ( ' ' . $pPic, '://' ) === false)
+					$pPic = '/' . $cfg_cmspath . ltrim ( $pPic, '/' );
+				$pLink = '/' . $cfg_cmspath . 'search.php?searchword=' . urlencode ( $pname );
+				$pEname = $person ? $person->ename : "";
+				$pArea = $person ? $person->area : "";
+				$pBirthday = $person ? $person->birthday : "";
+				$pIntro = $person ? strip_tags ( $person->intro ) : "";
+				$pWorks = isset ( $worksMap [$unit ["key"]] ) ? $worksMap [$unit ["key"]] : array ();
+				if (preg_match_all ( $worksRule, $item, $war )) {
+					foreach ( $war [0] as $wk => $wfull ) {
+						$wbody = $war [1] [$wk];
+						$whtml = "";
+						$wi = 1;
+						foreach ( $pWorks as $workRow ) {
+							$witem = $wbody;
+							preg_match_all ( $labelRuleField, $wbody, $wlar );
+							foreach ( $wlar [1] as $wf => $wfieldstr ) {
+								$wfieldvalue = $wlar [0] [$wf];
+								$wfieldstr = trim ( preg_replace ( "/[\r\n\t\f ]+/", " ", $wfieldstr ) );
+								if (strpos ( $wfieldstr, " " ) > 0) {
+									$wtmpArr = explode ( " ", $wfieldstr );
+									$wfName = strtolower ( $wtmpArr [0] );
+									$wfAttr = $wtmpArr [1];
+								} else {
+									$wfName = strtolower ( $wfieldstr );
+									$wfAttr = "";
+								}
+								$wfAttrVal = "";
+								if ($wfAttr != "") {
+									$wtmpVal = explode ( chr ( 61 ), $wfAttr );
+									$wfAttrVal = isset ( $wtmpVal [1] ) ? $wtmpVal [1] : "";
+								}
+								switch ( trim ( $wfName ) ) {
+									case "i" :
+									case "n" :
+										$wval = $wi;
+										break;
+									case "workid" :
+										$wval = $workRow->v_id;
+										break;
+									case "workname" :
+										$wval = $workRow->v_name;
+										if ($wfAttrVal != "" && strlen ( $wval ) > intval ( $wfAttrVal ))
+											$wval = trimmed_title ( $wval, intval ( $wfAttrVal ) );
+										break;
+									case "worklink" :
+										$wval = getContentLink ( $workRow->tid, $workRow->v_id, "link", MyDate ( 'Y-n', $workRow->v_addtime ), $workRow->v_enname );
+										break;
+									case "workpic" :
+										$wval = trim ( $workRow->v_pic ) != "" ? $workRow->v_pic : "pic/nopic.gif";
+										break;
+									case "workyear" :
+										$wval = $workRow->v_publishyear;
+										break;
+									case "worktypename" :
+										$wval = getTypeNameOnCache ( $workRow->tid );
+										break;
+									case "workscore" :
+										$wval = intval ( $workRow->v_scorenum ) > 0 ? round ( $workRow->v_score / $workRow->v_scorenum, 1 ) : "0.0";
+										break;
+									case "workhit" :
+										$wval = $workRow->v_hit;
+										break;
+									default :
+										continue 2;
+								}
+								$witem = str_replace ( $wfieldvalue, $wval, $witem );
+							}
+							$whtml .= $witem;
+							$wi ++;
+						}
+						$item = str_replace ( $wfull, $whtml, $item );
+					}
+				}
+				preg_match_all ( $labelRuleField, $item, $plar );
+				foreach ( $plar [1] as $pf => $pfieldstr ) {
+					$pfieldvalue = $plar [0] [$pf];
+					$pfieldstr = trim ( preg_replace ( "/[\r\n\t\f ]+/", " ", $pfieldstr ) );
+					if (strpos ( $pfieldstr, " " ) > 0) {
+						$ptmpArr = explode ( " ", $pfieldstr );
+						$pfieldName = strtolower ( $ptmpArr [0] );
+						$pfieldAttr = $ptmpArr [1];
+					} else {
+						$pfieldName = strtolower ( $pfieldstr );
+						$pfieldAttr = "";
+					}
+					$pfieldAttrVal = "";
+					if ($pfieldAttr != "") {
+						$ptmpVal = explode ( chr ( 61 ), $pfieldAttr );
+						$pfieldAttrVal = isset ( $ptmpVal [1] ) ? $ptmpVal [1] : "";
+					}
+					switch ( trim ( $pfieldName ) ) {
+						case "i" :
+							$pval = $i;
+							break;
+						case "n" :
+							$pval = $n;
+							break;
+						case "id" :
+							$pval = $personId;
+							break;
+						case "name" :
+							$pval = htmlspecialchars ( $pname, ENT_QUOTES );
+							if ($pfieldAttrVal != "" && strlen ( $pname ) > intval ( $pfieldAttrVal ))
+								$pval = trimmed_title ( $pval, intval ( $pfieldAttrVal ) );
+							break;
+						case "type" :
+							$pval = $typeName;
+							break;
+						case "typeid" :
+							$pval = $ctype;
+							break;
+						case "link" :
+							$pval = htmlspecialchars ( $pLink, ENT_QUOTES );
+							break;
+						case "pic" :
+							$pval = htmlspecialchars ( $pPic, ENT_QUOTES );
+							break;
+						case "ename" :
+							$pval = htmlspecialchars ( $pEname, ENT_QUOTES );
+							if ($pfieldAttrVal != "" && strlen ( $pEname ) > intval ( $pfieldAttrVal ))
+								$pval = trimmed_title ( $pval, intval ( $pfieldAttrVal ) );
+							break;
+						case "area" :
+							$pval = htmlspecialchars ( $pArea, ENT_QUOTES );
+							break;
+						case "birthday" :
+							$pval = htmlspecialchars ( $pBirthday, ENT_QUOTES );
+							break;
+						case "intro" :
+							$pval = htmlspecialchars ( $pIntro, ENT_QUOTES );
+							if ($pfieldAttrVal != "" && strlen ( $pIntro ) > intval ( $pfieldAttrVal ))
+								$pval = trimmed_title ( $pval, intval ( $pfieldAttrVal ) );
+							break;
+						case "worksnum" :
+							$pval = count ( $pWorks );
+							break;
+						default :
+							continue 2;
+					}
+					$item = str_replace ( $pfieldvalue, $pval, $item );
+				}
+				$loopstrTotal .= $item;
+				$i ++;
+				$n ++;
 			}
 			$content = str_replace ( $ar [0] [$m], $loopstrTotal, $content );
 		}
-		$labelRulePagelist = buildregx ( $labelRulePagelist, "is" );
-		preg_match_all ( $labelRulePagelist, $content, $plar );
-		$arlen = count ( $plar [1] );
-		for($p = 0; $p < $arlen; $p ++) {
-			if ($TotalResult == 0) {
-				$content = str_replace ( $plar [0] [$p], "", $content );
+		return $content;
+	}
+
+	/**
+	 * 获取影片模块数据所属影片ID
+	 */
+	function getVModuleVid($row) {
+		if (is_object ( $row ) && isset ( $row->v_id ))
+			return intval ( $row->v_id );
+		if (is_array ( $row ) && isset ( $row ['v_id'] ))
+			return intval ( $row ['v_id'] );
+		if (isset ( $GLOBALS ['vId'] ))
+			return intval ( $GLOBALS ['vId'] );
+		if (isset ( $GLOBALS ['id'] ))
+			return intval ( $GLOBALS ['id'] );
+		return 0;
+	}
+
+	/**
+	 * 获取分集/角色/演员表生成播放链接所需的基础信息
+	 */
+	function getVModuleBaseInfo($row, $vid) {
+		$info = array ('tid' => 0, 'v_addtime' => 0, 'v_enname' => '' );
+		if (is_object ( $row ))
+			$row = get_object_vars ( $row );
+		if (is_array ( $row )) {
+			$info ['tid'] = isset ( $row ['tid'] ) ? intval ( $row ['tid'] ) : 0;
+			$info ['v_addtime'] = isset ( $row ['v_addtime'] ) ? intval ( $row ['v_addtime'] ) : 0;
+			$info ['v_enname'] = isset ( $row ['v_enname'] ) ? $row ['v_enname'] : '';
+		}
+		if ($info ['tid'] <= 0 || $info ['v_addtime'] <= 0 || $info ['v_enname'] === '') {
+			$tmp = $this->dsql->GetOne ( "select tid,v_addtime,v_enname from `sea_data` where v_id=" . intval ( $vid ) );
+			if (is_array ( $tmp )) {
+				if ($info ['tid'] <= 0)
+					$info ['tid'] = intval ( $tmp ['tid'] );
+				if ($info ['v_addtime'] <= 0)
+					$info ['v_addtime'] = intval ( $tmp ['v_addtime'] );
+				if ($info ['v_enname'] === '')
+					$info ['v_enname'] = $tmp ['v_enname'];
+			}
+		}
+		return $info;
+	}
+
+	/**
+	 * 解析 [xxxlist:field len=10] 字段属性
+	 */
+	function getVModuleFieldAttr($fieldStr) {
+		$fieldStr = trim ( preg_replace ( "/[\r\n\t\f ]+/", " ", $fieldStr ) );
+		$parts = explode ( " ", $fieldStr );
+		$name = strtolower ( trim ( $parts [0] ) );
+		$len = 0;
+		$plen = count ( $parts );
+		for($i = 1; $i < $plen; $i ++) {
+			$tmp = explode ( "=", $parts [$i] );
+			if (strtolower ( trim ( $tmp [0] ) ) === 'len' && isset ( $tmp [1] ))
+				$len = intval ( $tmp [1] );
+		}
+		return array ('name' => $name, 'len' => $len );
+	}
+
+	/**
+	 * 纯文本字段输出：默认转义 + 换行，len 模式下截断
+	 */
+	function vmodText($text, $len = 0, $nl2br = false) {
+		$text = (string) $text;
+		if ($len > 0) {
+			return htmlspecialchars ( trimmed_title ( trim ( strip_tags ( $text ) ), $len ), ENT_QUOTES );
+		}
+		$text = htmlspecialchars ( $text, ENT_QUOTES );
+		return $nl2br ? nl2br ( $text ) : $text;
+	}
+
+	function vmodSexText($sex) {
+		$sex = intval ( $sex );
+		if ($sex === 1)
+			return '男';
+		if ($sex === 2)
+			return '女';
+		return '未知';
+	}
+
+	function vmodPicUrl($pic) {
+		$pic = trim ( (string) $pic );
+		if ($pic === '')
+			$pic = 'uploads/user/a.png';
+		if (strpos ( ' ' . $pic, '://' ) === false)
+			$pic = '/' . $GLOBALS ['cfg_cmspath'] . ltrim ( $pic, '/' );
+		return htmlspecialchars ( $pic, ENT_QUOTES );
+	}
+
+	function vmodActorLink($name) {
+		return '/' . $GLOBALS ['cfg_cmspath'] . 'search.php?searchword=' . urlencode ( $name );
+	}
+
+	/**
+	 * {playpage:episodelist} 分集剧情列表
+	 */
+	function parseEpisodeList($content, $row = array()) {
+		if (strpos ( $content, '{playpage:episodelist' ) === false)
+			return $content;
+		$labelRule = buildregx ( "{playpage:episodelist(.*?)}(.*?){/playpage:episodelist}", "is" );
+		$vid = $this->getVModuleVid ( $row );
+		if ($vid <= 0)
+			return preg_replace ( $labelRule, '', $content );
+		preg_match_all ( $labelRule, $content, $ar );
+		$arlen = count ( $ar [1] );
+		$base = $this->getVModuleBaseInfo ( $row, $vid );
+		$fieldRule = buildregx ( "\[episodelist:(.*?)\]", "is" );
+		for($m = 0; $m < $arlen; $m ++) {
+			$attr = $this->parseAttr ( trim ( preg_replace ( "/[\r\n\t\f ]+/", " ", $ar [1] [$m] ) ) );
+			$num = isset ( $attr ['num'] ) ? intval ( $attr ['num'] ) : 100;
+			if ($num < 1)
+				$num = 100;
+			if ($num > 500)
+				$num = 500;
+			$order = 'e_num ASC,e_sort ASC';
+			$orderAttr = isset ( $attr ['order'] ) ? strtolower ( trim ( $attr ['order'] ) ) : '';
+			if ($orderAttr === 'desc')
+				$order = 'e_num DESC,e_sort DESC';
+			elseif ($orderAttr === 'sort')
+				$order = 'e_sort ASC,e_num ASC';
+			$from = isset ( $attr ['from'] ) ? intval ( $attr ['from'] ) : 0;
+			$loopstr = $ar [2] [$m];
+			$total = '';
+			$i = 1;
+			$n = 0;
+			$this->dsql->SetQuery ( "select id,e_num,e_title,e_plot from `sea_v_episode` where v_id=$vid and e_state=1 order by $order limit $num" );
+			$this->dsql->Execute ( "vmod_episode" );
+			while ( $er = $this->dsql->GetObject ( "vmod_episode" ) ) {
+				$item = $loopstr;
+				preg_match_all ( $fieldRule, $item, $fm );
+				$fcount = count ( $fm [1] );
+				for($fk = 0; $fk < $fcount; $fk ++) {
+					$full = $fm [0] [$fk];
+					$fa = $this->getVModuleFieldAttr ( $fm [1] [$fk] );
+					switch ($fa ['name']) {
+						case 'i' :
+							$val = $i;
+							break;
+						case 'n' :
+							$val = $n;
+							break;
+						case 'id' :
+							$val = intval ( $er->id );
+							break;
+						case 'num' :
+							$val = intval ( $er->e_num );
+							break;
+						case 'title' :
+							$val = $this->vmodText ( $er->e_title, $fa ['len'] );
+							break;
+						case 'plot' :
+							$val = $this->vmodText ( $er->e_plot, $fa ['len'], $fa ['len'] <= 0 );
+							break;
+						case 'playlink' :
+							$val = getPlayLink2 ( $base ['tid'], $vid, date ( 'Y-n', $base ['v_addtime'] ), $base ['v_enname'], $from, intval ( $er->e_num ) - 1 );
+							break;
+						default :
+							continue 2;
+					}
+					$item = str_replace ( $full, $val, $item );
+				}
+				$total .= $item;
+				$i ++;
+				$n ++;
+			}
+			unset ( $er );
+			$content = str_replace ( $ar [0] [$m], $total, $content );
+		}
+		return $content;
+	}
+
+	/**
+	 * {playpage:rolelist} 角色列表，角色只存本身，演员通过 sea_v_cast 关联
+	 */
+	function parseRoleList($content, $row = array()) {
+		if (strpos ( $content, '{playpage:rolelist' ) === false)
+			return $content;
+		$labelRule = buildregx ( "{playpage:rolelist(.*?)}(.*?){/playpage:rolelist}", "is" );
+		$vid = $this->getVModuleVid ( $row );
+		if ($vid <= 0)
+			return preg_replace ( $labelRule, '', $content );
+		preg_match_all ( $labelRule, $content, $ar );
+		$arlen = count ( $ar [1] );
+		$fieldRule = buildregx ( "\[rolelist:(.*?)\]", "is" );
+		for($m = 0; $m < $arlen; $m ++) {
+			$attr = $this->parseAttr ( trim ( preg_replace ( "/[\r\n\t\f ]+/", " ", $ar [1] [$m] ) ) );
+			$num = isset ( $attr ['num'] ) ? intval ( $attr ['num'] ) : 20;
+			if ($num < 1)
+				$num = 20;
+			if ($num > 100)
+				$num = 100;
+			$order = 'r_sort ASC,id ASC';
+			if (isset ( $attr ['order'] ) && strtolower ( trim ( $attr ['order'] ) ) === 'name')
+				$order = 'r_name ASC';
+			$roles = array ();
+			$this->dsql->SetQuery ( "select id,r_name,r_intro,r_sort from `sea_v_role` where v_id=$vid order by $order limit $num" );
+			$this->dsql->Execute ( "vmod_role" );
+			while ( $rr = $this->dsql->GetObject ( "vmod_role" ) )
+				$roles [] = $rr;
+			unset ( $rr );
+			$actorMap = array ();
+			if (count ( $roles ) > 0) {
+				$rids = array ();
+				foreach ( $roles as $rr )
+					$rids [] = intval ( $rr->id );
+				$ridStr = implode ( ',', $rids );
+				$asql = "select c.role_id,c.c_id,c.cast_sort,cr.name,cr.sex,cr.pic,cr.ename,cr.area,cr.birthday,cr.intro from `sea_v_cast` c left join `sea_credits` cr on cr.id=c.c_id where c.v_id=$vid and c.cast_type=1 and c.role_id in($ridStr) order by c.cast_sort asc,c.id asc";
+				$this->dsql->SetQuery ( $asql );
+				$this->dsql->Execute ( "vmod_role_actor" );
+				while ( $cr = $this->dsql->GetObject ( "vmod_role_actor" ) ) {
+					$rid = intval ( $cr->role_id );
+					if (! isset ( $actorMap [$rid] ))
+						$actorMap [$rid] = $cr;
+				}
+				unset ( $cr );
+			}
+			$loopstr = $ar [2] [$m];
+			$total = '';
+			$i = 1;
+			$n = 0;
+			foreach ( $roles as $rr ) {
+				$rid = intval ( $rr->id );
+				$actor = isset ( $actorMap [$rid] ) ? $actorMap [$rid] : null;
+				$item = $loopstr;
+				preg_match_all ( $fieldRule, $item, $fm );
+				$fcount = count ( $fm [1] );
+				for($fk = 0; $fk < $fcount; $fk ++) {
+					$full = $fm [0] [$fk];
+					$fa = $this->getVModuleFieldAttr ( $fm [1] [$fk] );
+					switch ($fa ['name']) {
+						case 'i' :
+							$val = $i;
+							break;
+						case 'n' :
+							$val = $n;
+							break;
+						case 'id' :
+							$val = $rid;
+							break;
+						case 'name' :
+							$val = $this->vmodText ( $rr->r_name, $fa ['len'] );
+							break;
+						case 'intro' :
+							$val = $this->vmodText ( $rr->r_intro, $fa ['len'], $fa ['len'] <= 0 );
+							break;
+						case 'sort' :
+							$val = intval ( $rr->r_sort );
+							break;
+						case 'actor' :
+							$val = $actor ? $this->vmodText ( $actor->name, $fa ['len'] ) : '';
+							break;
+						case 'actorid' :
+							$val = $actor ? intval ( $actor->c_id ) : 0;
+							break;
+						case 'pic' :
+							$val = $actor ? $this->vmodPicUrl ( $actor->pic ) : '';
+							break;
+						case 'sex' :
+							$val = $actor ? $this->vmodSexText ( $actor->sex ) : '';
+							break;
+						case 'sexid' :
+							$val = $actor ? intval ( $actor->sex ) : 0;
+							break;
+						case 'ename' :
+							$val = $actor ? $this->vmodText ( $actor->ename, $fa ['len'] ) : '';
+							break;
+						case 'area' :
+							$val = $actor ? $this->vmodText ( $actor->area, $fa ['len'] ) : '';
+							break;
+						case 'birthday' :
+							$val = $actor ? $this->vmodText ( $actor->birthday, $fa ['len'] ) : '';
+							break;
+						case 'actorintro' :
+							$val = $actor ? $this->vmodText ( $actor->intro, $fa ['len'], $fa ['len'] <= 0 ) : '';
+							break;
+						case 'actorlink' :
+							$val = $actor ? htmlspecialchars ( $this->vmodActorLink ( $actor->name ), ENT_QUOTES ) : '';
+							break;
+						default :
+							continue 2;
+					}
+					$item = str_replace ( $full, $val, $item );
+				}
+				$total .= $item;
+				$i ++;
+				$n ++;
+			}
+			$content = str_replace ( $ar [0] [$m], $total, $content );
+		}
+		return $content;
+	}
+
+	/**
+	 * {playpage:castlist} 演员表：演员 -> 角色
+	 */
+	function parseCastList($content, $row = array()) {
+		if (strpos ( $content, '{playpage:castlist' ) === false)
+			return $content;
+		$labelRule = buildregx ( "{playpage:castlist(.*?)}(.*?){/playpage:castlist}", "is" );
+		$vid = $this->getVModuleVid ( $row );
+		if ($vid <= 0)
+			return preg_replace ( $labelRule, '', $content );
+		preg_match_all ( $labelRule, $content, $ar );
+		$arlen = count ( $ar [1] );
+		$fieldRule = buildregx ( "\[castlist:(.*?)\]", "is" );
+		for($m = 0; $m < $arlen; $m ++) {
+			$attr = $this->parseAttr ( trim ( preg_replace ( "/[\r\n\t\f ]+/", " ", $ar [1] [$m] ) ) );
+			$num = isset ( $attr ['num'] ) ? intval ( $attr ['num'] ) : 50;
+			if ($num < 1)
+				$num = 50;
+			if ($num > 200)
+				$num = 200;
+			$ctype = isset ( $attr ['type'] ) ? intval ( $attr ['type'] ) : 1;
+			if ($ctype != 1 && $ctype != 2)
+				$ctype = 1;
+			$order = 'c.cast_sort ASC,c.id ASC';
+			if (isset ( $attr ['order'] ) && strtolower ( trim ( $attr ['order'] ) ) === 'addtime')
+				$order = 'c.addtime DESC,c.id DESC';
+			$loopstr = $ar [2] [$m];
+			$total = '';
+			$i = 1;
+			$n = 0;
+			$csql = "select c.id,c.role_id,c.role_name,c.cast_type,c.cast_sort,c.c_id,cr.name,cr.sex,cr.pic,cr.ename,cr.area,cr.birthday,cr.intro,r.r_name as master_role_name,r.r_intro as role_intro from `sea_v_cast` c left join `sea_credits` cr on cr.id=c.c_id left join `sea_v_role` r on r.id=c.role_id where c.v_id=$vid and c.cast_type=$ctype order by $order limit $num";
+			$this->dsql->SetQuery ( $csql );
+			$this->dsql->Execute ( "vmod_cast" );
+			while ( $cr = $this->dsql->GetObject ( "vmod_cast" ) ) {
+				$item = $loopstr;
+				preg_match_all ( $fieldRule, $item, $fm );
+				$fcount = count ( $fm [1] );
+				for($fk = 0; $fk < $fcount; $fk ++) {
+					$full = $fm [0] [$fk];
+					$fa = $this->getVModuleFieldAttr ( $fm [1] [$fk] );
+					switch ($fa ['name']) {
+						case 'i' :
+							$val = $i;
+							break;
+						case 'n' :
+							$val = $n;
+							break;
+						case 'id' :
+							$val = intval ( $cr->id );
+							break;
+						case 'actor' :
+							$val = $this->vmodText ( $cr->name, $fa ['len'] );
+							break;
+						case 'actorid' :
+							$val = intval ( $cr->c_id );
+							break;
+						case 'pic' :
+							$val = $this->vmodPicUrl ( $cr->pic );
+							break;
+						case 'sex' :
+							$val = $this->vmodSexText ( $cr->sex );
+							break;
+						case 'sexid' :
+							$val = intval ( $cr->sex );
+							break;
+						case 'ename' :
+							$val = $this->vmodText ( $cr->ename, $fa ['len'] );
+							break;
+						case 'area' :
+							$val = $this->vmodText ( $cr->area, $fa ['len'] );
+							break;
+						case 'birthday' :
+							$val = $this->vmodText ( $cr->birthday, $fa ['len'] );
+							break;
+						case 'actorintro' :
+							$val = $this->vmodText ( $cr->intro, $fa ['len'], $fa ['len'] <= 0 );
+							break;
+						case 'actorlink' :
+							$val = htmlspecialchars ( $this->vmodActorLink ( $cr->name ), ENT_QUOTES );
+							break;
+						case 'role' :
+							$roleName = trim ( (string) $cr->master_role_name ) !== '' ? $cr->master_role_name : $cr->role_name;
+							$val = $this->vmodText ( $roleName, $fa ['len'] );
+							break;
+						case 'roleid' :
+							$val = intval ( $cr->role_id );
+							break;
+						case 'roleintro' :
+							$val = $this->vmodText ( $cr->role_intro, $fa ['len'], $fa ['len'] <= 0 );
+							break;
+						case 'type' :
+							$val = intval ( $cr->cast_type ) === 2 ? '导演' : '演员';
+							break;
+						case 'typeid' :
+							$val = intval ( $cr->cast_type );
+							break;
+						case 'sort' :
+							$val = intval ( $cr->cast_sort );
+							break;
+						default :
+							continue 2;
+					}
+					$item = str_replace ( $full, $val, $item );
+				}
+				$total .= $item;
+				$i ++;
+				$n ++;
+			}
+			unset ( $cr );
+			$content = str_replace ( $ar [0] [$m], $total, $content );
+		}
+		return $content;
+	}
+
+	/**
+	 * 播放页本集剧情：查询当前集后输出
+	 */
+	function parseCurrentEpisode($content, $row = array(), $episodeIndex = -1) {
+		if (strpos ( $content, '{playpage:episodeplot' ) === false && strpos ( $content, '{playpage:episodetitle' ) === false && strpos ( $content, '{playpage:episodenum}' ) === false)
+			return $content;
+		$num = intval ( $episodeIndex ) + 1;
+		$title = '';
+		$plot = '';
+		$vid = $this->getVModuleVid ( $row );
+		if ($vid > 0 && $num > 0) {
+			$er = $this->dsql->GetOne ( "select e_title,e_plot from `sea_v_episode` where v_id=$vid and e_num=$num and e_state=1 limit 1" );
+			if (is_array ( $er )) {
+				$title = $er ['e_title'];
+				$plot = $er ['e_plot'];
+			}
+		}
+		return $this->parseCurrentEpisodeText ( $content, $num > 0 ? $num : 0, $title, $plot );
+	}
+
+	/**
+	 * 本集剧情文本替换（静态生成逐集调用）
+	 */
+	function parseCurrentEpisodeText($content, $num, $title, $plot) {
+		$plotRule = buildregx ( "{playpage:episodeplot(.*?)}", "is" );
+		preg_match_all ( $plotRule, $content, $pm );
+		$plen = count ( $pm [1] );
+		for($p = 0; $p < $plen; $p ++) {
+			$fa = $this->getVModuleFieldAttr ( $pm [1] [$p] );
+			$val = $this->vmodText ( $plot, $fa ['len'], $fa ['len'] <= 0 );
+			$content = str_replace ( $pm [0] [$p], $val, $content );
+		}
+		$titleRule = buildregx ( "{playpage:episodetitle(.*?)}", "is" );
+		preg_match_all ( $titleRule, $content, $tm );
+		$tlen = count ( $tm [1] );
+		for($t = 0; $t < $tlen; $t ++) {
+			$fa = $this->getVModuleFieldAttr ( $tm [1] [$t] );
+			$val = $this->vmodText ( $title, $fa ['len'] );
+			$content = str_replace ( $tm [0] [$t], $val, $content );
+		}
+		$content = str_replace ( "{playpage:episodenum}", intval ( $num ) > 0 ? intval ( $num ) : '', $content );
+		return $content;
+	}
+
+	function parseGbookList($content) {
+		if (strpos ( $content, '{seacms:gbooklist' ) === false) {
+			return $content;
+		}
+		global $cfg_issqlcache, $cfg_runmode, $cfg_feedbackstart;
+		$labelRule = buildregx ( "{seacms:gbooklist(.*?)}(.*?){/seacms:gbooklist}", "is" );
+		preg_match_all ( $labelRule, $content, $ar );
+		$arlen = count ( $ar [1] );
+		if ($cfg_feedbackstart == '0') {
+			$content = str_replace ( $ar [0], "", $content );
+			return preg_replace ( "/\[gbooklist:pagenumber(.*?)\]/is", "", $content );
+		}
+		$labelRuleField = buildregx ( "\[gbooklist:(.*?)\]", "is" );
+		for($m = 0; $m < $arlen; $m ++) {
+			$attrStr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $ar [1] [$m] ) );
+			$loopstrGbook = $ar [2] [$m];
+			$attrDictionary = $this->parseAttr ( $attrStr );
+			$vnum = empty ( $attrDictionary ["num"] ) ? 10 : intval ( $attrDictionary ["num"] );
+			if ($vnum < 1)
+				$vnum = 10;
+			if ($vnum > 100)
+				$vnum = 100;
+			$vstart = empty ( $attrDictionary ["start"] ) ? 0 : intval ( $attrDictionary ["start"] ) - 1;
+			if ($vstart < 0)
+				$vstart = 0;
+			$vorder = empty ( $attrDictionary ["order"] ) ? "id" : trim ( $attrDictionary ["order"] );
+			$vuid = isset ( $attrDictionary ["uid"] ) ? intval ( $attrDictionary ["uid"] ) : 0;
+			$vusername = isset ( $attrDictionary ["username"] ) ? trim ( $attrDictionary ["username"] ) : "";
+			$vtime = isset ( $attrDictionary ["time"] ) ? trim ( $attrDictionary ["time"] ) : "";
+			$vpage = isset ( $attrDictionary ["page"] ) ? intval ( $attrDictionary ["page"] ) : 0;
+			$vpagesize = isset ( $attrDictionary ["pagesize"] ) ? intval ( $attrDictionary ["pagesize"] ) : 12;
+			unset ( $attrDictionary );
+			if ($vpage > 0) {
+				if (isset ( $_GET ['page'] ) && intval ( $_GET ['page'] ) > 0)
+					$vpage = intval ( $_GET ['page'] );
+				if ($vpagesize < 1)
+					$vpagesize = 12;
+				if ($vpagesize > 100)
+					$vpagesize = 100;
+				$vnum = $vpagesize;
+				$vstart = ($vpage - 1) * $vpagesize;
+			}
+			$orderStr = " order by g.id desc";
+			switch (strtolower ( $vorder )) {
+				case "idasc" :
+					$orderStr = " order by g.id asc";
+					break;
+				case "time" :
+				case "timedesc" :
+					$orderStr = " order by g.dtime desc";
+					break;
+				case "timeasc" :
+					$orderStr = " order by g.dtime asc";
+					break;
+				case "random" :
+					$orderStr = " order by rand()";
+					break;
+				case "id" :
+				case "iddesc" :
+				default :
+					$orderStr = " order by g.id desc";
+			}
+			$whereStr = " where g.ischeck=1";
+			if ($vuid > 0)
+				$whereStr .= " and g.uid=" . $vuid;
+			if ($vusername !== "")
+				$whereStr .= " and g.uname='" . addslashes ( $vusername ) . "'";
+			switch (trim ( $vtime )) {
+				case "day" :
+					$ntime = gmmktime ( 0, 0, 0, gmdate ( 'm' ), gmdate ( 'd' ), gmdate ( 'Y' ) );
+					$whereStr .= " and g.dtime>" . ($ntime - 86400);
+					break;
+				case "week" :
+					$ntime = gmmktime ( 0, 0, 0, gmdate ( 'm' ), gmdate ( 'd' ), gmdate ( 'Y' ) );
+					$whereStr .= " and g.dtime>" . ($ntime - 7 * 86400);
+					break;
+				case "month" :
+					$ntime = gmmktime ( 0, 0, 0, gmdate ( 'm' ), gmdate ( 'd' ), gmdate ( 'Y' ) );
+					$whereStr .= " and g.dtime>" . ($ntime - 30 * 86400);
+					break;
+			}
+			preg_match_all ( $labelRuleField, $loopstrGbook, $lar );
+			$matchfieldarr = $lar [1];
+			$matchfieldstrarr = $lar [0];
+			$usedTags = array ();
+			foreach ( $matchfieldarr as $fieldScanStr ) {
+				$fieldScanStr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $fieldScanStr ) );
+				$fieldScanArr = explode ( " ", $fieldScanStr );
+				$usedTags [] = strtolower ( $fieldScanArr [0] );
+			}
+			$usedTags = array_unique ( $usedTags );
+			$needMember = count ( array_intersect ( $usedTags, array ( 'avatar', 'nickname', 'ulevel' ) ) ) > 0;
+			$selectArr = array ( 'g.id', 'g.uid', 'g.title', 'g.mid', 'g.posttime', 'g.uname', 'g.msg', 'g.ip', 'g.dtime', 'g.ischeck' );
+			$joinStr = "";
+			if ($needMember) {
+				$selectArr [] = 'mb.pic as m_pic';
+				$selectArr [] = 'mb.gid as m_gid';
+				$joinStr .= " left join `sea_member` mb on mb.id=g.uid ";
+			}
+			$sql = "select " . implode ( ",", $selectArr ) . " from `sea_guestbook` g " . $joinStr . $whereStr . $orderStr . " limit $vstart,$vnum";
+			$totalPage = 0;
+			$totalResult = 0;
+			if ($vpage > 0) {
+				$countRow = $this->dsql->GetOne ( "select count(*) as dd from `sea_guestbook` g" . $whereStr );
+				if (is_array ( $countRow ))
+					$totalResult = intval ( $countRow ['dd'] );
+				$totalPage = $vpagesize > 0 ? ceil ( $totalResult / $vpagesize ) : 0;
+			}
+			if ($cfg_issqlcache || $cfg_runmode == '0') {
+				$mycachefile = md5 ( 'gbooklist' . $sql );
+				setCache ( $mycachefile, $sql );
+				$rows = getCache ( $mycachefile );
+				if (! is_array ( $rows ))
+					$rows = array ();
 			} else {
-				$fieldAttr = $plar [1] [$p];
-				$fieldAttr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $fieldAttr ) );
-				$fieldAttrarr = explode ( chr ( 61 ), $fieldAttr );
-				$lenPagelist = empty ( $fieldAttr ) ? 10 : intval ( $fieldAttrarr [1] );
-				$strPagelist = pageNumberLinkInfo ( $currentPage, $lenPagelist, $TotalPage, $pageListType, $TotalResult, $vId );
-				$content = str_replace ( $plar [0] [$p], $strPagelist, $content );
+				$rows = array ();
+				$this->dsql->SetQuery ( $sql );
+				$this->dsql->Execute ( 'gbooklist' );
+				while ( $rowr = $this->dsql->GetObject ( 'gbooklist' ) ) {
+					$rows [] = $rowr;
+				}
+				unset ( $rowr );
+			}
+			$loopstrTotal = "";
+			$i = $vstart + 1;
+			$n = 1;
+			foreach ( $rows as $row ) {
+				$loopstrGbookNew = $loopstrGbook;
+				foreach ( $matchfieldarr as $f => $matchfieldstr ) {
+					$matchfieldvalue = $matchfieldstrarr [$f];
+					$matchfieldstr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $matchfieldstr ) );
+					if (strpos ( $matchfieldstr, " " ) > 0) {
+						$fieldtemparr = explode ( " ", $matchfieldstr );
+						$fieldName = strtolower ( $fieldtemparr [0] );
+						$fieldAttr = $fieldtemparr [1];
+					} else {
+						$fieldName = strtolower ( $matchfieldstr );
+						$fieldAttr = "";
+					}
+					$fieldAttrVal = "";
+					if ($fieldAttr != "") {
+						$fieldAttrArr = explode ( chr ( 61 ), $fieldAttr );
+						$fieldAttrVal = isset ( $fieldAttrArr [1] ) ? $fieldAttrArr [1] : "";
+					}
+					switch ( trim ( $fieldName ) ) {
+						case "i" :
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $i, $loopstrGbookNew );
+							break;
+						case "n" :
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $n, $loopstrGbookNew );
+							break;
+						case "id" :
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $row->id, $loopstrGbookNew );
+							break;
+						case "uid" :
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $row->uid, $loopstrGbookNew );
+							break;
+						case "mid" :
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $row->mid, $loopstrGbookNew );
+							break;
+						case "ischeck" :
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $row->ischeck, $loopstrGbookNew );
+							break;
+						case "uname" :
+							$g_val = str_replace(array('{','}'),array('&#123;','&#125;'),stripslashes ( $row->uname ));
+							if ($fieldAttrVal != "" && strlen ( $g_val ) > intval ( $fieldAttrVal ))
+								$g_val = trimmed_title ( $g_val, intval ( $fieldAttrVal ) );
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $g_val, $loopstrGbookNew );
+							break;
+						case "title" :
+							$g_val = str_replace(array('{','}'),array('&#123;','&#125;'),stripslashes ( $row->title ));
+							if ($fieldAttrVal != "" && strlen ( $g_val ) > intval ( $fieldAttrVal ))
+								$g_val = trimmed_title ( $g_val, intval ( $fieldAttrVal ) );
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $g_val, $loopstrGbookNew );
+							break;
+						case "msg" :
+							$g_val = str_replace(array('{','}'),array('&#123;','&#125;'),stripslashes ( $row->msg ));
+							if ($fieldAttrVal != "" && strlen ( $g_val ) > intval ( $fieldAttrVal ))
+								$g_val = trimmed_title ( $g_val, intval ( $fieldAttrVal ) );
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, showFace ( $g_val ), $loopstrGbookNew );
+							break;
+						case "time" :
+							$timestyle = $fieldAttrVal == "" ? "m-d" : $fieldAttrVal;
+							switch ( trim ( $timestyle ) ) {
+								case "yyyy-mm-dd" :
+									$timeStr = MyDate ( "Y-m-d", $row->dtime );
+									break;
+								case "yy-mm-dd" :
+									$timeStr = MyDate ( "y-m-d", $row->dtime );
+									break;
+								case "yyyy-m-d" :
+									$timeStr = MyDate ( "Y-n-j", $row->dtime );
+									break;
+								case "mm-dd" :
+								default :
+									$timeStr = MyDate ( "m-d", $row->dtime );
+							}
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $timeStr, $loopstrGbookNew );
+							break;
+						case "posttime" :
+							$timestyle = $fieldAttrVal == "" ? "m-d" : $fieldAttrVal;
+							$postTime = isset ( $row->posttime ) ? intval ( $row->posttime ) : 0;
+							if ($postTime <= 0) {
+								$timeStr = "";
+							} else {
+								switch ( trim ( $timestyle ) ) {
+									case "yyyy-mm-dd" :
+										$timeStr = MyDate ( "Y-m-d", $postTime );
+										break;
+									case "yy-mm-dd" :
+										$timeStr = MyDate ( "y-m-d", $postTime );
+										break;
+									case "yyyy-m-d" :
+										$timeStr = MyDate ( "Y-n-j", $postTime );
+										break;
+									case "mm-dd" :
+									default :
+										$timeStr = MyDate ( "m-d", $postTime );
+								}
+							}
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $timeStr, $loopstrGbookNew );
+							break;
+						case "ip" :
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, preg_replace ( '/((?:\d+\.){3})\d+/', "\\1*", $row->ip ), $loopstrGbookNew );
+							break;
+						case "avatar" :
+							$g_face = isset ( $row->m_pic ) ? trim ( $row->m_pic ) : "";
+							if ($g_face == "")
+								$g_face = "uploads/user/a.png";
+							if (strpos ( ' ' . $g_face, '://' ) === false)
+								$g_face = '/' . $GLOBALS ['cfg_cmspath'] . ltrim ( $g_face, '/' );
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $g_face, $loopstrGbookNew );
+							break;
+						case "nickname" :
+							$g_nick = (string) $row->uname;
+							if ($fieldAttrVal != "" && strlen ( $g_nick ) > intval ( $fieldAttrVal ))
+								$g_nick = trimmed_title ( $g_nick, intval ( $fieldAttrVal ) );
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, $g_nick, $loopstrGbookNew );
+							break;
+						case "ulevel" :
+							$loopstrGbookNew = str_replace ( $matchfieldvalue, isset ( $row->m_gid ) ? $row->m_gid : "", $loopstrGbookNew );
+							break;
+					}
+				}
+				$i = $i + 1;
+				$n = $n + 1;
+				$loopstrTotal = $loopstrTotal . $loopstrGbookNew;
+			}
+			unset ( $rows );
+			$content = str_replace ( $ar [0] [$m], $loopstrTotal, $content );
+			$labelRulePage = buildregx ( "\[gbooklist:pagenumber(.*?)\]", "is" );
+			preg_match_all ( $labelRulePage, $content, $plar );
+			$plarlen = count ( $plar [1] );
+			for($p = 0; $p < $plarlen; $p ++) {
+				if ($vpage > 0 && $totalPage > 0) {
+					$plenAttr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $plar [1] [$p] ) );
+					$plenArr = explode ( chr ( 61 ), $plenAttr );
+					$plen = $plenAttr == "" ? 10 : intval ( $plenArr [1] );
+					if ($plen < 1)
+						$plen = 10;
+					$baseUrl = isset ( $_SERVER ['REQUEST_URI'] ) ? $_SERVER ['REQUEST_URI'] : '';
+					$baseUrl = preg_replace ( '/([?&])page=\d+&?/', '$1', $baseUrl );
+					$baseUrl = rtrim ( $baseUrl, '?&' );
+					$sep = strpos ( $baseUrl, '?' ) === false ? '?' : '&';
+					$baseUrl = htmlspecialchars ( $baseUrl, ENT_QUOTES );
+					$startPage = max ( 1, $vpage - intval ( $plen / 2 ) );
+					$endPage = min ( $totalPage, $startPage + $plen - 1 );
+					$startPage = max ( 1, $endPage - $plen + 1 );
+					$pageStr = "";
+					if ($vpage > 1)
+						$pageStr .= '<a href="' . $baseUrl . $sep . 'page=' . ($vpage - 1) . '">上一页</a>';
+					for($pp = $startPage; $pp <= $endPage; $pp ++) {
+						if ($pp == $vpage)
+							$pageStr .= '<span class="current">' . $pp . '</span>';
+						else
+							$pageStr .= '<a href="' . $baseUrl . $sep . 'page=' . $pp . '">' . $pp . '</a>';
+					}
+					if ($vpage < $totalPage)
+						$pageStr .= '<a href="' . $baseUrl . $sep . 'page=' . ($vpage + 1) . '">下一页</a>';
+					$content = str_replace ( $plar [0] [$p], $pageStr, $content );
+				} else {
+					$content = str_replace ( $plar [0] [$p], "", $content );
+				}
 			}
 		}
 		return $content;
@@ -4300,7 +5835,7 @@ class MainClass_Template {
 			$attrStr = trim ( preg_replace ( "/[ \r\n\t\f]{1,}/", " ", $ar [1] [$m] ) );
 			$loopstrChannel = $ar [2] [$m];
 			$attrDictionary = $this->parseAttr ( $attrStr );
-			$vsize = empty ( $attrDictionary ["size"] ) ? 12 : intval ( $attrDictionary ["size"] );
+			$vsize = empty ( $attrDictionary ["size"] ) ? 12 : max ( 1, intval ( $attrDictionary ["size"] ) );
 			$vorder = empty ( $attrDictionary ["order"] ) ? "time" : $attrDictionary ["order"];
 			unset ( $attrDictionary );
 			if (intval ( $currentPage ) > intval ( $TotalPage ))
@@ -4639,7 +6174,7 @@ class MainClass_Template {
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $row->v_scorenum, $loopstrChannelNew );
 								break;
 							case "score" :
-								$score = number_format ( $row->v_score / $row->v_scorenum, 1 );
+								$score = $row->v_scorenum > 0 ? number_format ( $row->v_score / $row->v_scorenum, 1 ) : '0.0';
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $score, $loopstrChannelNew );
 								break;
 							case "keyword" :

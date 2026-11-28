@@ -69,7 +69,14 @@ li{ list-style:none;}
 .td_btop{border-top:1px solid #B5D6E6; background:#F9F9F9;border-bottom:1px solid #c6dbe7;}
 .td_btop2{background:#F9F9F9;border-bottom:1px solid #c6dbe7;}
 .td_btop3{border-top:1px solid #B5D6E6;border-bottom:1px solid #c6dbe7;background:#FBFEFF;}
-.td_title{ height:30px; background: #F9FBFD; border-bottom:1px solid #c6dbe7;color:#008EBD; font-size: 13px; font-weight:bold;}				
+.td_title{
+	height:32px;
+	background:#F9FBFD;
+	border-bottom:1px solid #c6dbe7;
+	color:#008EBD;
+	font-size:14px;
+	font-weight:500;
+}				
 .td_border{  border-bottom:1px solid #f0f7fb;background:transparent}
 .tb_style{ font-size: 13px; width:99%; margin:0 auto; }
 		/*
@@ -118,8 +125,18 @@ li{ list-style:none;}
 #msgbottom{text-align:center;height:5px;line-height:5px;font-size: 13px;background-color:#1b76b7;color:#FFFFFF}
 
 /*......网站信息。。。。*/
-.v_info,.S_info{height:30px;font-size: 13px;text-align:left;line-height:30px;margin:0 auto;
-font-weight:bold;color:#008EBD;border-bottom:1px solid #c6dbe7;width:99%;background:#F9FBFD;}	
+.v_info,.S_info{
+	height:32px;
+	font-size:14px;
+	text-align:left;
+	line-height:32px;
+	margin:0 auto;
+	font-weight:500;
+	color:#008EBD;
+	border-bottom:1px solid #c6dbe7;
+	width:99%;
+	background:#F9FBFD;
+}
 .v_show{width:99%;margin:0 auto;line-height:25px;}
 .S_list{height:25px;width:40%;line-height:25px;float:left;margin:0 auto;}	
 .S_info2{width:99%;margin:0 auto;}	
@@ -154,7 +171,7 @@ font-weight:bold;color:#008EBD;border-bottom:1px solid #c6dbe7;width:99%;backgro
 
 .tb{clear:both;width:99%;}
 	.tb th, .tb td{padding:4px 4px;background:#fff; border-bottom:1px solid #DEEFFA;}
-	.thead td,.thead th{text-align:left;background:transparent url(bg_repx_hc.gif) repeat-x scroll 0 -40px;padding:2px 2px 2px 6px;color:#0099CC;line-height:21px;height:25px;font-size:13px}
+	.thead td,.thead th{text-align:left;background:transparent url(bg_repx_hc.gif) repeat-x scroll 0 -40px;padding:2px 2px 2px 6px;color:#0099CC;line-height:32px;height: 32px;font-size: 14px;font-weight: 500;}
 	.tb tr:hover{color:#333}
 	.tb .editlast{background-color:#DEECF6}
 	.tb .editlast td{background-color:#DEECF6}
@@ -176,4 +193,313 @@ font-weight:bold;color:#008EBD;border-bottom:1px solid #c6dbe7;width:99%;backgro
 #labelcontent {color:#000;background-color:#E9F6FE;border:2px inset #99CBEE;padding:1em;line-height:150%}
 	.dblist{}
 		.dblist li{ float:left; margin-bottom:5px; width:168px; height:20px; white-space:nowrap; cursor:pointer; }
+
+/* ================= 统一按钮规范（基准：在线升级页） ================= */
+/* 主操作 #1A73E8 / 次操作 #6B7280 / 危险 #C62828 / 成功 #0A7D32 / 警示 #B45309 / 禁用 #B9C6D8 */
+body input[type="submit"],
+body input[type="reset"],
+body input[type="button"],
+body input.btn{
+	--btn-bg:#6B7280;
+	--btn-bg-h:#5B6472;
+	--btn-bg-a:#4B5563;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#6B7280;
+	--btn-bd-h:#5B6472;
+	-webkit-appearance:none;
+	appearance:none;
+	box-sizing:border-box;
+	height:auto;
+	padding:8px 20px;
+	border:1px solid var(--btn-bd,#6B7280);
+	border-radius:4px;
+	background-color:var(--btn-bg,#6B7280);
+	background-image:none;
+	color:var(--btn-fg,#FFFFFF);
+	font-family:inherit;
+	font-size:13px;
+	line-height:16px;
+	font-weight:400;
+	text-shadow:none;
+	box-shadow:none;
+	cursor:pointer;
+	vertical-align:middle;
+}
+body input[type="submit"]:hover,
+body input[type="reset"]:hover,
+body input[type="button"]:hover,
+body input.btn:hover{
+	border-color:var(--btn-bd-h,#5B6472);
+	background-color:var(--btn-bg-h,#5B6472);
+	color:var(--btn-fg,#FFFFFF);
+	box-shadow:none;
+}
+body input[type="submit"]:active,
+body input[type="reset"]:active,
+body input[type="button"]:active,
+body input.btn:active{
+	border-color:var(--btn-bg-a,#4B5563);
+	background-color:var(--btn-bg-a,#4B5563);
+	color:var(--btn-fg,#FFFFFF);
+	box-shadow:none;
+}
+body input[type="submit"]:focus,
+body input[type="reset"]:focus,
+body input[type="button"]:focus,
+body input.btn:focus{
+	outline:0;
+	box-shadow:none;
+}
+body input[type="submit"]:focus-visible,
+body input[type="reset"]:focus-visible,
+body input[type="button"]:focus-visible,
+body input.btn:focus-visible{
+	outline:2px solid rgba(26,115,232,0.35);
+	outline-offset:1px;
+}
+
+/* 紧凑尺寸：行内操作按钮（28px） */
+body input[type="button"],
+body input.rb1,
+body input.rb2{
+	height:auto;
+	padding:5px 12px;
+	font-size:12px;
+}
+
+/* 固定宽度按钮：收紧左右内边距，避免文字裁切 */
+body input[type="submit"][style*="width"],
+body input[type="button"][style*="width"],
+body input[type="reset"][style*="width"],
+body input.btn[style*="width"]{
+	padding-left:6px;
+	padding-right:6px;
+}
+
+/* 行内 / 筛选次级操作：白底描边 */
+body input[type="button"],
+body input.rb1,
+body input.rb2{
+	--btn-bg:#FFFFFF;
+	--btn-bg-h:#F2F4F7;
+	--btn-bg-a:#EAECF0;
+	--btn-fg:#344054;
+	--btn-bd:#D0D5DD;
+	--btn-bd-h:#D0D5DD;
+}
+
+/* 主操作：保存 / 确定 / 提交 / 生成 / 采集 / 查询等 */
+body input[value^="保"],
+body input[value^="确"],
+body input[value^="提"],
+body input[value^="添"],
+body input[value^="新"],
+body input[value^="生"],
+body input[value^="开"],
+body input[value^="执"],
+body input[value^="采"],
+body input[value^="搜"],
+body input[value^="查"],
+body input[value^="上"],
+body input[value^="刷"],
+body input[value^="绑"],
+body input[value^="修"],
+body input[value^="导"],
+body input[value^="插"],
+body input[value^="替"],
+body input[value^="筛"],
+body input[value^="下"],
+body input[value^="同"],
+body input[value^="完"],
+body input[value*="修改"],
+body input[value*="生成"],
+body input[value*="采集"],
+body input[value*="上传"],
+body input[value*="导入"]{
+	--btn-bg:#1A73E8;
+	--btn-bg-h:#1667D1;
+	--btn-bg-a:#1357B0;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#1A73E8;
+	--btn-bd-h:#1667D1;
+}
+
+/* 成功：审核通过 / 还原 / 恢复 / 启用 */
+body input[value*="通过"],
+body input[value*="还原"],
+body input[value*="恢复"],
+body input[value^="启"]{
+	--btn-bg:#0A7D32;
+	--btn-bg-h:#086A2A;
+	--btn-bg-a:#075C24;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#0A7D32;
+	--btn-bd-h:#086A2A;
+}
+
+/* 警示：暂停 / 中断 / 跳过 / 重试 */
+body input[value*="暂停"],
+body input[value*="中断"],
+body input[value*="跳过"],
+body input[value*="重试"]{
+	--btn-bg:#B45309;
+	--btn-bg-h:#92400E;
+	--btn-bg-a:#7C2D12;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#B45309;
+	--btn-bd-h:#92400E;
+}
+
+/* 危险：删除 / 清除 / 移除 / 停止等（置于最后，确保覆盖主操作） */
+body input[value*="删除"],
+body input[value*="清"],
+body input[value*="移除"],
+body input[value*="注销"],
+body input[value*="停止"],
+body input[value*="终止"],
+body input[value*="停用"]{
+	--btn-bg:#C62828;
+	--btn-bg-h:#B02323;
+	--btn-bg-a:#9A1E1E;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#C62828;
+	--btn-bd-h:#B02323;
+}
+
+/* 禁用态 */
+body input[type="submit"]:disabled,
+body input[type="reset"]:disabled,
+body input[type="button"]:disabled,
+body input.btn:disabled{
+	background-color:#B9C6D8;
+	border-color:#B9C6D8;
+	color:#FFFFFF;
+	cursor:not-allowed;
+	box-shadow:none;
+}
+
+/* ================= 页面级按钮组件对齐 ================= */
+/* 分销模块 */
+body .dist-btn{
+	display:inline-block;
+	padding:4px 10px;
+	border:1px solid #D0D5DD;
+	border-radius:4px;
+	background:#FFFFFF;
+	color:#344054;
+	font-size:12px;
+	line-height:18px;
+	text-decoration:none;
+	cursor:pointer;
+	box-shadow:none;
+}
+body .dist-btn:hover{
+	background:#F2F4F7;
+	border-color:#D0D5DD;
+	color:#344054;
+	text-decoration:none;
+}
+body .dist-btn.primary{
+	background:#1A73E8;
+	border-color:#1A73E8;
+	color:#FFFFFF;
+}
+body .dist-btn.primary:hover{
+	background:#1667D1;
+	border-color:#1667D1;
+	color:#FFFFFF;
+}
+body .dist-btn.danger{
+	background:#FFFFFF;
+	border-color:#F0B4B0;
+	color:#C62828;
+}
+body .dist-btn.danger:hover{
+	background:#FEF3F2;
+	border-color:#C62828;
+	color:#C62828;
+}
+body .dist-btn.warn{
+	background:#FFFFFF;
+	border-color:#F2CFA0;
+	color:#B45309;
+}
+body .dist-btn.warn:hover{
+	background:#FFFAEB;
+	border-color:#B45309;
+	color:#B45309;
+}
+body .dist-btn.lg{
+	padding:8px 22px;
+	font-size:13px;
+	line-height:16px;
+}
+body .dist-btn:disabled,
+body .dist-btn[disabled]{
+	background:#B9C6D8;
+	border-color:#B9C6D8;
+	color:#FFFFFF;
+	cursor:not-allowed;
+}
+
+/* 在线充值配置 */
+body .np-btn{
+	background:#FFFFFF;
+	border-color:#D0D5DD;
+	color:#344054;
+	border-radius:4px;
+	box-shadow:none;
+}
+body .np-btn:hover{
+	background:#F2F4F7;
+	border-color:#D0D5DD;
+	color:#344054;
+}
+body .np-btn-primary{
+	background:#1A73E8;
+	border-color:#1A73E8;
+	color:#FFFFFF;
+	box-shadow:none;
+}
+body .np-btn-primary:hover{
+	background:#1667D1;
+	border-color:#1667D1;
+	color:#FFFFFF;
+}
+
+/* API 配置入口 */
+body .config-btn{
+	padding:4px 10px;
+	border:1px solid #D0D5DD;
+	border-radius:4px;
+	background:#FFFFFF;
+	color:#344054;
+	font-size:12px;
+	line-height:16px;
+}
+body .config-btn:hover{
+	background:#F2F4F7;
+	border-color:#D0D5DD;
+	color:#344054;
+}
+
+/* 自动任务（原 layui 按钮无对应样式） */
+body input.layui-btn{
+	--btn-bg:#1A73E8;
+	--btn-bg-h:#1667D1;
+	--btn-bg-a:#1357B0;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#1A73E8;
+	--btn-bd-h:#1667D1;
+	padding:8px 20px;
+	font-size:13px;
+}
+body input.layui-btn-warm{
+	--btn-bg:#B45309;
+	--btn-bg-h:#92400E;
+	--btn-bg-a:#7C2D12;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#B45309;
+	--btn-bd-h:#92400E;
+}
 

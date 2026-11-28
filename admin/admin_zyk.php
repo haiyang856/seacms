@@ -145,7 +145,7 @@ $dsql->SetQuery($sqlStr);
 $dsql->Execute('flink_list');
 while($row=$dsql->GetObject('flink_list'))
 {
-$aid=$row->id;
+$aid=$row->zid;
 
 ?>
 

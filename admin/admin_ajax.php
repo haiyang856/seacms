@@ -75,7 +75,7 @@ elseif($action=="updatepic")
 }
 elseif($action=="checkrepeat")
 {
-	$v_name=iconv('utf-8','utf-8',$_GET["v_name"]); 
+	$v_name=addslashes((string)($_GET["v_name"] ?? ''));
 	$row=$dsql->GetOne("select count(*) as dd from sea_data where v_name='$v_name'");
 	$row=is_array($row)?$row:array(); $num=$row['dd'];
 	if($num==0){echo "ok";}else{echo "err";}

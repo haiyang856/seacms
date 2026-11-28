@@ -25,7 +25,7 @@ if($cfg_search_type =='2')
 
 $page = (isset($page) && is_numeric($page)) ? $page : 1;
 $searchtype=$cfg_search_type;
-$searchword = isset($searchword) && $searchword ? $searchword:'';
+$searchword = (isset($searchword) && is_string($searchword) && $searchword!=='') ? $searchword:'';
 $searchword = FilterSearch(stripslashes($searchword));
 $searchword = addslashes(cn_substr($searchword,20));
 $searchword = RemoveXSS($searchword);
@@ -124,6 +124,8 @@ function parseSearchPart($templatePath)
 	$content=$mainClassObj->parseMenuList($content,"");
 	$content=$mainClassObj->parseVideoList($content,'','','');
 	$content=$mainClassObj->parseNewsList($content,'','','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseNewsAreaList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	return $content;

@@ -52,6 +52,12 @@ if(function_exists("imagecreatefromwbmp") && function_exists("imagewbmp"))
 function ImageResize($srcFile,$toW,$toH,$toFile="")
 {
 	global $cfg_photo_type;
+	$toW = intval($toW);
+	$toH = intval($toH);
+	if($toW<=0||$toH<=0)
+	{
+		return false;
+	}
 	if($toFile=="")
 	{
 		$toFile = $srcFile;
@@ -154,9 +160,7 @@ function ImageResize($srcFile,$toW,$toH,$toFile="")
 			default:
 				return false;
 		}
-		imagedestroy($ni);
 	}
-	imagedestroy($im);
 	return true;
 }
 

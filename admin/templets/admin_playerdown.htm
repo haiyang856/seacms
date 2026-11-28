@@ -256,8 +256,8 @@ if($action=="boardsource")
 	{
     	$n= $i+1;
 		$skin = explode(',',$skinArr[$i]);
-		$bg = $skin[0];
-		$font = $skin[1];
+		$bg = isset($skin[0]) ? $skin[0] : '';
+		$font = isset($skin[1]) ? $skin[1] : '';
 		echo "<input type='hidden' name='playerbgcolor[]'  title='clrDlg0$i' value='$bg'   /> 
 		<input type='hidden' name='playerfontcolor[]'  title='clrDlg1$i' value='$font'   />";
 	}	

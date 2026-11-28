@@ -93,6 +93,12 @@ if($dopost=='login' AND $v==1)
 
 	else
 	{
+		//登录失败频率限制：5次失败锁定15分钟
+		$fails = $_SESSION['admin_login_fail'] ?? array('n'=>0,'t'=>0);
+		if($fails['n'] >= 5 && time() - $fails['t'] < 900)
+		{
+			if(isAjaxRequest()) { ajaxReturn(0, '尝试次数过多，请15分钟后再试'); } else { ShowMsg('尝试次数过多，请15分钟后再试','-1'); exit(); }
+		}
 		$cuserLogin = new userLogin($admindir);
 		if(!empty($userid) && !empty($pwd))
 		{
@@ -101,6 +107,8 @@ if($dopost=='login' AND $v==1)
 			//success
 			if($res==1)
 			{
+				unset($_SESSION['admin_login_fail']);
+				session_regenerate_id(true);
 				$cuserLogin->keepUser();
 				$_SESSION['hashstr']=$hashstr;
 				if(isAjaxRequest()) {
@@ -123,6 +131,7 @@ if($dopost=='login' AND $v==1)
 			//error
 			else if($res==-1)
 			{
+				$_SESSION['admin_login_fail'] = array('n'=>$fails['n']+1,'t'=>time());
 				if(isAjaxRequest()) {
 					ajaxReturn(0, '用户名不存在!');
 				} else {
@@ -132,6 +141,7 @@ if($dopost=='login' AND $v==1)
 			}
 			else
 			{
+				$_SESSION['admin_login_fail'] = array('n'=>$fails['n']+1,'t'=>time());
 				if(isAjaxRequest()) {
 					ajaxReturn(0, '密码错误!');
 				} else {
@@ -156,6 +166,12 @@ if($dopost=='login' AND $v==1)
 
 if($dopost=='login' AND $v==0)
 {
+		//登录失败频率限制：5次失败锁定15分钟
+		$fails = $_SESSION['admin_login_fail'] ?? array('n'=>0,'t'=>0);
+		if($fails['n'] >= 5 && time() - $fails['t'] < 900)
+		{
+			if(isAjaxRequest()) { ajaxReturn(0, '尝试次数过多，请15分钟后再试'); } else { ShowMsg('尝试次数过多，请15分钟后再试','-1'); exit(); }
+		}
 		$cuserLogin = new userLogin($admindir);
 		if(!empty($userid) && !empty($pwd))
 		{
@@ -164,6 +180,8 @@ if($dopost=='login' AND $v==0)
 			//success
 			if($res==1)
 			{
+				unset($_SESSION['admin_login_fail']);
+				session_regenerate_id(true);
 				$cuserLogin->keepUser();
 				$_SESSION['hashstr']=$hashstr;
 				if(isAjaxRequest()) {
@@ -186,6 +204,7 @@ if($dopost=='login' AND $v==0)
 			//error
 			else if($res==-1)
 			{
+				$_SESSION['admin_login_fail'] = array('n'=>$fails['n']+1,'t'=>time());
 				if(isAjaxRequest()) {
 					ajaxReturn(0, '用户名不存在!');
 				} else {
@@ -195,6 +214,7 @@ if($dopost=='login' AND $v==0)
 			}
 			else
 			{
+				$_SESSION['admin_login_fail'] = array('n'=>$fails['n']+1,'t'=>time());
 				if(isAjaxRequest()) {
 					ajaxReturn(0, '密码错误!');
 				} else {

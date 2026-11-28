@@ -8,7 +8,7 @@ require_once(sea_INC."/main.class.php");
 
 $page = (isset($page) && is_numeric($page)) ? $page : 1;
 
-if(!isset($tag)) $tag = '';
+if(!isset($tag) || !is_string($tag)) $tag = '';
 
 $tag = FilterSearch(stripslashes($tag));
 $tag = addslashes(cn_substr($tag,20));
@@ -50,6 +50,7 @@ function echoTagPage()
 	}
 	else
 	{
+		$vids = '';
 		$TotalResult = 0;
 	}
 	$pCount = ceil($TotalResult/$pSize);
@@ -86,6 +87,8 @@ function parseSearchPart($templatePath)
 	$content=$mainClassObj->parseMenuList($content,"",$currentTypeId);
 	$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 	$content=$mainClassObj->parseNewsList($content,$currentTypeId,'','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	return $content;
 }

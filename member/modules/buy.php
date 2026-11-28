@@ -13,7 +13,7 @@ $offset = $pageInfo['offset'];
 $pageSize = $pageInfo['pagesize'];
 
 $rows = array();
-$dsql->SetQuery("select * from sea_buy where uid=$uid group by vid ORDER BY kptime DESC limit $offset,$pageSize");
+$dsql->SetQuery("select vid, max(kptime) as kptime from sea_buy where uid=$uid group by vid ORDER BY kptime DESC limit $offset,$pageSize");
 $dsql->Execute('member_buy');
 while ($item = $dsql->GetArray('member_buy')) {
     $video = $dsql->GetOne("select v_hit,v_state,v_pic,v_name,v_enname,v_note,v_addtime,tid from sea_data where v_id=" . intval($item['vid']));

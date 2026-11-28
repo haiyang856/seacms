@@ -105,13 +105,13 @@ elseif($action=="save")
 	$v_letter = strtoupper(substr($v_enname,0,1));
 	$v_extratype = isset($_POST['v_type_extra']) ? $_POST['v_type_extra'] : array();
 	$v_extrajqtype = isset($_POST['v_jqtype_extra']) ? $_POST['v_jqtype_extra'] : array();
-	$v_longtxt = $_POST['v_longtxt'] ?? '';
-	$v_psd = $_POST['v_psd'] ?? '';
-	$v_try = $_POST['v_try'] ?? '';
-	$v_vip = $_POST['v_vip'] ?? '';
+	$v_longtxt = addslashes($_POST['v_longtxt'] ?? '');
+	$v_psd = addslashes($_POST['v_psd'] ?? '');
+	$v_try = addslashes($_POST['v_try'] ?? '');
+	$v_vip = addslashes($_POST['v_vip'] ?? '');
 
-	$v_extratype=isset($_POST['v_type_extra'])?implode(",",$_POST['v_type_extra']):''; //获取扩展分类数组
-	$v_jq=isset($_POST['v_jqtype_extra'])?implode(",",$_POST['v_jqtype_extra']):''; //获取剧情分类数组
+	$v_extratype=isset($_POST['v_type_extra'])?implode(",",array_map('intval',(array)$_POST['v_type_extra'])):''; //获取扩展分类数组
+	$v_jq=isset($_POST['v_jqtype_extra'])?implode(",",array_map('addslashes',(array)$_POST['v_jqtype_extra'])):''; //获取剧情分类数组
 	
 	$v_nickname = htmlspecialchars(cn_substrR($v_nickname,200));
 	$v_reweek = isset($_POST['v_reweek'])?implode(",",$v_reweek):'';
@@ -297,6 +297,9 @@ elseif($action=="del")
 	$dsql->ExecuteNoneQuery("delete from sea_data where v_id=".$id);
 	$dsql->ExecuteNoneQuery("delete From `sea_content` where v_id='$id'");
 	$dsql->ExecuteNoneQuery("delete From `sea_playdata` where v_id='$id'");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_episode` where v_id='$id'");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_role` where v_id='$id'");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_cast` where v_id='$id'");
 	clearTypeCache();
 	ShowMsg("影片删除成功",$back);
 	exit();
@@ -345,6 +348,9 @@ elseif($action=="delall")
 	$dsql->ExecuteNoneQuery("delete from sea_data where v_id in(".$ids.")");
 	$dsql->ExecuteNoneQuery("delete From `sea_content` where v_id in(".$ids.")");
 	$dsql->ExecuteNoneQuery("delete From `sea_playdata` where v_id in(".$ids.")");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_episode` where v_id in(".$ids.")");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_role` where v_id in(".$ids.")");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_cast` where v_id in(".$ids.")");
 	clearTypeCache();
 	ShowMsg("影片删除成功",$back);
 	exit();
@@ -379,6 +385,9 @@ elseif($action=="deltypedata")
 {
 	$back=$Pirurl;
 	$movetype = isset($movetype) && is_numeric($movetype) ? $movetype : 0;
+	$dsql->ExecuteNoneQuery("delete e from `sea_v_episode` e inner join sea_data d on d.v_id=e.v_id where d.tid=".$movetype);
+	$dsql->ExecuteNoneQuery("delete r from `sea_v_role` r inner join sea_data d on d.v_id=r.v_id where d.tid=".$movetype);
+	$dsql->ExecuteNoneQuery("delete c from `sea_v_cast` c inner join sea_data d on d.v_id=c.v_id where d.tid=".$movetype);
 	$dsql->ExecuteNoneQuery("delete from sea_data where tid=".$movetype);
 	ShowMsg("删除分类数据成功",$back);
 	exit();
@@ -426,32 +435,149 @@ elseif($action=="ai_help")
 elseif($action=="ai_fetch")
 {
 	header('Content-Type: application/json; charset=utf-8');
+	@set_time_limit(600);
 	$vname = isset($_POST['v_name']) ? trim($_POST['v_name']) : '';
 	if($vname === '')
 	{
 		echo json_encode(array('ok'=>false, 'error'=>'影片名称不能为空'), JSON_UNESCAPED_UNICODE);
 		exit;
 	}
-	$result = deepseek_fetch_video($vname);
-	if(!$result['ok'])
+
+	$scopeRaw = isset($_POST['scope']) ? trim($_POST['scope']) : 'basic,content';
+	$scope = array();
+	foreach(explode(',', $scopeRaw) as $one)
 	{
-		echo json_encode(array('ok'=>false, 'error'=>$result['error']), JSON_UNESCAPED_UNICODE);
-		exit;
+		$one = trim($one);
+		if(in_array($one, array('basic','content','episode','role','cast'), true)) $scope[$one] = 1;
 	}
-	// 字段映射到前端表单名
-	$data = $result['data'];
-	$mapped = array(
-		'directors'     => $data['directors'],
-		'actors'        => $data['actors'],
-		'keywords'      => $data['keywords'],
-		'jqtype'        => $data['jqtype'],
-		'release_year'  => $data['release_year'],
-		'language'      => $data['language'],
-		'region'        => $data['region'],
-		'douban_score'  => $data['douban_score'],
-		'description'   => $data['description'],
+	if(empty($scope)) $scope = array('basic'=>1, 'content'=>1);
+
+	// 站内已知资料与真实集数：给 AI 消歧，并按真实集数限制分集上限
+	$vid = isset($_POST['v_id']) ? intval($_POST['v_id']) : 0;
+	$aiMeta = array();
+	if($vid > 0)
+	{
+		$vrow = $dsql->GetOne("SELECT v_publishyear,v_publisharea,v_actor,v_director,v_jq FROM sea_data WHERE v_id={$vid}");
+		if(is_array($vrow))
+		{
+			$aiMeta['year']     = intval($vrow['v_publishyear']) > 0 ? intval($vrow['v_publishyear']) : '';
+			$aiMeta['area']     = isset($vrow['v_publisharea']) ? trim($vrow['v_publisharea']) : '';
+			$aiMeta['actor']    = isset($vrow['v_actor']) ? trim($vrow['v_actor']) : '';
+			$aiMeta['director'] = isset($vrow['v_director']) ? trim($vrow['v_director']) : '';
+			$aiMeta['jqtype']   = isset($vrow['v_jq']) ? trim($vrow['v_jq']) : '';
+		}
+	}
+	// 表单当前值优先（未保存也能参与消歧）
+	foreach(array('year'=>'v_publishyear','area'=>'v_publisharea','actor'=>'v_actor','director'=>'v_director') as $__k=>$__f)
+	{
+		$__v = isset($_POST[$__f]) ? trim(strip_tags($_POST[$__f])) : '';
+		if($__v !== '') $aiMeta[$__k] = $__v;
+	}
+
+	$totalEp = 0;
+	if($vid > 0)
+	{
+		$playRow = $dsql->GetOne("SELECT body FROM sea_playdata WHERE v_id={$vid}");
+		$totalEp = ai_playdata_episode_count(is_array($playRow) && isset($playRow['body']) ? $playRow['body'] : '');
+	}
+	$aiMeta['episodes'] = $totalEp;
+
+	$out = array(
+		'ok'       => true,
+		'data'     => null,
+		'episodes' => array(),
+		'roles'    => array(),
+		'warnings' => array(),
 	);
-	echo json_encode(array('ok'=>true, 'data'=>$mapped), JSON_UNESCAPED_UNICODE);
+
+	// 基本资料 / 内容介绍
+	if(isset($scope['basic']) || isset($scope['content']))
+	{
+		// TMDB 优先，未配置或不可用时改用 AI
+		$result = ai_tmdb_fetch_video($vname, $aiMeta);
+		if(empty($result['ok'])) $result = deepseek_fetch_video($vname, $aiMeta);
+		if($result['ok'])
+		{
+			if(!empty($result['mismatch']))
+			{
+				$refTitle = isset($result['ref']['title']) ? $result['ref']['title'] : '其他作品';
+				$refYear  = isset($result['ref']['year']) ? $result['ref']['year'] : '年份不明';
+				$out['warnings'][] = '基本资料：AI 识别为《'.$refTitle.'》（'.$refYear.'），与站内资料不一致，已跳过';
+			}
+			else
+			{
+				$data = $result['data'];
+				$out['data'] = array(
+					'directors'     => $data['directors'],
+					'actors'        => $data['actors'],
+					'keywords'      => $data['keywords'],
+					'jqtype'        => $data['jqtype'],
+					'release_year'  => $data['release_year'],
+					'language'      => $data['language'],
+					'region'        => $data['region'],
+					'douban_score'  => $data['douban_score'],
+					'description'   => $data['description'],
+				);
+			}
+		}
+		else
+		{
+			$out['warnings'][] = '基本资料/' . $result['error'];
+		}
+	}
+
+	// 分集剧情
+	if(isset($scope['episode']))
+	{
+		// TMDB 优先，未配置或不可用时改用 AI
+		$result = ai_tmdb_fetch_episodes($vname, $aiMeta, $totalEp);
+		if(empty($result['ok'])) $result = deepseek_fetch_episodes($vname, $aiMeta, $totalEp);
+		if($result['ok'])
+		{
+			if(!empty($result['mismatch']))
+			{
+				$refTitle = isset($result['ref']['title']) ? $result['ref']['title'] : '其他作品';
+				$refYear  = isset($result['ref']['year']) ? $result['ref']['year'] : '年份不明';
+				$out['warnings'][] = '分集剧情：AI 识别为《'.$refTitle.'》（'.$refYear.'），与站内资料不一致，已跳过';
+			}
+			else
+			{
+				$out['episodes'] = $result['episodes'];
+				if(!empty($result['partial']) && !empty($result['error'])) $out['warnings'][] = '分集剧情（已获取部分）/' . $result['error'];
+			}
+		}
+		else $out['warnings'][] = '分集剧情/' . $result['error'];
+	}
+
+	// 角色表 / 演员表 共用一次角色生成
+	if(isset($scope['role']) || isset($scope['cast']))
+	{
+		// TMDB 定角色/演员 + AI 补角色简介；TMDB 不可用时改用纯 AI
+		$result = ai_fetch_roles_hybrid($vname, $aiMeta);
+		if(empty($result['ok'])) $result = deepseek_fetch_roles($vname, $aiMeta);
+		if($result['ok'])
+		{
+			if(!empty($result['mismatch']))
+			{
+				$refTitle = isset($result['ref']['title']) ? $result['ref']['title'] : '其他作品';
+				$refYear  = isset($result['ref']['year']) ? $result['ref']['year'] : '年份不明';
+				$out['warnings'][] = '角色/演员：AI 识别为《'.$refTitle.'》（'.$refYear.'），与站内资料不一致，已跳过';
+			}
+			else
+			{
+				$out['roles'] = $result['roles'];
+			}
+		}
+		else $out['warnings'][] = '角色/演员/' . $result['error'];
+	}
+
+	if($out['data'] === null && empty($out['episodes']) && empty($out['roles']) && !empty($out['warnings']))
+	{
+		$out['ok'] = false;
+		$out['error'] = implode('；', $out['warnings']);
+	}
+
+	echo json_encode($out, JSON_UNESCAPED_UNICODE);
 	exit;
 }
 else

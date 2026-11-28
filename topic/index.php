@@ -41,6 +41,8 @@ function parseTopicIndexPart($templatePath,$page)
 	$content=$mainClassObj->parseAreaList($content);
 	$content=$mainClassObj->parseVideoList($content,'','','');
 	$content=$mainClassObj->parseNewsList($content,'','','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	$content=$mainClassObj->parseTopicIndexList($content,$page);
 	$content=$mainClassObj->parseLinkList($content);

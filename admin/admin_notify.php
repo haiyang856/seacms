@@ -4,9 +4,9 @@ require_once(dirname(__FILE__)."/config.php");
 CheckPurview();
 if($action=="set")
 {
-	$notify1= $_POST['notify1'];
-	$notify2= $_POST['notify2'];
-	$notify3= $_POST['notify3'];
+	$notify1= admin_cfg_escape($_POST['notify1'] ?? '');
+	$notify2= admin_cfg_escape($_POST['notify2'] ?? '');
+	$notify3= admin_cfg_escape($_POST['notify3'] ?? '');
 	$open=fopen("../data/admin/notify.php","w" );
 	$str='<?php  ';
 	$str.='$notify1 = "';

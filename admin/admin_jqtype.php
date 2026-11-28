@@ -28,6 +28,7 @@ if($action=="add")
 }
 elseif($action=="hide")
 {
+	$id=intval($id);
 	$typePath = getTypePath($id);
 	$dsql->ExecuteNoneQuery("update sea_jqtype set ishidden=1 where tid=".$id);
 	clearTypeCache();
@@ -36,6 +37,7 @@ elseif($action=="hide")
 }
 elseif($action=="nohide")
 {
+	$id=intval($id);
 	$dsql->ExecuteNoneQuery("update sea_jqtype set ishidden=0 where tid=".$id);
 	clearTypeCache();
 	header("Location:admin_jqtype.php");
@@ -43,6 +45,7 @@ elseif($action=="nohide")
 }
 elseif($action=="del")
 {
+	$id=intval($id);
 	delVideoTypeById($id);
 	header("Location:admin_jqtype.php");
 	exit;
@@ -54,8 +57,10 @@ elseif($action=="delall")
 		ShowMsg("没有选择分类，请返回选择！","admin_jqtype.php");
 		exit();
 	}
-	foreach($e_id as $id)
+	foreach((array)$e_id as $id)
 	{
+		$id=intval($id);
+		if($id<1) continue;
 		delVideoTypeById($id);
 	}
 	clearTypeCache();
@@ -70,10 +75,12 @@ elseif($action=="edit")
 		ShowMsg("请选择需要更改的分类","admin_jqtype.php");
 		exit();
 	}
-	foreach($e_id as $id)
+	foreach((array)$e_id as $id)
 	{
-		$tname=$_POST["tname$id"];
-		$upid=$_POST["upid$id"];
+		$id=intval($id);
+		if($id<1) continue;
+		$tname=addslashes($_POST["tname$id"] ?? '');
+		$upid=intval($_POST["upid$id"] ?? 0);
 	if(empty($tname))
 	{
 		ShowMsg("分类名称没有填写，请返回检查","-1");
@@ -110,6 +117,7 @@ function delTypeFirstPage($typeid)
 function delVideoTypeById($id)
 {
 	global $dsql;
+	$id=intval($id);
 	$typePath = getTypePath($id);
 	if (isExistSub($id,"type"))
 	{

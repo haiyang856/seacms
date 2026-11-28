@@ -7,9 +7,19 @@ if(empty($action))
 
 $dirTemplate="../templets";
 
+//路径归一化校验：解析真实路径并要求位于templets目录内，阻断 ../ 穿越
+function admin_template_safe($filedir){
+	if(!is_string($filedir) || $filedir==='') return false;
+	$base = realpath(sea_ROOT.'/templets');
+	$real = realpath($filedir);
+	if($base===false || $real===false) return false;
+	return $real===$base || strpos($real, $base.'/')===0;
+}
+if(!isset($filedir)) $filedir='';
+
 if($action=='edit')
 {
-	if(substr(strtolower($filedir),0,11)!=$dirTemplate){
+	if(!admin_template_safe($filedir)){
 		ShowMsg("只允许编辑templets目录！","admin_template.php");
 		exit;
 	}
@@ -30,7 +40,7 @@ if($action=='edit')
 }
 elseif($action=='editCus')
 {
-	if(substr(strtolower($filedir),0,11)!=$dirTemplate){
+	if(!admin_template_safe($filedir)){
 		ShowMsg("只允许编辑templets目录！","admin_template.php");
 		exit;
 	}
@@ -56,7 +66,7 @@ elseif($action=='saveCus')
 		ShowMsg('未指定要编辑的文件或文件名不合法', '-1');
 		exit();
 	}
-	if(substr(strtolower($filedir),0,11)!=$dirTemplate){
+	if(!admin_template_safe($filedir)){
 		ShowMsg("只允许编辑templets目录！","admin_template.php");
 		exit;
 	}
@@ -87,7 +97,7 @@ elseif($action=='save')
 		ShowMsg('未指定要编辑的文件或文件名不合法', '-1');
 		exit();
 	}
-	if(substr(strtolower($filedir),0,11)!=$dirTemplate){
+	if(!admin_template_safe($filedir)){
 		ShowMsg("只允许编辑templets目录！","admin_template.php");
 		exit;
 	}
@@ -118,8 +128,14 @@ elseif($action=='del')
 		ShowMsg('未指定要删除的文件或文件名不合法', '-1');
 		exit();
 	}
-	if(substr(strtolower($filedir),0,11)!=$dirTemplate){
+	if(!admin_template_safe($filedir)){
 		ShowMsg("只允许删除templets目录内的文件！","admin_template.php");
+		exit;
+	}
+	$filetype=getfileextend($filedir);
+	if ($filetype!="html" && $filetype!="htm" && $filetype!="js" && $filetype!="css" && $filetype!="txt")
+	{
+		ShowMsg("操作被禁止！","admin_template.php");
 		exit;
 	}
 	$folder=substr($filedir,0,strrpos($filedir,'/'));
@@ -168,7 +184,7 @@ elseif($action=='savenew')
 else
 {
 	if(empty($path)) $path=$dirTemplate; else $path=strtolower($path);
-	if(substr($path,0,11)!=$dirTemplate){
+	if(!admin_template_safe($path)){
 		ShowMsg("只允许编辑templets目录！","admin_template.php");
 		exit;
 	}

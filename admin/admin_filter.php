@@ -35,7 +35,7 @@ if($_SERVER['REQUEST_METHOD'] == 'POST'){
 }
 
 // 显示配置表单
-$type = isset($_GET['type']) ? $_GET['type'] : 'name';
+$type = isset($_GET['type']) ? htmlspecialchars((string)$_GET['type'],ENT_QUOTES,'UTF-8') : 'name';
 $rid = intval($_GET['rid'] ?? 0);
 
 // 读取现有配置

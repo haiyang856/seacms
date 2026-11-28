@@ -464,14 +464,21 @@ elseif($action=="batch")
 }
 elseif($action=="batchsubmit")
 {
+	if(!isset($v_str1) || !is_string($v_str1) || trim($v_str1)==='')
+	{
+		ShowMsg("待替换的字符不能为空，请返回填写！","-1");
+		exit();
+	}
 	viewHead("数据批量替换");
 	echo "<table width=\"100%\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" align=\"center\" class=\"tb\"><tr class=\"thead\" align='left'><td class=\"td_title\">批量替换处理结果</td></tr>";
+	$replaceCount = 0;
 	if($v_field=="v_content"){
 		$sql="select v_id,body from `sea_content` where body like '%".$v_str1."%'";
 		$dsql->SetQuery($sql);
 		$dsql->Execute('replacestr');
 		while($row=$dsql->GetObject('replacestr'))
 		{
+			$replaceCount++;
 			if($dsql->ExecuteNoneQuery("update `sea_content` set body='".addslashes(str_replace($v_str1,$v_str2,$row->body))."' where v_id='".$row->v_id."'"))
 			{echo  "<tr><td>ID为".$row->v_id."的数据替换成功</td></tr>";}
 		}
@@ -481,6 +488,7 @@ elseif($action=="batchsubmit")
 		$dsql->Execute('replacestr');
 		while($row=$dsql->GetObject('replacestr'))
 		{
+			$replaceCount++;
 			$dsql->ExecuteNoneQuery("update `sea_playdata` set body='".addslashes(str_replace($v_str1,$v_str2,$row->body))."' where v_id='".$row->v_id."'");
 			echo  "<tr><td>ID为".$row->v_id."的数据替换成功</td></tr>";
 		}
@@ -490,6 +498,7 @@ elseif($action=="batchsubmit")
 		$dsql->Execute('replacestr');
 		while($row=$dsql->GetObject('replacestr'))
 		{
+			$replaceCount++;
 			$dsql->ExecuteNoneQuery("update `sea_playdata` set body1='".addslashes(str_replace($v_str1,$v_str2,$row->body1))."' where v_id='".$row->v_id."'");
 			echo  "<tr><td>ID为".$row->v_id."的数据替换成功</td></tr>";
 		}
@@ -499,29 +508,45 @@ elseif($action=="batchsubmit")
 		$dsql->Execute('replacestr');
 		while($row=$dsql->GetObject('replacestr'))
 		{
+			$replaceCount++;
 			$query="update `sea_data` set ".$v_field."='".addslashes(str_replace($v_str1,$v_str2,$row->$v_field))."' where v_id='".$row->v_id."'";
 			$dsql->ExecuteNoneQuery($query);
 			echo  "<tr><td>ID为".$row->v_id."的数据替换成功</td></tr>";
 		}
 	}
+	if($replaceCount==0){
+		echo "<tr><td>没有符合条件的数据</td></tr>";
+	}
+	echo "<tr><td class=\"td_border\" style=\"padding:10px;\"><input class=\"rb1\" type=\"button\" onclick=\"self.location.href='admin_datarelate.php?action=batch'\" value=\"返 回\"></td></tr>";
 	echo "</table>";
 	viewFoot();
 }
 elseif($action=="batchsubmitN")
 {
+	if(!isset($v_str1) || !is_string($v_str1) || trim($v_str1)==='')
+	{
+		ShowMsg("待替换的字符不能为空，请返回填写！","-1");
+		exit();
+	}
 	viewHead("新闻批量替换");
 	echo "<table width=\"100%\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" align=\"center\" class=\"tb\"><tr class=\"thead\" align='left'><td class=\"td_title\">批量替换处理结果</td></tr>";
+	$replaceCount = 0;
 		
 		$sql="select n_id,".$v_field." from `sea_news` where ".$v_field." like '%".$v_str1."%'";
 		$dsql->SetQuery($sql);
 		$dsql->Execute('replacestr');
 		while($row=$dsql->GetObject('replacestr'))
 		{
+			$replaceCount++;
 			$query="update `sea_news` set ".$v_field."='".addslashes(str_replace($v_str1,$v_str2,$row->$v_field))."' where n_id='".$row->n_id."'";
 			$dsql->ExecuteNoneQuery($query);
 			echo  "<tr><td>ID为".$row->n_id."的新闻替换成功</td></tr>";
 		}
 
+	if($replaceCount==0){
+		echo "<tr><td>没有符合条件的数据</td></tr>";
+	}
+	echo "<tr><td class=\"td_border\" style=\"padding:10px;\"><input class=\"rb1\" type=\"button\" onclick=\"self.location.href='admin_datarelate.php?action=batch'\" value=\"返 回\"></td></tr>";
 	echo "</table>";
 	viewFoot();
 }
@@ -1292,6 +1317,12 @@ $new_arr=array_unique($matches[1]);//去除数组中重复的值
 
 function ImageResize2($srcFile,$toW,$toH,$toFile="")
 {
+	$toW = intval($toW);
+	$toH = intval($toH);
+	if($toW<=0||$toH<=0)
+	{
+		return false;
+	}
 
 	if($toFile=="")
 	{

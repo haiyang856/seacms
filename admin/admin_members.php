@@ -66,8 +66,13 @@ elseif($ac=='clear')
 	}
 }elseif($ac=='edit')
 {
+	$id=intval($id);
 	$row = $dsql->GetOne("select * from sea_member where id='$id'");
-	$row=is_array($row)?$row:array();
+	if(!is_array($row))
+	{
+		ShowMsg("该会员不存在或已被删除","admin_memberslist.php");
+		exit();
+	}
 }
 elseif($ac=='editsave')
 {
@@ -80,11 +85,11 @@ elseif($ac=='editsave')
 	$ustate = intval($ustate);
 	if($delpic==1){$picsql="update sea_member set pic='' where id=$id";$dsql->ExecuteNoneQuery($picsql);}
 		if($psd =="")
-			{$sql="update sea_member set gid=$gid,points=$upoints,email='$email',nickname='$nickname',state=$ustate,vipendtime='$vipendtime2',acode='$acode' where id=$id";}
+			{$sql="update sea_member set gid=$gid,points=$upoints,email='$email',state=$ustate,vipendtime='$vipendtime2' where id=$id";}
 		else
 			{
 				$psd=substr(md5($psd),5,20);
-				$sql="update sea_member set gid=$gid,points=$upoints,email='$email',nickname='$nickname',state=$ustate,password='$psd',vipendtime='$vipendtime2',acode='$acode' where id=$id";}
+				$sql="update sea_member set gid=$gid,points=$upoints,email='$email',state=$ustate,password='$psd',vipendtime='$vipendtime2' where id=$id";}
 				
 	if($dsql->ExecuteNoneQuery($sql))
 	{

@@ -16,7 +16,7 @@ if(!isset($keyword)) $keyword='';
 
 if($action=="editcomsave")
 {
-	delcommentcache($id);
+	delcommentcache(intval($id));
 	$msg = cn_substrR($msg,2500);
 	$adminmsg = trim($adminmsg);
 	if($adminmsg!="")
@@ -53,8 +53,8 @@ if($action=="editgbooksave")
 }
 elseif($action=="delcomment")
 {
-	delcommentcache($id);
-	$dsql->ExecuteNoneQuery("delete from sea_comment where id=".$id);
+	delcommentcache(intval($id));
+	$dsql->ExecuteNoneQuery("delete from sea_comment where id=".intval($id));
 	ShowMsg("成功删除一则评论！","admin_comment.php");
 	exit();
 }
@@ -65,7 +65,7 @@ elseif($action=="delallcomment")
 		ShowMsg("请选择需要删除的评论","admin_comment.php");
 		exit();
 	}
-	$ids = implode(',',$e_id);
+	$ids = implode(',',array_map('intval',(array)$e_id));
 	delcommentcache($ids);
 	$dsql->ExecuteNoneQuery("delete from sea_comment where id in(".$ids.")");
 	ShowMsg("成功删除所选评论！","admin_comment.php");
@@ -85,7 +85,7 @@ elseif($action=="checkcomment")
 		ShowMsg("请选择需要审核的评论","admin_comment.php");
 		exit();
 	}
-	$ids = implode(',',$e_id);
+	$ids = implode(',',array_map('intval',(array)$e_id));
 	$dsql->ExecuteNoneQuery("update sea_comment set ischeck=1 where id in(".$ids.")");
 	ShowMsg("成功审核所选评论！","admin_comment.php");
 	exit();
@@ -97,7 +97,7 @@ elseif($action=="gbook" || $action=="viewgbook" || $action=="editgbook")
 }
 elseif($action=="delgbook")
 {
-	$dsql->ExecuteNoneQuery("delete from sea_guestbook where id=".$id);
+	$dsql->ExecuteNoneQuery("delete from sea_guestbook where id=".intval($id));
 	ShowMsg("成功删除一则留言！","admin_comment.php?action=gbook");
 	exit();
 }
@@ -108,7 +108,7 @@ elseif($action=="delallgbook")
 		ShowMsg("请选择需要删除的留言","admin_comment.php?action=gbook");
 		exit();
 	}
-	$ids = implode(',',$e_id);
+	$ids = implode(',',array_map('intval',(array)$e_id));
 	$dsql->ExecuteNoneQuery("delete from sea_guestbook where id in(".$ids.")");
 	ShowMsg("成功删除所选留言！","admin_comment.php?action=gbook");
 	exit();
@@ -120,7 +120,7 @@ elseif($action=="delallreporterror")
 		ShowMsg("请选择需要删除的报错","admin_comment.php?action=reporterror");
 		exit();
 	}
-	$ids = implode(',',$e_id);
+	$ids = implode(',',array_map('intval',(array)$e_id));
 	$dsql->ExecuteNoneQuery("delete from sea_erradd where id in(".$ids.")");
 	ShowMsg("成功删除所选报错！","admin_comment.php?action=reporterror");
 	exit();
@@ -144,7 +144,7 @@ elseif($action=="checkgbook")
 		ShowMsg("请选择需要审核的留言","admin_comment.php?action=gbook");
 		exit();
 	}
-	$ids = implode(',',$e_id);
+	$ids = implode(',',array_map('intval',(array)$e_id));
 	$dsql->ExecuteNoneQuery("update sea_guestbook set ischeck=1 where id in(".$ids.")");
 	ShowMsg("成功审核所选留言！","admin_comment.php?action=gbook");
 	exit();
@@ -156,14 +156,14 @@ elseif($action=="checkallreporterror")
 		ShowMsg("请选择需要审核的留言","admin_comment.php?action=gbook");
 		exit();
 	}
-	$ids = implode(',',$e_id);
+	$ids = implode(',',array_map('intval',(array)$e_id));
 	$dsql->ExecuteNoneQuery("update sea_erradd set ischeck=1 where id in(".$ids.")");
 	ShowMsg("成功标记所有报错！","admin_comment.php?action=reporterror");
 	exit();
 }
 elseif($action=="delreporterror")
 {
-	$dsql->ExecuteNoneQuery("delete from sea_erradd where id=".$id);
+	$dsql->ExecuteNoneQuery("delete from sea_erradd where id=".intval($id));
 	ShowMsg("成功删除一条报错信息！","admin_comment.php?action=reporterror");
 	exit();
 }
@@ -180,7 +180,7 @@ elseif($action=="delallreporterror")
 		ShowMsg("请选择需要删除的信息","admin_comment.php?action=reporterror");
 		exit();
 	}
-	$ids = implode(',',$e_id);
+	$ids = implode(',',array_map('intval',(array)$e_id));
 	$dsql->ExecuteNoneQuery("delete from sea_erradd where id in(".$ids.")");
 	ShowMsg("成功删除所选信息！","admin_comment.php?action=reporterror");
 	exit();

@@ -82,8 +82,6 @@ function dist_admin_head($title, $active = '')
     .dist-btn.primary{background:#1667d1;border-color:#1667d1;color:#fff;}
     .dist-btn.danger{color:#cf1322;border-color:#f5c6c2;}
     .dist-btn.warn{color:#ad6800;border-color:#ffe0a3;}
-    .dist-pager{margin:12px 0 0;display:flex;gap:10px;align-items:center;color:#666;}
-    .dist-pager a{padding:4px 9px;border:1px solid #dcdfe6;border-radius:4px;color:#333;text-decoration:none;}
     .dist-form-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
     .dist-form-row label{display:block;color:#606266;font-size:12px;margin-bottom:4px;}
     .dist-form-row input[type=text],.dist-form-row select{width:100%;padding:6px 9px;border:1px solid #dcdfe6;border-radius:4px;box-sizing:border-box;height:32px;}
@@ -121,12 +119,34 @@ function dist_admin_pager($total, $page, $perPage, $baseUrl)
     $perPage = max(1, intval($perPage));
     $totalPage = max(1, (int)ceil($total / $perPage));
     $page = min(max(1, intval($page)), $totalPage);
-    $html = '<div class="dist-pager"><span>共 ' . $total . ' 条 / ' . $totalPage . ' 页</span>';
-    $html .= '<a href="' . dist_h($baseUrl . 'page=1') . '">首页</a>';
-    $html .= '<a href="' . dist_h($baseUrl . 'page=' . max(1, $page - 1)) . '">上一页</a>';
-    $html .= '<a href="' . dist_h($baseUrl . 'page=' . min($totalPage, $page + 1)) . '">下一页</a>';
-    $html .= '<a href="' . dist_h($baseUrl . 'page=' . $totalPage) . '">尾页</a>';
-    $html .= '</div>';
+    $pagelistLen = min(10, $totalPage);
+    $beforePages = intval(ceil($pagelistLen / 2) - 1);
+    if ($page - $beforePages < 1) {
+        $beginPage = 1;
+        $endPage = $pagelistLen;
+    } elseif ($page - $beforePages + $pagelistLen > $totalPage) {
+        $beginPage = $totalPage - $pagelistLen + 1;
+        $endPage = $totalPage;
+    } else {
+        $beginPage = $page - $beforePages;
+        $endPage = $page - $beforePages + $pagelistLen - 1;
+    }
+    $html = '<div class="cuspages"><div class="pages">';
+    $html .= '页次：' . $page . '/' . $totalPage . ' 每页' . $perPage . ' 总收录数据' . $total . '条';
+    $html .= ' <a href="' . dist_h($baseUrl . 'page=1') . '">首页</a>';
+    $html .= ' <a href="' . dist_h($baseUrl . 'page=' . max(1, $page - 1)) . '">上一页</a>';
+    for ($p = $beginPage; $p <= $endPage; $p++) {
+        if ($p == $page) {
+            $html .= ' <span><font color=red>' . $p . '</font></span>';
+        } else {
+            $html .= ' <a href="' . dist_h($baseUrl . 'page=' . $p) . '">' . $p . '</a>';
+        }
+    }
+    $html .= ' <a href="' . dist_h($baseUrl . 'page=' . min($totalPage, $page + 1)) . '">下一页</a>';
+    $html .= ' <a href="' . dist_h($baseUrl . 'page=' . $totalPage) . '">尾页</a>&nbsp;&nbsp;跳转';
+    $html .= ' <input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,\'\')" style="width:40px"/>';
+    $html .= ' &nbsp;&nbsp;<input type="button" value="确 定" class="btn" onclick="location.href=\'' . dist_h($baseUrl) . 'page=\'+document.getElementById(\'skip\').value;"/>';
+    $html .= '</div></div>';
     return $html;
 }
 

@@ -38,6 +38,7 @@ $(function() {
 .tab-nav a.current{background:#7b9cb8;color:#fff;}
 .tab-con{position:relative;width:100%;height:100%;}
 .tab-con-item{display:none;width:100%;height:100%;}
+.tab-con-item .tb td{height:32px;vertical-align:middle;}
 </style>
 </head>
 <body>
@@ -66,7 +67,7 @@ $(function() {
     <table class="tb">
 
       <tr class="thead">
-        <td colspan="2"><strong>模式路径设置</strong></td>
+        <td colspan="2">模式路径设置</td>
       </tr>
       <tr>
         <td width="10%">网站模式:</td>
@@ -322,7 +323,7 @@ $(function() {
 	  
 <div class="tab-con-item"><table class="tb">
 <tr class="thead">
-        <td colspan="2"><strong>网站资料设置<a name="rule" id="rule"></a></strong></td>
+        <td colspan="2">网站资料设置<a name="rule" id="rule"></a></td>
       </tr>
       <tr>
 	  
@@ -364,7 +365,7 @@ $(function() {
 	  
 <div class="tab-con-item"><table class="tb">
 <tr class="thead">
-        <td colspan="2"><strong>采集工具设置<a name="rule" id="rule"></a></strong></td>
+        <td colspan="2">采集工具设置<a name="rule" id="rule"></a></td>
       </tr>
       <tr>
 	  
@@ -528,7 +529,7 @@ $(function() {
 	  
 <div class="tab-con-item"><table class="tb">	 
       <tr class="thead">
-        <td colspan="2"><strong>模板路径设置</strong></td>
+        <td colspan="2">模板路径设置</td>
       </tr>
       <tr>
         <td>桌面端模板选择:</td>
@@ -625,21 +626,21 @@ $(function() {
 	  
 <div class="tab-con-item"><table class="tb">	  
       <tr class="thead">
-        <td colspan="2"><strong>会员交互设置<a name="chajian" id="chajian"></a></strong></td>
+        <td colspan="2">会员交互设置<a name="chajian" id="chajian"></a></td>
       </tr>
       <tr>
         <td>会员系统开关:</td>
         <td class="td_border">开启:
           <input type="radio" name="edit___cfg_user" value="1" <?php if ($cfg_user=='1') echo "checked";?> class="radio" />
           &nbsp;&nbsp;关闭:
-          <input type="radio" name="edit___cfg_user" value="0" <?php if ($cfg_user=='0') echo "checked";?> class="radio" />&nbsp;&nbsp;如不需要会员功能请选择关闭，加快系统运行速度
+          <input type="radio" name="edit___cfg_user" value="0" <?php if ($cfg_user=='0') echo "checked";?> class="radio" />&nbsp;&nbsp;如不需要会员功能请选择关闭，加快系统运行速度</td>
       </tr>
 	   <tr>
         <td>上传头像:</td>
         <td class="td_border">开启:
           <input type="radio" name="edit___cfg_upic" value="1" <?php if ($cfg_upic=='1') echo "checked";?> class="radio" />
           &nbsp;&nbsp;关闭:
-          <input type="radio" name="edit___cfg_upic" value="0" <?php if ($cfg_upic !='1') echo "checked";?> class="radio" />&nbsp;&nbsp;是否允许会员上传头像
+          <input type="radio" name="edit___cfg_upic" value="0" <?php if ($cfg_upic !='1') echo "checked";?> class="radio" />&nbsp;&nbsp;是否允许会员上传头像</td>
       </tr>
 	  <tr>
         <td width="110"  align="left" class="td_border">注册赠送积分:</td>
@@ -674,7 +675,7 @@ $(function() {
           <input type="radio" name="edit___cfg_feedbackstart" value="0" <?php if ($cfg_feedbackstart=='0') echo "checked";?> class="radio" onclick="getElementById('gbookfont').style.display='none'"/>
           <font  id="gbookfont"  <?php if ($cfg_feedbackstart=='0') echo "style='display:none'";?>> &nbsp;时间间隔
           <input type="text" name="edit___cfg_feedback_times" size="4" value="<?php echo htmlspecialchars($cfg_feedback_times, ENT_QUOTES); ?>"/>
-          秒 </font>&nbsp;&nbsp;设置是否开启留言功能和视频报错功能
+          秒 </font>&nbsp;&nbsp;设置是否开启留言功能和视频报错功能</td>
       </tr>
       <tr>
         <td>评论开关:</td>
@@ -705,7 +706,6 @@ $(function() {
           <input type="radio" name="edit___cfg_gbcheck"  value="0" <?php if ($cfg_gbcheck=='0') echo "checked";?> class="radio"/></td>
       </tr>
       <tr>
-      <tr>
         <td width="110"  align="left" class="td_border">前台提交验证码:</td>
         <td class="td_border">开启:
           <input type="radio" name="edit___cfg_feedback_ck"  value="1" <?php if ($cfg_feedback_ck=='1') echo "checked";?> class="radio"/>
@@ -735,7 +735,7 @@ $(function() {
 	  
 <div class="tab-con-item"><table class="tb">	  
       <tr class="thead">
-        <td colspan="2"><strong>性能效率设置</strong></td>
+        <td colspan="2">性能效率设置</td>
       </tr>
       <tr>
         <td>缓存开关:</td>
@@ -790,7 +790,7 @@ $(function() {
           &nbsp;用|分开，但不要在结尾加|</td>
       </tr>
       <tr style="display:none;">
-        <td colspan="2"><strong>IP访问设置</strong></td>
+        <td colspan="2">IP访问设置</td>
       </tr>
       <tr style="display:none;">
         <td>访问设置:</td>
@@ -861,7 +861,7 @@ $(function() {
 	  
 <div class="tab-con-item"><table class="tb">	  
       <tr class="thead">
-        <td colspan="2"><strong>网站其它设置</strong></td>
+        <td colspan="2">网站其它设置</td>
       </tr>
       <tr>
         <td>过滤关键词:</td>

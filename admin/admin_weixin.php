@@ -4,29 +4,29 @@ require_once(dirname(__FILE__)."/config.php");
 CheckPurview();
 if($action=="set")
 {	
-	$isopen = $_POST['isopen'];
-	$title = htmlspecialchars($_POST['title']);
-	$url = $_POST['url'];
-	$ckmov_url = $_POST['ckmov_url'];
-	$follow = htmlspecialchars($_POST['follow']);
-	$noc = htmlspecialchars($_POST['noc']);
-	$dpic = $_POST['dpic'];
-	$help = htmlspecialchars($_POST['help']);
-	$topage = $_POST['topage'];
-	$sql_num = intval($_POST['sql_num']);
-	$dwz = $_POST['dwz'];
-	$dwztoken = $_POST['dwztoken'];
-	
-	$msg1a = $_POST['msg1a'];
-	$msg1b = $_POST['msg1b'];
-	$msg2a = $_POST['msg2a'];
-	$msg2b = $_POST['msg2b'];
-	$msg3a = $_POST['msg3a'];
-	$msg3b = $_POST['msg3b'];
-	$msg4a = $_POST['msg4a'];
-	$msg4b = $_POST['msg4b'];
-	$msg5a = $_POST['msg5a'];
-	$msg5b = $_POST['msg5b'];
+	$isopen = admin_cfg_escape($_POST['isopen'] ?? '');
+	$title = htmlspecialchars($_POST['title'] ?? '');
+	$url = admin_cfg_escape($_POST['url'] ?? '');
+	$ckmov_url = admin_cfg_escape($_POST['ckmov_url'] ?? '');
+	$follow = htmlspecialchars($_POST['follow'] ?? '');
+	$noc = htmlspecialchars($_POST['noc'] ?? '');
+	$dpic = admin_cfg_escape($_POST['dpic'] ?? '');
+	$help = htmlspecialchars($_POST['help'] ?? '');
+	$topage = admin_cfg_escape($_POST['topage'] ?? '');
+	$sql_num = intval($_POST['sql_num'] ?? 0);
+	$dwz = admin_cfg_escape($_POST['dwz'] ?? '');
+	$dwztoken = admin_cfg_escape($_POST['dwztoken'] ?? '');
+
+	$msg1a = admin_cfg_escape($_POST['msg1a'] ?? '');
+	$msg1b = admin_cfg_escape($_POST['msg1b'] ?? '');
+	$msg2a = admin_cfg_escape($_POST['msg2a'] ?? '');
+	$msg2b = admin_cfg_escape($_POST['msg2b'] ?? '');
+	$msg3a = admin_cfg_escape($_POST['msg3a'] ?? '');
+	$msg3b = admin_cfg_escape($_POST['msg3b'] ?? '');
+	$msg4a = admin_cfg_escape($_POST['msg4a'] ?? '');
+	$msg4b = admin_cfg_escape($_POST['msg4b'] ?? '');
+	$msg5a = admin_cfg_escape($_POST['msg5a'] ?? '');
+	$msg5b = admin_cfg_escape($_POST['msg5b'] ?? '');
 	
 	$open=fopen("../data/admin/weixin.php","w" );
 	$str='<?php  ';

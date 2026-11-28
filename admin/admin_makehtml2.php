@@ -265,7 +265,10 @@ function cache_clear($dir) {
 
 function getFolderList($cDir)
 {
+	if(!is_dir($cDir)) return array();
 	$dh = dir($cDir);
+	if(!$dh) return array();
+	$f=array();
 	$k=0;
 	while($filename=$dh->read())
 	{

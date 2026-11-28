@@ -19,6 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {   //预检请求
     header("Access-Control-Allow-Headers: content-type");   //允许携带的首部字段
 }
 
+mysqli_report(MYSQLI_REPORT_OFF);
+
 if ($_config['数据库']['类型'] === 'mysql') {
     if ($_config['数据库']['方式'] === 'pdo') {
         require_once('class/pdo.class.php');
@@ -66,13 +68,14 @@ function AllowOrigin($domains = [])
 function showmessage($code = 23, $mes = null)
 {
     global $_config;
-    if ($_GET['ac'] == "report") {
+    $length = 0;
+    if (($_GET['ac'] ?? '') == "report") {
         $id = 'report';
         $length = 0;
         $code = 6666;
-    } elseif ($_GET['ac'] == "get") {
+    } elseif (($_GET['ac'] ?? '') == "get") {
         $length = count($mes);
-    } elseif ($_GET['ac'] == "so") {
+    } elseif (($_GET['ac'] ?? '') == "so") {
         $length = count($mes);
         $json = [
             'code' => $code,
@@ -81,7 +84,7 @@ function showmessage($code = 23, $mes = null)
         ];
         die(json_encode($json));
         exit;
-    } elseif ($_GET['ac'] == "list") {
+    } elseif (($_GET['ac'] ?? '') == "list") {
         $conn = @new mysqli($_config['数据库']['地址'], $_config['数据库']['用户名'], $_config['数据库']['密码'], $_config['数据库']['名称'], $_config['数据库']['端口']);
         $conn->set_charset('utf8');
         $sql = "select count(*) from sea_danmaku_list ORDER BY time DESC";
@@ -95,7 +98,7 @@ function showmessage($code = 23, $mes = null)
         ];
         die(json_encode($json));
         exit;
-    } elseif ($_GET['ac'] == "reportlist") {
+    } elseif (($_GET['ac'] ?? '') == "reportlist") {
         $conn = @new mysqli($_config['数据库']['地址'], $_config['数据库']['用户名'], $_config['数据库']['密码'], $_config['数据库']['名称'], $_config['数据库']['端口']);
         $conn->set_charset('utf8');
         $sql = "select count(*) from sea_danmaku_report ORDER BY time DESC";
@@ -109,7 +112,7 @@ function showmessage($code = 23, $mes = null)
         ];
         die(json_encode($json));
         exit;
-    } elseif ($_GET['ac'] == "dm") {
+    } elseif (($_GET['ac'] ?? '') == "dm") {
         $length = count($mes);
         if ($length == 0) {
             $mov = "一条弹幕都没有，赶紧来一发吧！";
@@ -120,7 +123,7 @@ function showmessage($code = 23, $mes = null)
         $tips1 = [$_config['tips']['time'], "top", $_config['tips']['color'], "", $_config['tips']['text']];
         array_unshift($mes, $tips, $tips1);
     }
-    $id = $_GET['id'];
+    $id = $_GET['id'] ?? '';
     $json = [
         'code' => $code,
         'name' => $id,

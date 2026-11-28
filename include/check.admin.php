@@ -3,14 +3,30 @@ if(!defined('sea_INC'))
 {
 	exit("Request Error!");
 }
+ini_set('session.cookie_httponly','1');
+ini_set('session.cookie_secure','1');
 session_start();
 function CheckPurview()
 {
-	if($GLOBALS['cuserLogin']->getUserRank()<>1)
+	$rank = intval($GLOBALS['cuserLogin']->getUserRank());
+	if($rank==1)
 	{
-		ShowMsg("对不起，你没有权限执行此操作！<br/><br/><a href='javascript:history.go(-1);'>点击此返回上一页&gt;&gt;</a>",'javascript:;');
-		exit();
+		return;
 	}
+	// 分组 2（网站编辑）、3（分销系统管理员）需同时满足后台脚本/动作白名单
+	if(($rank==2 || $rank==3) && function_exists('AdminGroupAllow'))
+	{
+		$script = strtolower(basename(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : (isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '')));
+		if(isset($_POST['action']) && is_string($_POST['action'])) $act = strtolower(trim($_POST['action']));
+		else if(isset($_GET['action']) && is_string($_GET['action'])) $act = strtolower(trim($_GET['action']));
+		else $act = '';
+		if(AdminGroupAllow($rank,$script,$act))
+		{
+			return;
+		}
+	}
+	ShowMsg("对不起，你没有权限执行此操作！<br/><br/><a href='javascript:history.go(-1);'>点击此返回上一页&gt;&gt;</a>",'javascript:;');
+	exit();
 }
 
 $admincachefile = sea_DATA.'/admin_'.cn_substr(md5($cfg_cookie_encode),24).'.php';
@@ -75,12 +91,19 @@ class userLogin
 		{
 			return -1;
 		}
-		else if($pwd!=$row->password)
+		$stored = (string)$row->password;
+		$pwdOk = (strlen($stored)===20 && hash_equals($stored,$pwd)) || (strlen($stored)>20 && password_verify($this->userPwd,$stored));
+		if(!$pwdOk)
 		{
 			return -2;
 		}
 		else
 		{
+			//旧截断MD5哈希透明升级为password_hash
+			if(strlen($stored)===20){
+				$nh = addslashes(password_hash($this->userPwd, PASSWORD_DEFAULT));
+				$dsql->ExecuteNoneQuery("update `sea_admin` set password='$nh' where id=".intval($row->id));
+			}
 			$loginip = GetIP();
 			$this->userID = $row->id;
 			$this->groupid = $row->groupid;

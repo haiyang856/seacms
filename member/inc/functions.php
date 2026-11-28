@@ -30,9 +30,9 @@ function member_csrf_field()
     return '<input type="hidden" name="csrf_token" value="' . member_e(member_csrf_token()) . '" />';
 }
 
-function member_csrf_check()
+function member_csrf_check($allowGet = false)
 {
-    $token = isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '';
+    $token = isset($_POST['csrf_token']) ? $_POST['csrf_token'] : (($allowGet && isset($_GET['csrf_token'])) ? $_GET['csrf_token'] : '');
     if (empty($_SESSION['member_csrf_token']) || !is_string($token) || !hash_equals($_SESSION['member_csrf_token'], $token)) {
         ShowMsg('请求已过期或非法提交，请刷新页面后重试！', 'index.php');
         exit();
@@ -60,18 +60,45 @@ function member_url($action = '', $extra = '')
 
 /**
  * 分页条（保持原有样式类名，便于主题覆盖）
+ * @param string $baseUrl 基础链接
+ * @param int    $page    当前页
+ * @param int    $pageCount 总页数
+ * @param string $label   分页说明文字
+ * @param int    $len     显示页码数量
  */
-function member_pager_html($baseUrl, $page, $pageCount, $label = '')
+function member_pager_html($baseUrl, $page, $pageCount, $label = '', $len = 5)
 {
+    if ($baseUrl === '') {
+        return '';
+    }
     $page = max(1, intval($page));
     $pageCount = max(1, intval($pageCount));
+    $len = max(1, intval($len));
+    if ($len > $pageCount) {
+        $len = $pageCount;
+    }
     $pre = $page <= 1 ? 1 : $page - 1;
     $next = $page >= $pageCount ? $pageCount : $page + 1;
     $sep = strpos($baseUrl, '?') === false ? '?' : '&';
     $html = '<div class="sea_page"><div class="sea_page_box">';
     $html .= '<a href="' . $baseUrl . $sep . 'page=1">‹‹</a>';
     $html .= '<a href="' . $baseUrl . $sep . 'page=' . $pre . '">‹</a>';
-    $html .= '<span class="sea_num">' . $page . '/' . $pageCount . '</span>';
+    $start = $page - (int)floor($len / 2);
+    if ($start < 1) {
+        $start = 1;
+    }
+    $end = $start + $len - 1;
+    if ($end > $pageCount) {
+        $end = $pageCount;
+        $start = max(1, $end - $len + 1);
+    }
+    for ($i = $start; $i <= $end; $i++) {
+        if ($i == $page) {
+            $html .= '<span class="sea_num">' . $i . '</span>';
+        } else {
+            $html .= '<a href="' . $baseUrl . $sep . 'page=' . $i . '">' . $i . '</a>';
+        }
+    }
     $html .= '<a href="' . $baseUrl . $sep . 'page=' . $next . '">›</a>';
     $html .= '<a href="' . $baseUrl . $sep . 'page=' . $pageCount . '">››</a>';
     $html .= '</div>';
@@ -146,8 +173,14 @@ function member_set_page($pageInfo, $baseUrl)
 {
     global $memberTpl;
     if (is_object($memberTpl)) {
-        $pager = member_pager_html($baseUrl, $pageInfo['page'], $pageInfo['pagecount'], '共 ' . $pageInfo['total'] . ' 条');
-        $memberTpl->setPage($pageInfo['page'], $pageInfo['pagecount'], $pageInfo['total'], $pageInfo['pagesize'], $pager);
+        $memberTpl->setPage(
+            $pageInfo['page'],
+            $pageInfo['pagecount'],
+            $pageInfo['total'],
+            $pageInfo['pagesize'],
+            $baseUrl,
+            '共 ' . intval($pageInfo['total']) . ' 条'
+        );
     }
 }
 

@@ -124,10 +124,10 @@ $dsql->SetQuery($sqlStr);
 $dsql->Execute('flink_list');
 while($row=$dsql->GetObject('flink_list'))
 {
-$aid=$row->id;
+$aid=$row->zid;
 ?>
 
-<option value="admin_reslib2.php?ac=day&rid=<?php  echo $row->zid; ?>&url=<?php  echo $row->zapi ?>&password=<?php  echo $cfg_cookie_encode; ?>">【<?php  echo $row->zid; ?>】【<?php  echo $row->zname ?>】</option>
+<option value="admin_reslib2.php?ac=day&rid=<?php  echo $row->zid; ?>&url=<?php echo urlencode($row->zapi) ?>&password=<?php  echo $cfg_cookie_encode; ?>">【<?php  echo $row->zid; ?>】【<?php  echo $row->zname ?>】</option>
 
 <?php 
 }

@@ -7,48 +7,13 @@ if($GLOBALS['cfg_mskin']==3 AND $GLOBALS['isMobile']==1){header("location:$cfg_m
 if($GLOBALS['cfg_mskin']==4 AND $GLOBALS['isMobile']==1){header("location:$cfg_mhost");}
 //前置跳转end
 require_once(sea_INC."/filter.inc.php");
+require_once(sea_INC.'/ai.php');
 require_once(sea_INC.'/main.class.php');
 
-if($cfg_feedbackstart=='0'){
-	showMsg('对不起，留言暂时关闭','-1');
-	exit();
-}
-?>
-
-<style>
-.sea_page{text-align:center; display:block;margin-top:20px;}
-.sea_page_box{display:inline-block;zoom:1;*display:inline;margin:auto;}
-.sea_page a{float:left;font-family:Tahoma;height:22px;line-height:22px;padding:0 8px;margin-left:3px;background-color:#ddd;border-radius: 2px;font-size: 12px;color: #405884;list-style:none;}
-.sea_page a:link {color:#405884;text-decoration:none;}
-.sea_page a:visited {color:#405884;text-decoration:none;}
-.sea_page a:hover {color:#405884;text-decoration:none;background:#6394c8;}
-.sea_page a:active {color:#405884;text-decoration:none;}
-.sea_page .sea_num{float:left;font-family:Tahoma;height:22px;line-height:22px;padding:0 8px;margin-left:3px;background-color:#6394c8;border-radius: 2px;font-size: 12px;color: #fff;list-style:none;}
-
-.sea_title{font-size: 16px;margin-bottom:8px; font-weight:bold;}
-.sea_main_6{list-style:none;}
-.sea_main_8{width:100%;height:60px;border:0;background-color:#f5f5f52b;font-size:14px; line-height:22px;font-family:Microsoft YaHei;border: 1px solid #0d0d0d1c;border-radius:2px; margin-bottom:6px;}
-.sea_main_8 input,textarea{
-                outline: none;
-                border: #0d0d0d1c 1px solid;
-            }
- 
-
-.sea_postsub{float:right;margin-right:2px;}
-.sea_postsub img{align:middle;height:28px; line-height:30px;border:0;border-radius: 2px;}
-.sea_main_9{text-transform: uppercase;width: 60px;height:28px;text-align: center;border-radius: 2px;background-color: #f5f5f52b;border: 1px solid #0d0d0d1c;align:middle;}
-.sea_main_11{align:middle;cursor:pointer;color: #fff;width: 80px;cursor:pointer;background-color: #5682b2;height: 28px;border:0; border-radius:2px;}
-.sea_listul{display:block;margin-top:10px;}
-.sea_pannel{width:100%;overflow:hidden;list-style:none;border-bottom:1px solid #efefef;overflow:hidden;margin:20px 2px;}
-.sea_pannel-box{padding:0px;}
-.sea_face{float: left;border-radius:50%; width:40px; height:40px;}
-.sea_text-name{margin-left: 5px;font-size: 14px;font-weight: bold;line-height:30px;}
-.sea_text-muted{margin-left: 5px;font-size: 12px; color:#BBB;}
-.sea_text-red{float: right;color: #3295d1;}
-.sea_top-line{padding-left:45px;padding-top:3px;line-height:25px;}
-.sea_top-line span{color:#ab1010;}
-</style>
-<?php
+	if($cfg_feedbackstart=='0'){
+		showMsg('对不起，留言暂时关闭','-1');
+		exit();
+	}
 if($cfg_feedbackcheck=='1') $needCheck = 0;
 else $needCheck = 1;
 
@@ -111,6 +76,13 @@ if($cfg_feedback_ck=='1')
 		showMsg('你的姓名和留言内容不能为空!','-1');
 		exit();
 	}
+	// 前台提交实时合规检测（后台开关开启时生效；票据有效则直接放行）
+	$aiRawText = isset($_POST['m_content']) ? trim($_POST['m_content']) : $msg;
+	if(!ai_input_censor_guard($aiRawText, 'gbook', $_POST['ai_ticket'] ?? '', $_POST['ai_ts'] ?? 0))
+	{
+		showMsg('检测到不合规内容！','-1');
+		exit();
+	}
 	$title = HtmlReplace( cn_substrR($title,60), 1 );
 	if($title=='') $title = '无标题';
 		$title = _Replace_Badword($title);
@@ -139,7 +111,7 @@ if($cfg_feedback_ck=='1')
 //显示所有留言
 else
 {
-	if($key!=''){
+	if(isset($key) && is_string($key) && $key!=''){
 	$key="您好，我想看".HtmlReplace($key).",多谢了";
 	$title="求片";
 	}else{
@@ -152,7 +124,102 @@ else
 	if($GLOBALS['cfg_mskin']!=0 AND $GLOBALS['cfg_mskin']!=3 AND $GLOBALS['cfg_mskin']!=4  AND $GLOBALS['isMobile']==1)
 	{$tempfile = sea_ROOT."/templets/".$GLOBALS['cfg_df_mstyle']."/".$GLOBALS['cfg_df_html']."/gbook.html";}
 	$content=loadFile($tempfile);
+
+	//页面标签数据
+	$gbIsLogin = !empty($_SESSION['sea_user_name']) ? 1 : 0;
+	$gbUserid = $gbIsLogin ? intval($_SESSION['sea_user_id']) : 0;
+	$gbUname = $gbIsLogin ? trim((string)$_SESSION['sea_user_name']) : '匿名网友';
+	$gbPagesize = isset($cfg_gb_size) ? intval($cfg_gb_size) : 0;
+	if($gbPagesize < 1) $gbPagesize = 20;
+	$gbCountRow = $dsql->GetOne("select count(*) as dd from `sea_guestbook` where ischeck='1'");
+	$gbTotal = is_array($gbCountRow) ? intval($gbCountRow['dd']) : 0;
+
 	$t=$content;
+
+	// 旧版留言模板兼容：{gbook:viewLeaveWord} / {gbook:main}
+	if(strpos($t,'{gbook:viewLeaveWord}')!==false || strpos($t,'{gbook:main}')!==false)
+	{
+		$gbLegacyMain='<div class="leaveNavInfo"><h3><span id="adminleaveword"></span>'.htmlspecialchars((string)$GLOBALS['cfg_webname'],ENT_QUOTES,'UTF-8').'留言板</h3></div>';
+		$gbLegacyForm=<<<'HTML'
+<div class="sea_main"><div class="sea_main_1"><div class="sea_main_2">
+<div class="sea_main_3"><div class="sea_main_4"><div class="sea_title" id="sea_title">我要留言</div></div></div>
+<form id="f_leaveword" action="{gbook:action}" method="post" {if:{gbook:captcha}==1}onsubmit="return leaveWordgbook()"{else}onsubmit="return leaveWordgbook2()"{end if}>
+<input type="hidden" value="{gbook:userid}" name="userid" />
+<input type="hidden" value="{gbook:uname}" name="m_author" />
+<div class="sea_main_5"><div class="sea_main_6">
+<div class="sea_posttxt"><textarea class="sea_main_8" placeholder="请输入留言内容..." name="m_content" id="m_content"></textarea></div>
+<div class="sea_postsub">
+{if:{gbook:captcha}==1}<img id="vdimgck" src="/{seacms:sitepath}include/vdimgck.php" alt="看不清？点击更换" align="absmiddle" style="cursor:pointer;display:none;" onClick="this.src='/{seacms:sitepath}include/vdimgck.php?get='+new Date()"/>&nbsp;<input name="validate" type="text" placeholder="验证码" class="sea_main_9" id="vdcode" style="text-transform:uppercase;" onClick="document.getElementById('vdimgck').style.display='inline';" tabindex="3"/>&nbsp;{end if}<input type="submit" value="提交留言" class="sea_main_11"/>
+</div></div></div></form>
+</div></div></div>
+<div class="sea_main_12"><ul class="sea_listul">
+{seacms:gbooklist page=1 pagesize={gbook:pagesize} order=id}
+<li class="sea_pannel"><div class="sea_pannel-box"><div class="sea_c-pd"><div class="sea_topwords"><span class="sea_text-name"><img class="sea_face" src="[gbooklist:avatar]">[gbooklist:nickname]</span><span class="sea_text-muted">发表于 [gbooklist:time style=yyyy-mm-dd]</span><span class="sea_text-red">#[gbooklist:i]</span></div><div class="sea_top-line">[gbooklist:msg]</div></div></div></li>
+{/seacms:gbooklist}
+</ul>
+{if:{gbook:total}==0}<ul><li class="words">当前没有留言</li></ul>{end if}
+<div class="sea_page"><div class="sea_page_box">[gbooklist:pagenumber len=5]</div></div>
+</div>
+<script type="text/javascript">window.SEA_AI_CHECK_URL="/{seacms:sitepath}include/ai_censor_api.php";</script>
+<script type="text/javascript" src="/{seacms:sitepath}js/ai_censor.js"></script>
+<script type="text/javascript" src="js/base.js"></script>
+HTML;
+		$gbLegacyStyle=<<<'HTML'
+<style>
+.sea_page{text-align:center;display:block;margin-top:20px;}
+.sea_page_box{display:inline-block;zoom:1;*display:inline;margin:auto;}
+.sea_page a{float:left;font-family:Tahoma;height:22px;line-height:22px;padding:0 8px;margin-left:3px;background-color:#ddd;border-radius:2px;font-size:12px;color:#405884;list-style:none;}
+.sea_page a:link{color:#405884;text-decoration:none;}
+.sea_page a:visited{color:#405884;text-decoration:none;}
+.sea_page a:hover{color:#405884;text-decoration:none;background:#6394c8;}
+.sea_page a:active{color:#405884;text-decoration:none;}
+.sea_page .sea_num{float:left;font-family:Tahoma;height:22px;line-height:22px;padding:0 8px;margin-left:3px;background-color:#6394c8;border-radius:2px;font-size:12px;color:#fff;list-style:none;}
+.sea_title{font-size:16px;margin-bottom:8px;font-weight:bold;}
+.sea_main_6{list-style:none;}
+.sea_main_8{width:100%;height:60px;border:0;background-color:#f5f5f52b;font-size:14px;line-height:22px;font-family:Microsoft YaHei;border:1px solid #0d0d0d1c;border-radius:2px;margin-bottom:6px;}
+.sea_main_8 input,textarea{outline:none;border:#0d0d0d1c 1px solid;}
+.sea_postsub{float:right;margin-right:2px;}
+.sea_postsub img{align:middle;height:28px;line-height:30px;border:0;border-radius:2px;}
+.sea_main_9{text-transform:uppercase;width:60px;height:28px;text-align:center;border-radius:2px;background-color:#f5f5f52b;border:1px solid #0d0d0d1c;align:middle;}
+.sea_main_11{align:middle;cursor:pointer;color:#fff;width:80px;background-color:#5682b2;height:28px;border:0;border-radius:2px;}
+.sea_listul{display:block;margin-top:10px;}
+.sea_pannel{width:100%;overflow:hidden;list-style:none;border-bottom:1px solid #efefef;margin:20px 2px;}
+.sea_pannel-box{padding:0px;}
+.sea_face{float:left;border-radius:50%;width:40px;height:40px;}
+.sea_text-name{margin-left:5px;font-size:14px;font-weight:bold;line-height:30px;}
+.sea_text-muted{margin-left:5px;font-size:12px;color:#BBB;}
+.sea_text-red{float:right;color:#3295d1;}
+.sea_top-line{padding-left:45px;padding-top:3px;line-height:25px;}
+.sea_top-line span{color:#ab1010;}
+</style>
+HTML;
+		$t=str_replace('{gbook:main}',$gbLegacyMain,$t);
+		$t=str_replace('{gbook:viewLeaveWord}',$gbLegacyForm,$t);
+		if(stripos($t,'</head>')!==false)
+		{
+			$t=preg_replace('/<\/head>/i',$gbLegacyStyle.'</head>',$t,1);
+		}
+		else
+		{
+			$t=$gbLegacyStyle.$t;
+		}
+	}
+
+	$t=str_replace(array(
+		'{gbook:action}',
+		'{gbook:userid}',
+		'{gbook:uname}',
+		'{gbook:captcha}',
+		'{gbook:pagesize}',
+		'{gbook:total}'
+	), array(
+		'/'.$GLOBALS['cfg_cmspath'].'gbook.php?action=add',
+		$gbUserid,
+		htmlspecialchars($gbUname, ENT_QUOTES, 'UTF-8'),
+		$cfg_feedback_ck=='1' ? '1' : '0',
+		$gbPagesize,
+		$gbTotal
+	), $t);
 	$t=$mainClassObj->parseTopAndFoot($t);
 	$t=$mainClassObj->parseHistory($t);
 	$t=$mainClassObj->parseSelf($t);
@@ -161,153 +228,14 @@ else
 	$t=$mainClassObj->parseMenuList($t,"");
 	$t=$mainClassObj->parseVideoList($t,-444,'','');
 	$t=$mainClassObj->parseNewsList($t,-444,'','');
+	$t=$mainClassObj->parseCommentList($t,0);
+	$t=$mainClassObj->parseGbookList($t);
 	$t=$mainClassObj->parseTopicList($t);
 	$t=replaceCurrentTypeId($t,-444);
 	$t=$mainClassObj->parseIf($t);
-	if($cfg_feedback_ck=='1')
-	{$t=str_replace("{gbook:viewLeaveWord}",viewLeaveWord2(),$t);}
-	else
-	{$t=str_replace("{gbook:viewLeaveWord}",viewLeaveWord(),$t);}
-	$t=str_replace("{gbook:main}",viewMain(),$t);
 	$t=str_replace("{seacms:runinfo}",getRunTime($t1),$t);
 	$t=str_replace("{seacms:member}",front_member(),$t);
 	echo $t;
 	exit();
 }
-
-function viewMain(){
-	$main="<div class='leaveNavInfo'><h3><span id='adminleaveword'></span>".$GLOBALS['cfg_webname']."留言板</h3></div>";
-	return $main;
-}
-
-function viewLeaveWord(){
-	$uname = null;
-	$userid = 0;
-	if(!empty($_SESSION['sea_user_name']))
-	{
-		$uname=$_SESSION['sea_user_name'];
-		$userid =$_SESSION['sea_user_id'];
-	}
-	
-	$mystr=
-	
-	"<div class=\"sea_main\"><div class=\"sea_main_1\"><div class=\"sea_main_2\">".
-	"<div class=\"sea_main_3\"><div class=\"sea_main_4\"><div class=\"sea_title\" id=\"sea_title\">我要留言</div></div></div>".
-	"<form id=\"f_leaveword\"   action=\"/".$GLOBALS['cfg_cmspath']."gbook.php?action=add\" method=\"post\" onsubmit=\"return leaveWordgbook2()\">".
-	"<input type=\"hidden\" value=\"$userid\" name=\"userid\" />".
-	"<input type=\"hidden\" value=\"$uname\" name=\"m_author\" />".
-	"<div class=\"sea_main_5\"><div class=\"sea_main_6\">".
-	"<div style=\"display:none;\">".
-	"".(isset($uname)?$uname:'<input class="sea_main_7" type="input"  value="匿名网友" name="m_author" id="m_author" size="20" />').
-	"</div>".
-	  
-	  "<div>".
-		 	"<textarea class=\"sea_main_8\" placeholder=\"请输入留言内容...\"  name=\"m_content\" id=\"m_content\"></textarea>".
-	  "</div>".
-	  
-	  "<div class=\"sea_postsub\">".
-		"<input type=\"submit\"  value=\"提交留言\" class=\"sea_main_11\"/></div>".
-	"</div></div></form>".
-	"</div></div></div>".
-	"<div class=\"sea_main_12\">".leaveWordList(isset($_GET['page'])?$_GET['page']:1)."</div><script type=\"text/javascript\" src=\"js/base.js\"></script>";
-	return $mystr;
-}
-
-//开启验证码
-function viewLeaveWord2(){
-	$uname = null;
-	$userid = 0;
-	if(!empty($_SESSION['sea_user_name']))
-	{
-		$uname=$_SESSION['sea_user_name'];
-		$userid =$_SESSION['sea_user_id'];
-	}
-	
-	$mystr=
-	
-	"<div class=\"sea_main\"><div class=\"sea_main_1\"><div class=\"sea_main_2\">".
-	"<div class=\"sea_main_3\"><div class=\"sea_main_4\"><div class=\"sea_title\" id=\"sea_title\">我要留言</div></div></div>".
-	"<form id=\"f_leaveword\"   action=\"/".$GLOBALS['cfg_cmspath']."gbook.php?action=add\" method=\"post\" onsubmit=\"return leaveWordgbook()\">".
-	"<input type=\"hidden\" value=\"$userid\" name=\"userid\" />".
-	"<input type=\"hidden\" value=\"$uname\" name=\"m_author\" />".
-	"<div class=\"sea_main_5\"><div class=\"sea_main_6\">".
-	"<div style=\"display:none;\">".
-	"".(isset($uname)?$uname:'<input class="sea_main_7" type="input"  value="匿名网友" name="m_author" id="m_author" size="20" />').
-	"</div>".
-	  
-	  "<div class=\"sea_posttxt\">".
-		 	"<textarea class=\"sea_main_8\" placeholder=\"请输入留言内容...\"  name=\"m_content\" id=\"m_content\"></textarea>".
-	  "</div>".
-	  
-	  "<div class=\"sea_postsub\">".
-		 	"<img id=\"vdimgck\" src=\"include/vdimgck.php\" alt=\"看不清？点击更换\"  align=\"absmiddle\"  style=\"cursor:pointer;display:none;\" onClick=\"this.src=this.src+'?get=' + new Date()\"/>&nbsp;<input name=\"validate\" type=\"text\" placeholder=\"验证码\" class=\"sea_main_9\" id=\"vdcode\" style=\"text-transform:uppercase;\" onClick=\"document.getElementById('vdimgck').style.display='inline';\" tabindex=\"3\"/>&nbsp;<input type=\"submit\"  value=\"提交留言\" class=\"sea_main_11\"/> </div>".
-	"</div></div></form>".
-	"</div></div></div>".
-	"<div class=\"sea_main_12\">".leaveWordList(isset($_GET['page'])?$_GET['page']:1)."</div><script type=\"text/javascript\" src=\"js/base.js\"></script>";
-	return $mystr;
-}
-function leaveWordList($currentPage){
-	global $dsql,$cfg_gb_size;
-	$vsize=20;
-	$cfg_gb_size=intval($cfg_gb_size);
-	if($cfg_gb_size !="" and $cfg_gb_size !=0){$vsize=$cfg_gb_size;}
-	if($currentPage<=1)
-	{
-		$currentPage=1;
-	}
-	$limitstart = ($currentPage-1) * $vsize;
-	$txt = '';
-	$sql="select * from `sea_guestbook` where ischeck='1' ORDER BY id DESC limit $limitstart,$vsize";
-	$cquery = "Select count(*) as dd From `sea_guestbook` where ischeck='1'";
-	$row = $dsql->GetOne($cquery);
-	if(is_array($row))
-	{
-		$TotalResult = $row['dd'];
-	}
-	else
-	{
-		$TotalResult = 0;
-		$txt="<ul><li class=\"words\">当前没有留言</li></ul>";
-	}
-	$TotalPage = ceil($TotalResult/$vsize);
-	$dsql->SetQuery($sql);
-	$dsql->Execute('leaveWordList');
-	$ii=$limitstart+1;
-	while($row=$dsql->GetObject('leaveWordList')){
-	
-	$i=$ii++;
-	$iii=$TotalResult-$i;
-	$iiii=$iii+1;
-	$picsql = "Select pic From `sea_member` where username='$row->uname'";
-	$picrow = $dsql->GetOne($picsql);
-	if(is_array($picrow) && isset($picrow['pic']) && $picrow['pic']!=""){$pic=$picrow['pic'];}else{$pic='uploads/user/a.png';}
-	$txt.="<li class=\"sea_pannel\"><div class=\"sea_pannel-box\"><div class=\"sea_c-pd\"><div class=\"sea_topwords\"><span class=\"sea_text-name\"><img class=\"sea_face\" src=\"/".$pic."\">".$row->uname."</span><span class=\"sea_text-muted\">发表于 ".MyDate('',$row->dtime)."</span><span class=\"sea_text-red\">#".$iiii."</span></div><div class=\"sea_top-line\">".showFace($row->msg)."</div></div></div></li>";
-	//$i--;
-	}
-	unset($i);
-	$txt.="<div class=\"sea_page\"><div class=\"sea_page_box\">";
-	if($currentPage==1)$txt.="<a>‹‹</a><a>‹</a>";
-	else $txt.="<a href=\"/".$GLOBALS['cfg_cmspath']."gbook.php?page=1\">‹‹</a><a href=\"/".$GLOBALS['cfg_cmspath']."gbook.php?page=".($currentPage-1)."\">‹</a>";
-	if($TotalPage==1)
-	{
-		$txt.="<span class=\"sea_num\">1</span>";
-	}else{
-	$x=$currentPage-1;
-	$y=$currentPage+1;
-	if($x<1)$x=1;
-	if($y>$TotalPage)$y=$TotalPage;
-	for($i=$x;$i<=$y;$i++)
-	{
-		if($i == $currentPage)
-			{$txt.="<span class=\"sea_num\">".$i."</span>";}
-		else
-			{$txt.="<a href=\"/".$GLOBALS['cfg_cmspath']."gbook.php?page=".$i."\">".$i."</a>";}
-	}
-	}
-	if($currentPage==$TotalPage)$txt.="<a>›</a><a>››</a>";
-	else $txt.="<a href=\"/".$GLOBALS['cfg_cmspath']."gbook.php?page=".($currentPage+1)."\">›</a><a href=\"/".$GLOBALS['cfg_cmspath']."gbook.php?page=".$TotalPage."\">››</a>";
-	return $txt."</div></div>";
-
-}
-
 ?>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+	<title>留言求片-{seacms:sitename}</title>
+	<meta name="keywords" content="留言求片-{seacms:sitename}">
+	<meta name="description" content="留言求片-{seacms:sitename}">
+{seacms:load include.html}
+</head>
+<body>
+	{seacms:top}
+	<div class="container">
+		<div class="row">
+			<div class="col-xs-1">
+				<div class="mt-gbook">
+					<!-- 留言板头部 -->
+					<div class="myui-panel myui-panel-bg mt-gbook-hero clearfix">
+						<div class="myui-panel_bd clearfix">
+							<div class="mt-gbook-hero__inner">
+								<div class="mt-gbook-hero__icon"><i class="fa fa-commenting-o"></i></div>
+								<div class="mt-gbook-hero__text">
+									<h1 class="mt-gbook-hero__title"><span id="adminleaveword"></span>{seacms:sitename}留言板</h1>
+									<p class="mt-gbook-hero__desc">欢迎分享观影感受、求片建议或使用反馈，我们会认真阅读每一条留言。</p>
+								</div>
+								<div class="mt-gbook-hero__count"><strong>{gbook:total}</strong><span>条留言</span></div>
+							</div>
+						</div>
+					</div>
+
+					<!-- 留言表单 -->
+					<div class="myui-panel myui-panel-bg mt-gbook-form clearfix">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_hd">
+								<div class="myui-panel__head active bottom-line clearfix">
+									<h3 class="title">我要留言</h3>
+									<span class="more text-muted">以 {gbook:uname} 的身份留言</span>
+								</div>
+							</div>
+							<div class="myui-panel_bd clearfix">
+								<form id="f_leaveword" action="{gbook:action}" method="post" {if:{gbook:captcha}==1}onsubmit="return leaveWordgbook()"{else}onsubmit="return leaveWordgbook2()"{end if}>
+									<input type="hidden" value="{gbook:userid}" name="userid" />
+									<input type="hidden" value="{gbook:uname}" name="m_author" />
+									<div class="mt-gbook-form__editor">
+										<textarea class="mt-gbook-form__textarea" placeholder="写下你的留言内容..." name="m_content" id="m_content"></textarea>
+									</div>
+									<div class="mt-gbook-form__foot">
+										<p class="mt-gbook-form__hint"><i class="fa fa-shield"></i> 文明发言，请勿发布广告或违规内容</p>
+										<div class="mt-gbook-form__actions">
+											{if:{gbook:captcha}==1}
+											<div class="mt-gbook-form__code">
+												<img id="vdimgck" src="/{seacms:sitepath}include/vdimgck.php" alt="点击更换验证码" onClick="this.src='/{seacms:sitepath}include/vdimgck.php?get='+new Date()"/>
+												<input name="validate" type="text" placeholder="验证码" class="mt-gbook-form__code-input" id="vdcode" maxlength="6" tabindex="3"/>
+											</div>
+											{end if}
+											<button type="submit" class="mt-gbook-form__submit"><i class="fa fa-paper-plane"></i> 提交留言</button>
+										</div>
+									</div>
+								</form>
+							</div>
+						</div>
+					</div>
+
+					<!-- 留言列表 -->
+					<div class="myui-panel myui-panel-bg mt-gbook-list clearfix">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_hd">
+								<div class="myui-panel__head active bottom-line clearfix">
+									<h3 class="title">全部留言</h3>
+									<span class="more text-muted">共 {gbook:total} 条</span>
+								</div>
+							</div>
+							<div class="myui-panel_bd clearfix">
+								<ul class="mt-gbook-list__ul">
+									{seacms:gbooklist page=1 pagesize={gbook:pagesize} order=id}
+									<li class="mt-gbook-item">
+										<div class="mt-gbook-item__avatar">
+											<img src="[gbooklist:avatar]" alt="[gbooklist:nickname]">
+										</div>
+										<div class="mt-gbook-item__main">
+											<div class="mt-gbook-item__head">
+												<span class="mt-gbook-item__name">[gbooklist:nickname]</span>
+												<span class="mt-gbook-item__time"><i class="fa fa-clock-o"></i>[gbooklist:time style=yyyy-mm-dd]</span>
+												<span class="mt-gbook-item__floor">#[gbooklist:i]</span>
+											</div>
+											<div class="mt-gbook-item__body">[gbooklist:msg]</div>
+										</div>
+									</li>
+									{/seacms:gbooklist}
+								</ul>
+								{if:{gbook:total}==0}
+								<div class="mt-gbook-empty">
+									<i class="fa fa-comment-o"></i>
+									<p>还没有留言，快来抢沙发吧~</p>
+								</div>
+								{end if}
+								<div class="sea_page"><div class="sea_page_box">[gbooklist:pagenumber len=5]</div></div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<script type="text/javascript">window.SEA_AI_CHECK_URL="/{seacms:sitepath}include/ai_censor_api.php";</script>
+	<script type="text/javascript" src="/{seacms:sitepath}js/ai_censor.js"></script>
+	<script type="text/javascript" src="js/base.js"></script>
+	{seacms:foot}
+</body>
+</html>

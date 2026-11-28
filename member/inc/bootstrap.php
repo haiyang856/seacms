@@ -48,7 +48,7 @@ $memberBaseVars = array(
     'points' => 0,
     'pointsname' => member_e($cfg_pointsname ?? ''),
     'email' => '',
-    'nickname' => '',
+    'phone' => '',
     'logincount' => 0,
     'vipendtime' => '',
     'pic' => member_e('/uploads/user/a.png'),
@@ -75,12 +75,6 @@ $memberBaseVars = array(
     'upgradelist' => ''
 );
 $memberTpl->setVars($memberBaseVars);
-
-//未登录时仅允许游客流程（激活 / 找回密码）
-if ($member_mod === 'activate' || $member_mod === 'repsw' || $member_mod === 'repsw2' || $member_mod === 'repsw3' || $member_mod === 'repsw4') {
-    require_once(dirname(__FILE__) . '/../modules/password.php');
-    exit();
-}
 
 //登录校验
 $front = 'front';
@@ -123,7 +117,7 @@ $memberTpl->setVars(array(
     'groupid' => $memberGid,
     'points' => intval($memberRow['points'] ?? 0),
     'email' => member_e($memberRow['email'] ?? ''),
-    'nickname' => member_e($memberRow['nickname'] ?? ''),
+    'phone' => member_e($memberRow['phone'] ?? ''),
     'logincount' => intval($memberRow['logincount'] ?? 0),
     'vipendtime' => $memberGid == 2 ? '无限期' : date('Y-m-d H:i:s', intval($memberRow['vipendtime'] ?? 0)),
     'pic' => member_e($memberPicture),

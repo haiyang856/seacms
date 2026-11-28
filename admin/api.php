@@ -124,24 +124,23 @@
     <?php
     while($row=$dsql->GetObject('flink_list'))
     {
-      $aid=$row->id;
     ?>
     <tr>
       <td><?php echo $row->zid; ?></td> 
       <td class="bi">
         <img style="height:14px; border-radius:2px; vertical-align:middle; margin-top:-2px;" src="img/<?php echo $row->ztype; ?>.png">
-        <a href="admin_reslib.php?ac=list&rid=<?php echo $row->zid; ?>&url=<?php echo $row->zapi; ?>">
+        <a href="admin_reslib.php?ac=list&rid=<?php echo $row->zid; ?>&url=<?php echo urlencode($row->zapi); ?>">
           <strong>【<?php echo $row->zname; ?>】</strong><?php echo $row->zinfo; ?>
         </a>
       </td> 
       <td>
-        <a href="admin_reslib.php?ac=day&rid=<?php echo $row->zid; ?>&url=<?php echo $row->zapi; ?>">当天</a>
+        <a href="admin_reslib.php?ac=day&rid=<?php echo $row->zid; ?>&url=<?php echo urlencode($row->zapi); ?>">当天</a>
         &nbsp;|&nbsp;
-        <a href="admin_reslib.php?ac=week&rid=<?php echo $row->zid; ?>&url=<?php echo $row->zapi; ?>">本周</a>
+        <a href="admin_reslib.php?ac=week&rid=<?php echo $row->zid; ?>&url=<?php echo urlencode($row->zapi); ?>">本周</a>
         &nbsp;|&nbsp;
-        <a href="admin_reslib.php?ac=all&rid=<?php echo $row->zid; ?>&url=<?php echo $row->zapi; ?>">所有</a>
+        <a href="admin_reslib.php?ac=all&rid=<?php echo $row->zid; ?>&url=<?php echo urlencode($row->zapi); ?>">所有</a>
       </td>
-      <td><a href="admin_reslib.php?ac=list&rid=<?php echo $row->zid; ?>&url=<?php echo $row->zapi; ?>">分类绑定</a></td>
+      <td><a href="admin_reslib.php?ac=list&rid=<?php echo $row->zid; ?>&url=<?php echo urlencode($row->zapi); ?>">分类绑定</a></td>
       <td><a href="javascript:;" class="copy-addr" data-url="<?php echo htmlspecialchars($copyBase.'?ac=day&rid='.$row->zid.'&url='.$row->zapi.'&password='.urlencode($cfg_cookie_encode), ENT_QUOTES); ?>">复制地址</a></td>
       <td>
         <div class="config-container">

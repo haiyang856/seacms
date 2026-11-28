@@ -311,7 +311,7 @@ function ai_toast_show(msg)
     window._aiToastTimer = setTimeout(function(){
         t.classList.remove('show');
         setTimeout(function(){ t.style.display = 'none'; }, 250);
-    }, 2000);
+    }, 4000);
 }
 
 function ai_fetch_fill()
@@ -325,9 +325,19 @@ function ai_fetch_fill()
     btn.disabled = true;
     btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> AI 分析中...';
 
+    // 把当前表单里已填的年份/地区/演员/导演一起带上，供 AI 识别是否为同一部作品
+    var aiFormValue = function(n){ var el = document.getElementsByName(n)[0]; return el ? el.value : ''; };
+    var aiParams = {
+        'v_name': name,
+        'v_publishyear': aiFormValue('v_publishyear'),
+        'v_publisharea': aiFormValue('v_publisharea'),
+        'v_actor': aiFormValue('v_actor'),
+        'v_director': aiFormValue('v_director')
+    };
+
     var opts = {
         method: 'post',
-        parameters: { 'v_name': name },
+        parameters: aiParams,
         onSuccess: function(transport) {
             var resp;
             try {
@@ -352,18 +362,18 @@ function ai_fetch_fill()
                 'v_publisharea': d.region
             };
             for(var fname in textMap) {
-                if(textMap[fname] && textMap[fname].toString().length > 0) {
+                if(textMap[fname] && String(textMap[fname]).trim().length > 0) {
                     var el = document.getElementsByName(fname)[0];
                     if(el) { el.value = textMap[fname]; filledCount++; }
                 }
             }
 
-            if(d.keywords && d.keywords.length > 0) {
+            if(d.keywords && String(d.keywords).trim().length > 0) {
                 var kwEl = $('v_tags');
                 if(kwEl) {
                     var cur = kwEl.value ? kwEl.value : '';
                     var append = d.keywords;
-                    if(d.jqtype && d.jqtype.length > 0) {
+                    if(d.jqtype && String(d.jqtype).trim().length > 0) {
                         append = d.keywords + ',' + d.jqtype;
                     }
                     var parts = (cur + ',' + append).split(',');
@@ -373,12 +383,15 @@ function ai_fetch_fill()
                         var p = parts[i].replace(/\s+/g,'');
                         if(p && !seen[p]) { seen[p]=1; merged.push(p); }
                     }
-                    kwEl.value = merged.join(',');
-                    filledCount++;
+                    // 合并结果为空时不覆盖原有标签
+                    if(merged.length > 0) {
+                        kwEl.value = merged.join(',');
+                        filledCount++;
+                    }
                 }
             }
 
-            if(d.jqtype && d.jqtype.length > 0) {
+            if(d.jqtype && String(d.jqtype).trim().length > 0) {
                 var jqArr = d.jqtype.split(',');
                 var cbs = document.getElementsByName('v_jqtype_extra[]');
                 for(var i=0;i<jqArr.length;i++){
@@ -413,7 +426,7 @@ function ai_fetch_fill()
                 filledCount++;
             }
 
-            if(d.description && d.description.length > 0) {
+            if(d.description && String(d.description).trim().length > 0) {
                 if(typeof editor !== 'undefined') {
                     editor.html(d.description);
                     filledCount++;
@@ -439,10 +452,13 @@ function ai_fetch_fill()
         var xhr = new XMLHttpRequest();
         xhr.open('POST', 'admin_video.php?action=ai_fetch', true);
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+        var __csrf = document.querySelector('meta[name="csrf-token"]');
+        if(__csrf) xhr.setRequestHeader('X-CSRF-Token', __csrf.content);
         xhr.onload = function() { opts.onSuccess({ responseText: xhr.responseText }); };
         xhr.onerror = function() { opts.onFailure(); };
         xhr.onreadystatechange = function() { if(xhr.readyState === 4) opts.onComplete(); };
-        var params = 'v_name=' + encodeURIComponent(name);
+        var params = '';
+        for(var k in aiParams) params += (params ? '&' : '') + encodeURIComponent(k) + '=' + encodeURIComponent(aiParams[k]);
         xhr.send(params);
     }
 }

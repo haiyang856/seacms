@@ -4,8 +4,8 @@ require_once(dirname(__FILE__)."/config.php");
 CheckPurview();
 if($action=="set")
 {
-	$v= $_POST['v'];
-	$ip = $_POST['ip'];
+	$v= admin_cfg_escape($_POST['v'] ?? '');
+	$ip = admin_cfg_escape($_POST['ip'] ?? '');
 	$open=fopen("../data/admin/ip.php","w" );
 	$str='<?php  ';
 	$str.='$v = "';

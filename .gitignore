@@ -36,3 +36,6 @@ data/admin_*.php
 
 # 本地后台目录（生产环境使用 zzz，仓库统一为 admin）
 /zzz/
+
+# 本地上传排除目录
+/0website/

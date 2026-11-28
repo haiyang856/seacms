@@ -27,6 +27,7 @@ if($cfg_search_type =='2')
 $schwhere = '';
 foreach($_GET as $k=>$v)
 {
+	if(!is_string($v)) continue;
 	$tmpv = RemoveXSS($v);
 	$$k=_RunMagicQuotes($tmpv);
 	$schwhere.= "&$k=".urlencode($$k);
@@ -41,8 +42,10 @@ if(!isset($searchtype) || $searchtype != 5){
 $tid = (isset($tid) && is_numeric($tid)) ? max(0, intval($tid)) : 0;
 $uptypeid=GetTopid($tid);
 if($uptypeid== 0){$uptypeid=$tid;}
-if(!isset($searchword)) $searchword = '';
+if(!isset($searchword) || !is_string($searchword)) $searchword = '';
+foreach(array('jq','area','year','yuyan','letter','state','ver','money','order') as $__fk){ if(isset($$__fk) && !is_string($$__fk)) $$__fk=''; }
 $action = $_REQUEST['action'] ?? '';
+if(!is_string($action)) $action = '';
 $searchword = RemoveXSS(stripslashes($searchword));
 $searchword = addslashes(cn_substr($searchword,20));
 $searchword = trim($searchword);
@@ -365,6 +368,8 @@ function parseSearchPart($templatePath)
 	$content=$mainClassObj->parseMenuList($content,"",$currentTypeId);
 	$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 	$content=$mainClassObj->parsenewsList($content,$currentTypeId,'','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	return $content;
 }

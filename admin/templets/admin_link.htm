@@ -67,7 +67,19 @@ $aid=$row->id;
 <?php
 }
 ?>
-    <tr><td  colspan="6"><div class="pages"><label>全选<input type="checkbox" name="chkall" id="chkall" class="checkbox" onclick="checkAll(this.checked,'input','e_id[]')" /></label><label>反选<input type="checkbox" name="chkothers" id="chkothers" class="checkbox" onclick="checkOthers('input','e_id[]')" /></label><input type="submit" value="批量删除" onclick="if(confirm('确定要删除吗')){linkform.action='?action=delall';}else{return false}" class="rb1"  />&nbsp;&nbsp;<input type="submit" value="批量修改选中友情链接" name="Submit"  class="rb1"  onclick="linkform.action='?action=editall';"/>&nbsp;&nbsp; 页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条  <a href="?page=1">首页</a> <a href="?page=<?php echo ($page-1);?>">上一页</a><a href="?page=<?php echo ($page+1);?>">下一页</a> <a href="?page=<?php echo $TotalPage;?>">尾页</a></div></td></tr>
+    <tr><td  colspan="6"><div class="pages"><label>全选<input type="checkbox" name="chkall" id="chkall" class="checkbox" onclick="checkAll(this.checked,'input','e_id[]')" /></label><label>反选<input type="checkbox" name="chkothers" id="chkothers" class="checkbox" onclick="checkOthers('input','e_id[]')" /></label><input type="submit" value="批量删除" onclick="if(confirm('确定要删除吗')){linkform.action='?action=delall';}else{return false}" class="rb1"  />&nbsp;&nbsp;<input type="submit" value="批量修改选中友情链接" name="Submit"  class="rb1"  onclick="linkform.action='?action=editall';"/><br />页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条  <a href="?page=1">首页</a> <a href="?page=<?php echo ($page-1);?>">上一页</a> <?php
+$pagelistLen = min(10, $TotalPage);
+$beforePages = intval(ceil($pagelistLen / 2) - 1);
+if ($page - $beforePages < 1) { $beginPage = 1; $endPage = $pagelistLen; }
+elseif ($page - $beforePages + $pagelistLen > $TotalPage) { $beginPage = $TotalPage - $pagelistLen + 1; $endPage = $TotalPage; }
+else { $beginPage = $page - $beforePages; $endPage = $page - $beforePages + $pagelistLen - 1; }
+for ($p = $beginPage; $p <= $endPage; $p++) {
+    if ($p == $page) echo '<span><font color=red>'.$p.'</font></span>';
+    else echo '<a href="?page='.$p.'">'.$p.'</a>';
+}
+?> <a href="?page=<?php echo ($page+1);?>">下一页</a> <a href="?page=<?php echo $TotalPage;?>">尾页</a>&nbsp;&nbsp;跳转
+<input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>
+&nbsp;&nbsp;<input type="button" value="确 定" class="btn" onclick="location.href='?page='+document.getElementById('skip').value;"/></div></td></tr>
 </TABLE>
 </form> 
 <?php

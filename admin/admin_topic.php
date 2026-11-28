@@ -115,23 +115,23 @@ elseif($action=="delall")
 }
 elseif($action=="edit")
 {
-	if(empty($e_id))
+	if(empty($e_id) || !is_array($e_id))
 	{
 		ShowMsg("请选择需要修改的专题","admin_topic.php");
 		exit();
 	}
 	foreach($e_id as $id)
 	{
-		
-		$sort=$_POST["sort$id"];
-	
-	if(empty($sort)) 
+		$id = intval($id);
+		if($id < 1) continue;
+		$sort = isset($_POST["sort$id"]) ? $_POST["sort$id"] : '';
+	if(empty($sort))
 		{
-		$trow = $dsql->GetOne("select max(torder)+1 as dd from sea_topic");
+		$trow = $dsql->GetOne("select max(sort)+1 as dd from sea_topic");
 		$trow=is_array($trow)?$trow:array(); $sort = $trow['dd'];
 		}
 	if (!is_numeric($sort)) $sort=1;
-	$dsql->ExecuteNoneQuery("update sea_topic set sort='$sort' where id=".$id);
+	$dsql->ExecuteNoneQuery("update sea_topic set sort='".intval($sort)."' where id=".$id);
 	}
 	clearTopicCache();
 	header("Location:admin_topic.php");
@@ -142,8 +142,8 @@ elseif($action=="ztedit"){
 include(sea_ADMIN.'/templets/admin_topic_ztedit.htm');
 }
 elseif($action=="zteditsave"){
-	$id=$_POST['id'];
-	$content=$_POST['content'];
+	$id=intval($_POST['id'] ?? 0);
+	$content=addslashes($_POST['content'] ?? '');
 	if(empty($id))
 	{
 		ShowMsg("请选择需要修改的专题","admin_topic.php");

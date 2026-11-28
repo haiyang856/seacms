@@ -22,7 +22,7 @@ var jxFapi="";
 var jxGapi="";
 var jxHapi="";
 var jxIapi="";
-var forcejx="dp";
+var forcejx="dm";
 var unforcejx="swf#iframe#url#xigua#ffhd#jjvod#yunpan";
 var unforcejxARR = unforcejx.split('#');
 

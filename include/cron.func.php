@@ -8,6 +8,13 @@ function cronnextrun($cron,$isRun=true) {
 	global $dsql,$cfg_cli_time, $timestamp;
 	if(empty($cron)) return FALSE;
 
+	$cronHour = is_array($cron) ? $cron['hour'] : '';
+	$cron['hour'] = is_numeric($cronHour) ? intval($cronHour) : -1;
+	$cronMinute = is_array($cron['minute']) ? implode(',', $cron['minute']) : (string)$cron['minute'];
+	$cron['minute'] = preg_match('/^\d+(,\d+)*$/', $cronMinute) ? $cronMinute : '';
+	$cron['day'] = is_numeric($cron['day']) ? intval($cron['day']) : -1;
+	$cron['weekday'] = is_numeric($cron['weekday']) ? intval($cron['weekday']) : -1;
+
 	list($yearnow, $monthnow, $daynow, $weekdaynow, $hournow, $minutenow) = explode('-', gmdate('Y-m-d-w-H-i', $timestamp + $cfg_cli_time * 3600));
 
 	if($cron['weekday'] == -1) {

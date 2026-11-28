@@ -8,6 +8,7 @@ if (!defined('sea_INC')) {
 
 //删除站内消息
 if ($member_action == 'delmsg') {
+    member_csrf_check(true);
     $dsql->ExecuteNoneQuery("update `sea_member` set msgstate = 'y' where id= '$uid'");
     ShowMsg('站内信息删除成功！', 'index.php?action=cc');
     exit();
@@ -30,7 +31,7 @@ $memberTpl->setVars(array(
     'groupid' => $memberGid,
     'points' => intval($memberRow['points'] ?? 0),
     'email' => member_e($memberRow['email'] ?? ''),
-    'nickname' => member_e($memberRow['nickname'] ?? ''),
+    'phone' => member_e($memberRow['phone'] ?? ''),
     'logincount' => intval($memberRow['logincount'] ?? 0),
     'vipendtime' => $memberGid == 2 ? '无限期' : date('Y-m-d H:i:s', intval($memberRow['vipendtime'] ?? 0)),
     'pic' => member_e($memberPicture),

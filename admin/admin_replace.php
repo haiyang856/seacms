@@ -35,8 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     exit;
 }
 
-$type = isset($_GET['type']) ? $_GET['type'] : 'name';
-$rid = intval($_GET['rid']);
+$type = isset($_GET['type']) ? htmlspecialchars((string)$_GET['type'],ENT_QUOTES,'UTF-8') : 'name';
+$rid = intval($_GET['rid'] ?? 0);
 
 // 读取现有配置
 $sql = "SELECT replace_config FROM sea_zyk WHERE zid = $rid";

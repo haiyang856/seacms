@@ -8,6 +8,7 @@ if (!defined('sea_INC')) {
 
 //删除报错
 if ($member_action == 'del_err') {
+    member_csrf_check(true);
     $id = intval($id ?? 0);
     $name = addslashes(cn_substr(RemoveXSS(stripslashes($_SESSION['sea_user_name'])), 20));
     if ($id > 0) {

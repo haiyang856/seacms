@@ -115,6 +115,8 @@ function parseTopicPart($ptopicName,$templatePath,$id,$ptopicDes,$ptopicContent,
 	$content=$mainClassObj->parseAreaList($content);
 	$content=$mainClassObj->parseVideoList($content,$currentTypeId,$id,'');
 	$content=$mainClassObj->parseNewsList($content,$currentTypeId,'','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	$content=$mainClassObj->parseLinkList($content);
 	$content = str_replace("{seacms:topicname}",$ptopicName,$content);

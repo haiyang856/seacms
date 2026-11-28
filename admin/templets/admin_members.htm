@@ -77,11 +77,11 @@
       </tr>
 	   <tr>
         <td class="td_border" width="11%" height="30">&nbsp;注册时间：</td>
-        <td class="td_border"><input disabled="disabled" id="nickname" type="text" value="<?php echo  date("Y-m-d H:i:s",$row['regtime']); ?>" size="20" name="nickname" /> </td>
+        <td class="td_border"><input disabled="disabled" type="text" value="<?php echo  date("Y-m-d H:i:s",$row['regtime']); ?>" size="20" /> </td>
       </tr>
 	   <tr>
         <td class="td_border" width="11%" height="30">&nbsp;注册IP：</td>
-        <td class="td_border"><input disabled="disabled" id="nickname" type="text" value="<?php echo $row['regip'] ?>" size="20" name="nickname" /> </td>
+        <td class="td_border"><input disabled="disabled" type="text" value="<?php echo $row['regip'] ?>" size="20" /> </td>
       </tr>
       <tr>
         <td class="td_border" width="11%" height="30">&nbsp;用户组：</td>
@@ -110,22 +110,8 @@
         <td class="td_border"><input id="email" type="text" value="<?php echo $row['email'] ?>" size="20" name="email" /> </td>
       </tr>
 	  <tr>
-        <td class="td_border" width="11%" height="30">&nbsp;联系：</td>
-        <td class="td_border"><input id="nickname" type="text" value="<?php echo $row['nickname'] ?>" size="20" name="nickname" /> </td>
-      </tr>
-	  <tr>
         <td class="td_border" width="11%" height="30">&nbsp;会员到期时间：</td>
-        <td class="td_border"><input id="vipendtime" type="text" value="<?php echo  date("Y-m-d H:i:s",$row['vipendtime']); ?>" size="20" name="vipendtime" /> </td>
-      </tr>
-	  <tr>
-        <td class="td_border" width="11%" height="30">&nbsp;邮箱激活状态：</td>
-        <td class="td_border">
-            <label>
-              <input type="radio" name="acode" value="<?php echo md5($row['username']); ?>" <?php if($row['acode']!='y') echo 'checked' ?> id="ustate_0" />
-              未激活</label>
-            <label>
-              <input type="radio" name="acode" value="y" <?php if($row['acode']=='y') echo 'checked' ?> id="ustate_1" />
-            已激活</label></td> 
+        <td class="td_border"><input id="vipendtime" type="text" value="<?php $vipEnd = intval($row['vipendtime'] ?? 0); echo $vipEnd > 0 ? date("Y-m-d H:i:s", $vipEnd) : ''; ?>" size="20" name="vipendtime" /> </td>
       </tr>
       <tr>
         <td class="td_border" width="11%" height="30">&nbsp;账户状态：</td>

@@ -288,8 +288,6 @@ $ps = explode('/',$picUrl);}
 				default:return false;
 				 }
 			}
-			@imagedestroy($water_im);
-			@imagedestroy($src_im);
 			return true;
 	}
 	
@@ -366,7 +364,6 @@ $ps = explode('/',$picUrl);}
 				case 18:@imagewebp ($src_im, $filePath,$photo_marktrans);break;
 				default:return false;
 	  		}
-			@imagedestroy($src_im);
 			return true;
 		    
 	}

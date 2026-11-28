@@ -584,7 +584,7 @@ function submitform(){
 	if(str.length > 300){alert("评论内容不能超过300字！");return false;}
 	if(!reg.test(str)){alert("评论内容请包含中文！");return false;}
 	else $("#captcha").val($("#gcaptcha").val());
-	submit_2(user.upfile || "");
+	seaAiCheckThen('comment', str, function(){ submit_2(user.upfile || ""); });
 }
 function submit_2(path){
 	var ay=$("#anonymous").attr("checked")
@@ -593,6 +593,7 @@ function submit_2(path){
 	$("#utmpname").val(ay ? $("#tmpname").val() : user.name);
 	$("#anony").val(ay ? 1 : 0);
 	//$("#submit1").attr("disabled","disabled");
+	seaAiFillTicket(document.getElementById('form2'));
 	$("#form2").el.submit();
 }
 function success(url){

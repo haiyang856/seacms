@@ -1,0 +1,43 @@
+<footer class="myui-foot clearfix">
+	<div class="myui-foot__bar">
+		<div class="container">
+			<p>{seacms:copyright}</p>
+			<p class="myui-foot__links">
+				<a href="{seacms:indexlink}">首页</a>
+				<a href="{seacms:topiclink}">专题</a>
+				<a href="{seacms:newslink}">资讯</a>
+				<a href="{seacms:gbook}">留言</a>
+				<a href="{seacms:siteurl}/member/index.php">会员</a>
+			</p>
+		</div>
+	</div>
+</footer>
+
+<nav class="myui-nav__tabbar clearfix" aria-label="移动端快捷导航">
+	<div class="item active" data-match="{seacms:indexlink}">
+		<a href="{seacms:indexlink}"><span class="icon"><i class="fa fa-home"></i></span><span class="title">首页</span></a>
+	</div>
+	<div class="item" data-match="search.php">
+		<a href="{seacms:siteurl}/search.php?searchtype=5"><span class="icon"><i class="fa fa-th"></i></span><span class="title">分类</span></a>
+	</div>
+	<div class="item" data-match="topic">
+		<a href="{seacms:topiclink}"><span class="icon"><i class="fa fa-folder-open"></i></span><span class="title">专题</span></a>
+	</div>
+	<div class="item" data-match="news">
+		<a href="{seacms:newslink}"><span class="icon"><i class="fa fa-newspaper-o"></i></span><span class="title">资讯</span></a>
+	</div>
+	<div class="item" data-match="member">
+		<a href="{seacms:siteurl}/member/index.php"><span class="icon"><i class="fa fa-user"></i></span><span class="title">我的</span></a>
+	</div>
+</nav>
+
+<ul class="myui-extra clearfix">
+	<li>
+		<a class="backtop" href="javascript:scroll(0,0)" title="返回顶部" style="display: none;"><i class="fa fa-angle-up"></i></a>
+	</li>
+</ul>
+
+<script type="text/javascript">
+	MyTheme.Images.Qrcode.Init();
+	MyTheme.Link.Short();
+</script>

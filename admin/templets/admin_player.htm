@@ -5,6 +5,17 @@
 <meta name="robots" content="noindex,nofollow" />
 <TITLE>播放器相关配置-系统-seacms后台管理</TITLE>
 <link href="img/style.css" rel="stylesheet" type="text/css" />
+<style type="text/css">
+#cpcontainer .type-table{ table-layout:fixed; border-collapse:collapse; }
+#cpcontainer .type-table td{ vertical-align:middle; box-sizing:border-box; }
+#cpcontainer .type-table td.td_border{ padding:4px 6px; }
+#cpcontainer .type-table input[type="text"]{ width:100%; box-sizing:border-box; padding:2px 4px; font-size:12px; }
+#cpcontainer .type-table input.tf-short{ max-width:70px; }
+#cpcontainer .type-table textarea{ width:100%; box-sizing:border-box; height:26px; min-height:26px; padding:3px 4px; font-size:12px; line-height:18px; resize:vertical; }
+#cpcontainer .src-name{ display:flex; align-items:center; gap:6px; }
+#cpcontainer .type-table .op-links{ display:flex; align-items:center; justify-content:center; gap:8px; white-space:nowrap; }
+#cpcontainer .type-actions{ display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+</style>
 <script src="js/main.js" type="text/javascript"></script>
 <script src="js/common.js" type="text/javascript"></script>
 
@@ -143,16 +154,17 @@ if($action=="boardsource")
 <input type="hidden" name="flag" id="flag" value="" />
 </form>
 <form id="form2" name="form2" method="post" action="?action=save">
-<table class="tb">
-	<tr class="thead"><td colspan="4" class="td_title">播放来源管理</td></tr>
-</table>
-<table class="tb">
-	<tr align="center" bgcolor="#f5fafe">
-		<td  align="left" width="120">来源名称</td>
-		<td width="100">排序</td>
-        <td width="100">后缀</td>
-		<td width="693">来源简介</td>
-		<td width="196">操作</td>
+<table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style type-table">
+	<colgroup>
+		<col style="width:24%" /><col style="width:10%" /><col style="width:12%" /><col style="width:32%" /><col style="width:22%" />
+	</colgroup>
+	<tr><td colspan="5" class="td_title">&nbsp;播放来源管理</td></tr>
+	<tr class="thead">
+		<td>&nbsp;来源名称</td>
+		<td align="center">排序</td>
+		<td align="center">后缀</td>
+		<td align="center">来源简介</td>
+		<td align="center">操作</td>
 	</tr>
 <?php
 	$xml = simplexml_load_file($playerKindsfile);
@@ -161,19 +173,33 @@ if($action=="boardsource")
 	foreach($xml as $player){
     $id++;
 ?>
-	<tr align="center"  bgcolor="#f5fafe">
-    <td  align="left" ><input type="checkbox" class="checkbox"  name="e_id[]" value="<?php echo $id ?>"  checked /><input type="text" style="width:90px;  id="flag<?php echo $id ?>" name="flag<?php echo $id ?>" value="<?php  echo htmlspecialchars(gbutf8($player['flag']),ENT_QUOTES); ?>"  /></td>
-    <td><input type="text" id="sort<?php echo $id ?>" name="sort<?php echo $id ?>" value="<?php echo htmlspecialchars((string)$player['sort'],ENT_QUOTES); ?>" style="width:50px;" maxlength="6" onkeyup="this.value=this.value.replace(/[^\d]/g,'');" onchange="this.onkeyup();"/></td>
-            <td><input type="text" id="postfix<?php echo $id ?>" name="postfix<?php echo $id ?>" value="<?php echo htmlspecialchars((string)$player['postfix'],ENT_QUOTES); ?>" style="width:80px;  onkeyup="this.value=this.value.replace(/[^\d|\w]/g,'');" onchange="this.onkeyup();" readonly="readonly" /></td>
-		<td><textarea id="info<?php echo $id ?>" name="info<?php echo $id ?>" style="height:20px; width:500px;"><?php echo htmlspecialchars(gbutf8($player->intro),ENT_QUOTES); ?></textarea></td>
-
-		<td><a href="?action=modifysourceban&id=<?php echo $id; ?>" title="隐藏或显示">
-        <?php 
-        	if($player['open']==1)
-            	echo "隐藏";
-            else
-            	echo "<font color=\"red\">显示</font>";
-        ?></a>&nbsp;&nbsp;<a href="admin_editplayer.php?action=edit&filedir=../js/player/<?php  echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>.html">修改播放代码</a>&nbsp;&nbsp;<a href="?action=delete&id=<?php echo $id ?>&playerfile=<?php echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>" onclick="return confirm('确定要删除吗')">删除</a>
+	<tr>
+		<td class="td_border">
+			<div class="src-name">
+				<input type="checkbox" class="checkbox" name="e_id[]" value="<?php echo $id ?>" checked />
+				<input type="text" id="flag<?php echo $id ?>" name="flag<?php echo $id ?>" value="<?php echo htmlspecialchars(gbutf8($player['flag']),ENT_QUOTES); ?>" />
+			</div>
+		</td>
+		<td class="td_border" align="center">
+			<input type="text" class="tf-short" id="sort<?php echo $id ?>" name="sort<?php echo $id ?>" value="<?php echo htmlspecialchars((string)$player['sort'],ENT_QUOTES); ?>" maxlength="6" onkeyup="this.value=this.value.replace(/[^\d]/g,'');" onchange="this.onkeyup();" />
+		</td>
+		<td class="td_border" align="center">
+			<input type="text" id="postfix<?php echo $id ?>" name="postfix<?php echo $id ?>" value="<?php echo htmlspecialchars((string)$player['postfix'],ENT_QUOTES); ?>" onkeyup="this.value=this.value.replace(/[^\d|\w]/g,'');" onchange="this.onkeyup();" readonly="readonly" />
+		</td>
+		<td class="td_border">
+			<textarea id="info<?php echo $id ?>" name="info<?php echo $id ?>"><?php echo htmlspecialchars(gbutf8($player->intro),ENT_QUOTES); ?></textarea>
+		</td>
+		<td class="td_border">
+			<div class="op-links">
+				<a href="?action=modifysourceban&id=<?php echo $id; ?>" title="隐藏或显示"><?php 
+					if($player['open']==1)
+						echo "隐藏";
+					else
+						echo "<font color=\"red\">显示</font>";
+				?></a>
+				<a href="admin_editplayer.php?action=edit&filedir=../js/player/<?php  echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>.html">修改播放代码</a>
+				<a href="?action=delete&id=<?php echo $id ?>&playerfile=<?php echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>" onclick="return confirm('确定要删除吗')">删除</a>
+			</div>
 		</td>
 	</tr>
  	<?php
@@ -181,33 +207,37 @@ if($action=="boardsource")
     ?>
 	
 
-<tr><td colspan="4">
-<input type="checkbox" class="checkbox" id="chkall" onclick="checkAll(this.checked,'input','e_id[]')"/>全选 <input type="submit" name="submit" value="修改选中项" class="btn" /> <strong><font color="green" >
- * 排序需在网站设置中开启才生效，按数字从小到大排列</font></strong></td> <td></td> </tr>
+<tr>
+	<td colspan="5" class="td_border">
+		<div class="type-actions">
+			<label style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;"><input type="checkbox" class="checkbox" id="chkall" onclick="checkAll(this.checked,'input','e_id[]')" />全选</label>
+			<input type="submit" name="submit" value="修改选中项" class="btn" />
+			<span style="color:#067647;font-size:12px;">* 排序需在网站设置中开启才生效，按数字从小到大排列</span>
+		</div>
+	</td>
+</tr>
 </table>
 </form>
 <form method="post" action="?action=addnew">
-<table class="tb" width="100%">
-	<tr class="thead"><td  class="td_title">播放来源添加</td></tr>
-</table>
-<table class="tb">
-	<tr align="center" bgcolor="#f5fafe">
-		<td  align="left" width="86">来源名称</td>
-		<td width="145">排序</td>
-        <td width="100">后缀</td>
-		<td width="693">来源简介</td>
-		<td width="196">操作</td>
+<table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style type-table">
+	<colgroup>
+		<col style="width:24%" /><col style="width:10%" /><col style="width:12%" /><col style="width:32%" /><col style="width:22%" />
+	</colgroup>
+	<tr><td colspan="5" class="td_title">&nbsp;播放来源添加</td></tr>
+	<tr class="thead">
+		<td>&nbsp;来源名称</td>
+		<td align="center">排序</td>
+		<td align="center">后缀</td>
+		<td align="center">来源简介</td>
+		<td align="center">操作</td>
 	</tr>
-
-	<tr align="center" bgcolor="#f5fafe">
-
-		<td><input name="playername" value="" size="10" /></td>
-		<td><input name="order" value="0" size="10"  onkeyup="this.value=this.value.replace(/[^\d]/g,'');" onchange="this.onkeyup();"/></td>
-        <td><input name="trail" value="" size="10" onkeyup="this.value=this.value.replace(/[^\d|\w]/g,'');" onchange="this.onkeyup();"/></td>
-		<td><textarea name="info" style="height:20px; width:500px;"></textarea></td>
-		<td><input type="submit" value="保 存" /></td>
+	<tr>
+		<td class="td_border"><input type="text" name="playername" value="" /></td>
+		<td class="td_border" align="center"><input type="text" class="tf-short" name="order" value="0" onkeyup="this.value=this.value.replace(/[^\d]/g,'');" onchange="this.onkeyup();" /></td>
+		<td class="td_border" align="center"><input type="text" name="trail" value="" onkeyup="this.value=this.value.replace(/[^\d|\w]/g,'');" onchange="this.onkeyup();" /></td>
+		<td class="td_border"><textarea name="info"></textarea></td>
+		<td class="td_border" align="center"><input type="submit" value="保 存" class="rb1" /></td>
 	</tr>
-
 </table>
 </form>
 
@@ -249,7 +279,7 @@ if($action=="boardsource")
 
 <tr>
 <td >缓冲地址：</td>
-<td><input type="text" name="adbeforeplay" size="10"  value="<?php echo $playerBeforeAdUrl;?>" /></td>
+<td><input type="text" name="adbeforeplay" size="50"  value="<?php echo $playerBeforeAdUrl;?>" /></td>
 </tr>
 
 <tr>

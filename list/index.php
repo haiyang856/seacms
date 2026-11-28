@@ -119,6 +119,8 @@ function parseChannelPart($templatePath,$currentTypeId)
 	$content=$mainClassObj->parseAreaList($content);
 	$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 	$content=$mainClassObj->parseNewsList($content,$currentTypeId,'','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	$content = str_replace("{channelpage:typetext}",getTypeText($currentTypeId),$content);
 	$content = str_replace("{channelpage:keywords}",getTypeKeywords($currentTypeId),$content);

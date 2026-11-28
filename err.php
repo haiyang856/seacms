@@ -3,6 +3,7 @@ session_start();
 require_once("include/common.php");
 require_once(sea_INC."/filter.inc.php");
 require_once(sea_INC.'/main.class.php');
+require_once(sea_INC.'/ai.php');
 
 if($cfg_feedbackstart=='0'){
 	showMsg('对不起，报错功能暂时关闭','index.php');
@@ -62,6 +63,13 @@ if($author=='' || $errtxt=='') {
 		showMsg('你的名字和报错内容不能为空!','-1');
 		exit();
 	}
+	// 前台提交实时合规检测（后台开关开启时生效；票据有效则直接放行）
+	$aiRawText = isset($_POST['errtxt']) ? trim($_POST['errtxt']) : $errtxt;
+	if(!ai_input_censor_guard($aiRawText, 'err', $_POST['ai_ticket'] ?? '', $_POST['ai_ts'] ?? 0))
+	{
+		showMsg('检测到不合规内容！','-1');
+		exit();
+	}
 
 	$query = "INSERT INTO `sea_erradd`(vid,author,ip,errtxt,sendtime,ischeck)
                   VALUES ('$id','$author','$ip','$errtxt','$time',0); ";
@@ -74,8 +82,10 @@ if($author=='' || $errtxt=='') {
 <html>
     <head>
     	<title>影片报错</title>
+    	<script src="/<?php echo $GLOBALS['cfg_cmspath'];?>js/ai_censor.js"></script>
         <script>
-			function checkReportErr(){if (document.getElementById('author').value.length<1){alert('请填写报错者');return false;}; if (document.getElementById('errtxt').value.length<1){alert('请填写报错内容');return false;}<?php if($cfg_feedback_ck=='1'){echo "if (document.getElementById('vdcode').value.length<1){alert('请填写验证码');return false;};";} ?>}
+			window.SEA_AI_CHECK_URL = "/<?php echo $GLOBALS['cfg_cmspath'];?>include/ai_censor_api.php";
+			function checkReportErr(){if (document.getElementById('author').value.length<1){alert('请填写报错者');return false;}; if (document.getElementById('errtxt').value.length<1){alert('请填写报错内容');return false;}<?php if($cfg_feedback_ck=='1'){echo "if (document.getElementById('vdcode').value.length<1){alert('请填写验证码');return false;};";} ?> seaAiCheckThen('err', document.getElementById('errtxt').value, function(){ seaAiFillTicket(document.getElementById('reporterr')); document.getElementById('reporterr').submit(); }); return false;}
         </script>
 		<style>
 @charset "utf-8";

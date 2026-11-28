@@ -1,0 +1,20 @@
+<div class="myui-panel myui-panel-bg2 clearfix">
+	<div class="myui-panel-box clearfix">
+		<div class="myui-panel_hd">
+			<div class="mt-newsbar clearfix" data-align="left">
+				<span>
+					<a class="btn btn-block {if:{seacms:currenttypeid}=-444}btn-warm{else}btn-default{end if}" href="{seacms:newslink}">
+						<i class="fa fa-home"></i> 资讯首页
+					</a>
+				</span>
+				{seacms:menulist type=top by=news}
+				<span>
+					<a class="btn btn-block {if:[menulist:typeid]={seacms:currenttypeid}}btn-warm{else}btn-default{end if}" href="[menulist:link]">
+						[menulist:typename]
+					</a>
+				</span>
+				{/seacms:menulist}
+			</div>
+		</div>
+	</div>
+</div>

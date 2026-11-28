@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+	<head>
+		<title>专辑列表_第{topicindexlist:page}页_{seacms:sitename}</title>
+		<meta name="keywords" content="{seacms:sitename}">
+		<meta name="description" content="{seacms:sitename}">
+		{seacms:load include.html}
+	</head>
+	<body>
+		{seacms:top}
+		<script>var element = document.getElementById("zt");if(element){element.className += " active";}</script>
+		<div class="container">
+			<div class="row">
+				<div class="col-xs-1">
+					<div class="myui-panel myui-panel-bg clearfix">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_hd">
+								<div class="myui-panel__head clearfix">
+									<h3 class="title">全部专题</h3>
+									<span class="more text-muted">共 {topicindexlist:pagecount} 页</span>
+								</div>
+							</div>
+							<div class="myui-panel_bd clearfix">
+								<ul class="myui-vodlist clearfix">
+									{seacms:topicindexlist size=20}
+									<li class="col-lg-4 col-md-5 col-sm-3 col-xs-1">
+										<div class="myui-vodlist__box">
+											<a class="myui-vodlist__thumb wide lazyload" href="[topicindexlist:link]" title="[topicindexlist:name]" data-original="[topicindexlist:pic]">
+												<span class="play hidden-xs"></span>
+												<span class="pic-tag pic-tag-top">专题</span>
+											</a>
+											<div class="myui-vodlist__detail">
+												<h4 class="title text-center text-overflow"><a href="[topicindexlist:link]" title="[topicindexlist:name]">[topicindexlist:name]</a></h4>
+												<p class="text text-center text-overflow text-muted hidden-xs">—— [topicindexlist:count]个影片 ——</p>
+											</div>
+										</div>
+									</li>
+									{/seacms:topicindexlist}
+								</ul>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="col-xs-1">
+					<ul class="myui-page text-center clearfix">
+						<li><a class="btn btn-default" href="{topicindexlist:firstlink}">首页</a></li>
+						<li><a class="btn btn-default" href="{topicindexlist:backlink}">上一页</a></li>
+						{topicindexlist:pagenumber len=5}
+						<li class="hidden-xs"><a class="btn{if:{topicindexlist:page}==[pagenumber:page]} btn-warm{else} btn-default{end if}" href="[pagenumber:link]">[pagenumber:page]</a></li>
+						{/topicindexlist:pagenumber}
+						<li class="visible-xs"><a class="btn btn-warm">{topicindexlist:page}/{topicindexlist:pagecount}</a></li>
+						<li><a class="btn btn-default" href="{topicindexlist:nextlink}">下一页</a></li>
+						<li><a class="btn btn-default" href="{topicindexlist:lastlink}">尾页</a></li>
+					</ul>
+				</div>
+			</div>
+		</div>
+		{seacms:foot}
+	</body>
+</html>

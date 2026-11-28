@@ -46,8 +46,8 @@ body .showMsg .guery:before{color:#098ac4}
 .admin_login{box-shadow:0 -15px 30px #0080ba;}
 .admin_title{color: #098ac4;}
 .admin_user:hover,.admin_pwd:hover,.admin_val:hover{border-color:#098ac4}
-.submit_btn{background: #098ac4;color: #f3f3f3;}
-.submit_btn:hover{background: #0080ba;color: #f3f3f3;}
+body .submit_btn{background: #1A73E8;background-image: none;color: #f3f3f3;border: 0;border-radius: 4px;-webkit-appearance: none;appearance: none;height: 40px;font-size: 16px;cursor: pointer;}
+body .submit_btn:hover{background: #1667D1;color: #f3f3f3;}
 .admin_info p{color: #098ac4;}
 .admin_user::before,.admin_pwd::before,.admin_val::before{color: #098ac4;}
 

@@ -91,12 +91,20 @@ a{text-decoration:none;color:inherit}
 
 /* 升级提示 */
 .update-tip{display:flex;align-items:center;gap:12px;background:#eef6fd;border:1px solid #cfe5f7;border-left:4px solid #47a4db;border-radius:8px;padding:12px 16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
-.update-tip-icon{width:32px;height:32px;border-radius:50%;background:#dcecf9;color:#2f86c2;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.update-tip-icon{width:22px;height:22px;border-radius:50%;background:#23a55a;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+.update-tip-icon .upd-arrow{animation:updArrowScroll 1.6s linear infinite}
+@keyframes updArrowScroll{
+  0%{transform:translateY(9px);opacity:0}
+  20%{opacity:1}
+  80%{opacity:1}
+  100%{transform:translateY(-9px);opacity:0}
+}
+@media (prefers-reduced-motion:reduce){.update-tip-icon .upd-arrow{animation:none}}
 .update-tip-text{flex:1;font-size:13px;color:#31556e;line-height:1.6}
 .update-tip-text b{color:#1a5fb4}
 .update-tip-note{font-size:12px;color:#7b95a8;margin-left:6px}
-.update-tip-btn{flex-shrink:0;padding:6px 16px;border-radius:14px;background:#47a4db;color:#fff;font-size:13px;font-weight:600;transition:background .2s}
-.update-tip-btn:hover{background:#2f86c2}
+.update-tip-btn{flex-shrink:0;padding:6px 16px;border-radius:4px;background:#23a55a;color:#fff;font-size:13px;font-weight:600;transition:background .2s}
+.update-tip-btn:hover{background:#1c8a4b}
 
 /* 底部版权 */
 .footer-bar{text-align:center;padding:10px;font-size:11px;color:#c0c4cc}
@@ -118,7 +126,7 @@ a{text-decoration:none;color:inherit}
 <!-- 升级提示 -->
 <div class="update-tip">
   <div class="update-tip-icon">
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9"/><polyline points="21 3 21 9 15 9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12" y2="16.01"/></svg>
+    <svg class="upd-arrow" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>
   </div>
   <div class="update-tip-text">
     发现新版本 <b>V<?php echo htmlspecialchars($updTipRemoteVer['ver'], ENT_QUOTES, 'utf-8'); ?></b>
@@ -224,15 +232,10 @@ a{text-decoration:none;color:inherit}
     </div>
     <div class="panel-body">
       <?php 
+      // Windows 下不计算 CPU 占用（wmic 已在新版 Windows 移除且启动开销大），直接显示 --
       $cpuUsage = 0;
-      if(function_exists('sys_getloadavg')){
+      if(strtoupper(substr(PHP_OS, 0, 3)) !== 'WIN' && function_exists('sys_getloadavg')){
           $cpuUsage = sys_getloadavg()[0];
-      }elseif(strtoupper(substr(PHP_OS, 0, 3)) === 'WIN'){
-          $output = shell_exec('wmic cpu get loadpercentage 2>&1');
-          if($output !== false){
-              preg_match('/(\d+)/', $output, $matches);
-              $cpuUsage = isset($matches[1]) ? (int)$matches[1] : 0;
-          }
       }
       $cpuUsage = min(100, (int)$cpuUsage);
       $cpuColor = $cpuUsage > 80 ? 'danger' : ($cpuUsage > 50 ? 'warning' : '');
@@ -243,28 +246,47 @@ a{text-decoration:none;color:inherit}
       $memTotal = 0;
       $memPercent = 0;
       
-      if(strtoupper(substr(PHP_OS, 0, 3)) === 'WIN'){
-          $output = shell_exec('wmic OS get FreePhysicalMemory,TotalVisibleMemorySize /Value 2>&1');
-          if($output !== false && preg_match('/FreePhysicalMemory=(\d+)/', $output, $freeMatches) && preg_match('/TotalVisibleMemorySize=(\d+)/', $output, $totalMatches)){
-              $memTotalKB = (float)$totalMatches[1];
-              $memFreeKB = (float)$freeMatches[1];
-              $memUsed = $memTotalKB - $memFreeKB;
-              $memTotal = $memTotalKB;
+      // Windows 下不统计内存占用，直接显示 --
+      if(stripos(PHP_OS, 'Darwin') === 0){
+          // macOS 没有 free 命令，用 vm_stat + hw.memsize 计算
+          $output = shell_exec('vm_stat 2>/dev/null');
+          $memTotalBytes = (float)trim((string)shell_exec('sysctl -n hw.memsize 2>/dev/null'));
+          if(is_string($output) && $output !== '' && $memTotalBytes > 0){
+              $pageSize = 4096;
+              if(preg_match('/page size of (\d+) bytes/', $output, $pageMatch)){
+                  $pageSize = (int)$pageMatch[1];
+              }
+              $usedPages = 0;
+              foreach(array('Pages active', 'Pages wired down', 'Pages occupied by compressor') as $label){
+                  if(preg_match('/^' . preg_quote($label, '/') . ':\s+(\d+)/m', $output, $pageMatch)){
+                      $usedPages += (int)$pageMatch[1];
+                  }
+              }
+              $memTotal = $memTotalBytes / 1024;
+              $memUsed = min($memTotal, $usedPages * $pageSize / 1024);
               $memPercent = $memTotal > 0 ? round(($memUsed / $memTotal) * 100) : 0;
           }
-      }else{
-          $output = shell_exec('free -k 2>/dev/null');
-          if(is_string($output) && $output !== ''){
-              $lines = explode("\n", $output);
-              foreach($lines as $line){
-                  if(preg_match('/^Mem:\s+(\d+)\s+(\d+)/', $line, $matches)){
-                      $memTotalKB = (float)$matches[1];
-                      $memUsedKB = (float)$matches[2];
-                      $memUsed = $memUsedKB;
-                      $memTotal = $memTotalKB;
-                      $memPercent = $memTotal > 0 ? round(($memUsed / $memTotal) * 100) : 0;
-                      break;
+      }elseif(strtoupper(substr(PHP_OS, 0, 3)) !== 'WIN'){
+          $memInfo = @file_get_contents('/proc/meminfo');
+          if(is_string($memInfo) && $memInfo !== ''){
+              $mi = array();
+              if(preg_match_all('/^(\w+):\s+(\d+)/m', $memInfo, $rows, PREG_SET_ORDER)){
+                  foreach($rows as $row){
+                      $mi[$row[1]] = (float)$row[2];
                   }
+              }
+              if(isset($mi['MemTotal']) && $mi['MemTotal'] > 0){
+                  $memTotal = $mi['MemTotal'];
+                  if(isset($mi['MemAvailable'])){
+                      $memUsed = $memTotal - $mi['MemAvailable'];
+                  }else{
+                      $memUsed = $memTotal
+                          - (isset($mi['MemFree']) ? $mi['MemFree'] : 0)
+                          - (isset($mi['Buffers']) ? $mi['Buffers'] : 0)
+                          - (isset($mi['Cached']) ? $mi['Cached'] : 0);
+                  }
+                  $memUsed = max(0, $memUsed);
+                  $memPercent = round(($memUsed / $memTotal) * 100);
               }
           }
       }
@@ -308,29 +330,38 @@ a{text-decoration:none;color:inherit}
               }
           }
       }else{
-          $output = shell_exec('df -P 2>/dev/null');
-          if($output !== false){
-              $lines = explode("\n", $output);
-              foreach($lines as $i => $line){
-                  if($i === 0 || trim($line) === '') continue;
-                  $parts = preg_split('/\s+/', trim($line));
-                  if(count($parts) >= 6){
-                      $mount = $parts[5];
-                      if(preg_match('/^\/(dev|sys|proc|run|tmp)/', $mount)) continue;
-                      $size = (float)$parts[1] * 1024;
-                      $used = (float)$parts[2] * 1024;
-                      $free = (float)$parts[3] * 1024;
-                      if($size > 0){
-                          $diskPartitions[] = array(
-                              'name' => $mount,
-                              'total' => $size,
-                              'free' => $free,
-                              'used' => $used
-                          );
-                          $diskTotal += $size;
-                          $diskFreeTotal += $free;
-                      }
-                  }
+          // -k 强制以 1KB 为单位（macOS 默认 512 字节/块，直接按 1KB 换算会放大一倍）
+          $output = shell_exec('df -kP 2>/dev/null');
+          if(is_string($output) && $output !== ''){
+              $isMac = stripos(PHP_OS, 'Darwin') === 0;
+              $seenDisk = array();
+              foreach(explode("\n", $output) as $i => $line){
+                  $line = trim($line);
+                  if($line === '') continue;
+                  // 文件系统名可能含空格（如 "map auto_home"），这类虚拟设备直接忽略
+                  if(!preg_match('/^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(.+)$/', $line, $m)) continue;
+                  $fs = $m[1];
+                  $mount = trim($m[6]);
+                  if(in_array($fs, array('devfs', 'map', 'tmpfs', 'devtmpfs', 'none', 'udev', 'overlay', 'autofs'), true)) continue;
+                  if(preg_match('#^/(dev|proc|sys|run)(/|$)#', $mount)) continue;
+                  // macOS 上 /System/Volumes/* 与 / 属于同一个 APFS 容器，逐个累加会重复计算
+                  if($isMac && (preg_match('#^/System/Volumes(/|$)#', $mount) || $mount === '/Volumes/Recovery')) continue;
+                  $size = (float)$m[2] * 1024;
+                  $used = (float)$m[3] * 1024;
+                  $free = (float)$m[4] * 1024;
+                  if($size <= 0) continue;
+                  // 同一容器/分区的多个挂载点只统计一次
+                  $key = $size . '-' . $free;
+                  if(isset($seenDisk[$key])) continue;
+                  $seenDisk[$key] = true;
+                  $diskPartitions[] = array(
+                      'name' => $mount,
+                      'total' => $size,
+                      'free' => $free,
+                      'used' => $isMac ? max(0, $size - $free) : $used
+                  );
+                  $diskTotal += $size;
+                  $diskFreeTotal += $free;
               }
           }
       }
@@ -351,7 +382,7 @@ a{text-decoration:none;color:inherit}
             </svg>
             <div class="resource-value">
               <div class="resource-num"><?php echo $cpuUsage > 0 ? $cpuUsage : '--'; ?></div>
-              <div class="resource-unit">%</div>
+              <div class="resource-unit"><?php echo $cpuUsage > 0 ? '%' : ''; ?></div>
             </div>
           </div>
           <svg class="resource-icon" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="2">
@@ -362,7 +393,7 @@ a{text-decoration:none;color:inherit}
             <circle cx="9" cy="15" r="1"/>
             <circle cx="15" cy="15" r="1"/>
           </svg>
-          <div class="resource-label">CPU使用 (<?php echo $cpuUsage > 0 ? $cpuUsage : '--'; ?>%)</div>
+          <div class="resource-label">CPU使用 (<?php echo $cpuUsage > 0 ? $cpuUsage . '%' : '--'; ?>)</div>
         </div>
         <div class="resource-item">
           <div class="resource-chart">
@@ -372,7 +403,7 @@ a{text-decoration:none;color:inherit}
             </svg>
             <div class="resource-value">
               <div class="resource-num"><?php echo $memDisplay > 0 ? $memDisplay : '--'; ?></div>
-              <div class="resource-unit"><?php echo $memUnit; ?></div>
+              <div class="resource-unit"><?php echo $memDisplay > 0 ? $memUnit : ''; ?></div>
             </div>
           </div>
           <svg class="resource-icon" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="2">
@@ -383,7 +414,7 @@ a{text-decoration:none;color:inherit}
             <line x1="18" y1="10" x2="18" y2="14"/>
             <line x1="8" y1="18" x2="16" y2="18"/>
           </svg>
-          <div class="resource-label">内存使用 (<?php echo $memPercent; ?>%)</div>
+          <div class="resource-label">内存使用 (<?php echo $memDisplay > 0 ? $memPercent . '%' : '--'; ?>)</div>
         </div>
         <div class="resource-item">
           <div class="resource-chart">

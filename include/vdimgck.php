@@ -75,9 +75,14 @@ else
 	header("Pragma:no-cache\r\n");
 	header("Cache-Control:no-cache\r\n");
 	header("Expires:0\r\n");
-	$fp = fopen("data/vdcode.jpg","r");
-	echo fread($fp,filesize("data/vdcode.jpg"));
-	fclose($fp);
+	$vdcodeFile = dirname(__FILE__)."/../data/vdcode.jpg";
+	if(is_file($vdcodeFile) && filesize($vdcodeFile) > 0){
+		$fp = fopen($vdcodeFile,"r");
+		if($fp){
+			echo fread($fp,filesize($vdcodeFile));
+			fclose($fp);
+		}
+	}
 	exit();
 }
 

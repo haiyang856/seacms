@@ -46,7 +46,7 @@ h5{color:#09C;padding-bottom:10px}
 
 .tb{clear:both;width:100%;border-bottom:4px solid #DEEFFA;}
 	.tb th, .tb td{padding:4px 4px;background:#fff;border-bottom:1px solid #DEEFFA;}
-	.thead td,.thead th{background:transparent url(bg_repx_hc.gif) repeat-x scroll 0 -40px;padding:2px;color:#0099CC;font-weight:700;line-height:21px;height:25px;border-top:1px solid #DEEFFA;font-size:13px}
+	.thead td,.thead th{text-align:left;background:transparent url(bg_repx_hc.gif) repeat-x scroll 0 -40px;padding:2px 2px 2px 6px;color:#0099CC;line-height:32px;height: 32px;font-size: 14px;font-weight: 500;}
 	.tb tr:hover{color:#333}
 	.tb .editlast{background-color:#DEECF6}
 	.tb .editlast td{background-color:#DEECF6}
@@ -144,3 +144,158 @@ table.tdk th,table.tdk td{border:none}
 #makeHtmlTab li.hover{background:#DEEFFA}
 #makeHtmlTab a{text-decoration:underline;}
 #makeHtmlTab li.hover a{text-decoration:none;}
+
+/* ================= 统一按钮规范（基准：在线升级页） ================= */
+body input[type="submit"],
+body input[type="reset"],
+body input[type="button"],
+body input.btn{
+	--btn-bg:#6B7280;
+	--btn-bg-h:#5B6472;
+	--btn-bg-a:#4B5563;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#6B7280;
+	--btn-bd-h:#5B6472;
+	-webkit-appearance:none;
+	appearance:none;
+	box-sizing:border-box;
+	height:auto;
+	padding:8px 20px;
+	border:1px solid var(--btn-bd,#6B7280);
+	border-radius:4px;
+	background-color:var(--btn-bg,#6B7280);
+	background-image:none;
+	color:var(--btn-fg,#FFFFFF);
+	font-family:inherit;
+	font-size:13px;
+	line-height:16px;
+	font-weight:400;
+	text-shadow:none;
+	box-shadow:none;
+	cursor:pointer;
+	vertical-align:middle;
+}
+body input[type="submit"]:hover,
+body input[type="reset"]:hover,
+body input[type="button"]:hover,
+body input.btn:hover{
+	border-color:var(--btn-bd-h,#5B6472);
+	background-color:var(--btn-bg-h,#5B6472);
+	color:var(--btn-fg,#FFFFFF);
+	box-shadow:none;
+}
+body input[type="submit"]:active,
+body input[type="reset"]:active,
+body input[type="button"]:active,
+body input.btn:active{
+	border-color:var(--btn-bg-a,#4B5563);
+	background-color:var(--btn-bg-a,#4B5563);
+	color:var(--btn-fg,#FFFFFF);
+	box-shadow:none;
+}
+body input[type="submit"]:focus,
+body input[type="reset"]:focus,
+body input[type="button"]:focus,
+body input.btn:focus{
+	outline:0;
+	box-shadow:none;
+}
+body input[type="button"],
+body input.rb1,
+body input.rb2{
+	padding:5px 12px;
+	font-size:12px;
+	--btn-bg:#FFFFFF;
+	--btn-bg-h:#F2F4F7;
+	--btn-bg-a:#EAECF0;
+	--btn-fg:#344054;
+	--btn-bd:#D0D5DD;
+	--btn-bd-h:#D0D5DD;
+}
+body input[type="submit"][style*="width"],
+body input[type="button"][style*="width"],
+body input[type="reset"][style*="width"],
+body input.btn[style*="width"]{
+	padding-left:6px;
+	padding-right:6px;
+}
+body input[value^="保"],
+body input[value^="确"],
+body input[value^="提"],
+body input[value^="添"],
+body input[value^="新"],
+body input[value^="生"],
+body input[value^="开"],
+body input[value^="执"],
+body input[value^="采"],
+body input[value^="搜"],
+body input[value^="查"],
+body input[value^="上"],
+body input[value^="刷"],
+body input[value^="绑"],
+body input[value^="修"],
+body input[value^="导"],
+body input[value^="插"],
+body input[value^="替"],
+body input[value^="筛"],
+body input[value^="下"],
+body input[value^="同"],
+body input[value^="完"],
+body input[value*="修改"],
+body input[value*="生成"],
+body input[value*="采集"],
+body input[value*="上传"],
+body input[value*="导入"]{
+	--btn-bg:#1A73E8;
+	--btn-bg-h:#1667D1;
+	--btn-bg-a:#1357B0;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#1A73E8;
+	--btn-bd-h:#1667D1;
+}
+body input[value*="通过"],
+body input[value*="还原"],
+body input[value*="恢复"],
+body input[value^="启"]{
+	--btn-bg:#0A7D32;
+	--btn-bg-h:#086A2A;
+	--btn-bg-a:#075C24;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#0A7D32;
+	--btn-bd-h:#086A2A;
+}
+body input[value*="暂停"],
+body input[value*="中断"],
+body input[value*="跳过"],
+body input[value*="重试"]{
+	--btn-bg:#B45309;
+	--btn-bg-h:#92400E;
+	--btn-bg-a:#7C2D12;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#B45309;
+	--btn-bd-h:#92400E;
+}
+body input[value*="删除"],
+body input[value*="清"],
+body input[value*="移除"],
+body input[value*="注销"],
+body input[value*="停止"],
+body input[value*="终止"],
+body input[value*="停用"]{
+	--btn-bg:#C62828;
+	--btn-bg-h:#B02323;
+	--btn-bg-a:#9A1E1E;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#C62828;
+	--btn-bd-h:#B02323;
+}
+body input[type="submit"]:disabled,
+body input[type="reset"]:disabled,
+body input[type="button"]:disabled,
+body input.btn:disabled{
+	background-color:#B9C6D8;
+	border-color:#B9C6D8;
+	color:#FFFFFF;
+	cursor:not-allowed;
+	box-shadow:none;
+}

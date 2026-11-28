@@ -130,7 +130,8 @@ class sql
 
     private static function 数据库连接($hostname, $username, $password, $db, $port)
     {
-        $sql = new mysqli($hostname, $username, $password, $db, $port);;
+        mysqli_report(MYSQLI_REPORT_OFF);
+        $sql = new mysqli($hostname, $username, $password, $db, $port);
         if ($sql->connect_error) {
             showmessage(-1, '数据库错误:' . $sql->connect_errno . "\n" . $sql->connect_error);
         }
@@ -149,9 +150,10 @@ class sql
 		$_SERVER['REMOTE_ADDR']=secsql($_SERVER['REMOTE_ADDR']);
 		try {
             $stmt = self::$sql->prepare("INSERT IGNORE INTO sea_danmaku_list (id, type, text, color, size, videotime, ip, time, user) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            @$stmt->bind_param('sssssssss', $data['id'], $data['type'], $data['text'], $data['color'], $data['size'], $data['time'], $_SERVER['REMOTE_ADDR'], time(), $data['author']);
+            $now = time();
+            @$stmt->bind_param('sssssssss', $data['id'], $data['type'], $data['text'], $data['color'], $data['size'], $data['time'], $_SERVER['REMOTE_ADDR'], $now, $data['author']);
             if ($stmt->execute() == false) {
-                throw new Exception($stmt->error_list);
+                throw new Exception($stmt->error);
             }
             $stmt->close();
         } catch (Exception $e) {
@@ -164,9 +166,10 @@ class sql
         $ip=secsql($ip);
 		try {
             $stmt = self::$sql->prepare("INSERT IGNORE INTO sea_danmaku_ip (ip, time) VALUES (?, ?)");
-            @$stmt->bind_param('si', $ip, time());
+            $now = time();
+            @$stmt->bind_param('si', $ip, $now);
             if ($stmt->execute() == false) {
-                throw new Exception($stmt->error_list);
+                throw new Exception($stmt->error);
             }
             $stmt->close();
         } catch (Exception $e) {
@@ -181,7 +184,7 @@ class sql
             $stmt = self::$sql->prepare("SELECT * FROM sea_danmaku_list WHERE id=?");
             $stmt->bind_param('s', $id);
             if ($stmt->execute() == false) {
-                throw new Exception($stmt->error_list);
+                throw new Exception($stmt->error);
             }
             $data = self::fetchAll($stmt->get_result());
             $stmt->close();
@@ -198,7 +201,7 @@ class sql
             $stmt = self::$sql->prepare("SELECT * FROM sea_danmaku_ip WHERE ip = ? LIMIT 1");
             $stmt->bind_param('s', $ip);
             if ($stmt->execute() == false) {
-                throw new Exception($stmt->error_list);
+                throw new Exception($stmt->error);
             }
             $data = self::fetchAll($stmt->get_result());
             $stmt->close();
@@ -218,11 +221,11 @@ class sql
             $stmt = self::$sql->prepare("SELECT * FROM sea_danmaku_list WHERE text like '%$key%' or id like '%$key%' ORDER BY time DESC");
          
             if ($stmt->execute() == false) {
-                throw new Exception($stmt->error_list);
+                throw new Exception($stmt->error);
             }
             $data = self::fetchAll($stmt->get_result());
             return $data;
-        } catch (PDOException $e) {
+        } catch (Exception $e) {
             showmessage(-1, '数据库错误:' . $e->getMessage());
         }
     }
@@ -236,7 +239,7 @@ class sql
             $stmt = self::$sql->prepare($query);
             $stmt->bind_param('s', $ip);
             if ($stmt->execute() == false) {
-                throw new Exception($stmt->error_list);
+                throw new Exception($stmt->error);
             }
             $stmt->close();
         } catch (Exception $e) {
@@ -246,16 +249,17 @@ class sql
 	
 	public static function 举报_弹幕($ip)
     {
-		$_GET['title']=secsql($_GET['title']);
-		$_GET['cid']=secsql($_GET['cid']);
-		$_GET['text']=secsql($_GET['text']);
-		$_GET['type']=secsql($_GET['type']);
+		$_GET['title']=secsql($_GET['title'] ?? '');
+		$_GET['cid']=secsql($_GET['cid'] ?? '');
+		$_GET['text']=secsql($_GET['text'] ?? '');
+		$_GET['type']=secsql($_GET['type'] ?? '');
 		$_SERVER['REMOTE_ADDR']=secsql($_SERVER['REMOTE_ADDR']);
 		try {
             $stmt = self::$sql->prepare("INSERT IGNORE INTO sea_danmaku_report (id,cid,text,type,time,ip) VALUES (?,?,?,?,?,?)");
-            @$stmt->bind_param('ssssss', $_GET['title'],$_GET['cid'],$_GET['text'],$_GET['type'],time(),$_SERVER['REMOTE_ADDR']);
+            $now = time();
+            @$stmt->bind_param('ssssss', $_GET['title'],$_GET['cid'],$_GET['text'],$_GET['type'],$now,$_SERVER['REMOTE_ADDR']);
             if ($stmt->execute() == false) {
-                throw new Exception($stmt->error_list);
+                throw new Exception($stmt->error);
             }
             $stmt->close();
         } catch (Exception $e) {
@@ -266,11 +270,10 @@ class sql
     {
         try {
             global $_config;
-            $page = 1;
-            if (isset($_GET['page'])) {
-                $page = $_GET['page'];
-            }
-            $limit = $_GET['limit'];
+            $page = isset($_GET['page']) ? intval($_GET['page']) : 1;
+            if ($page < 1) $page = 1;
+            $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 10;
+            if ($limit < 1) $limit = 10;
 			$conn = @new mysqli($_config['数据库']['地址'], $_config['数据库']['用户名'], $_config['数据库']['密码'], $_config['数据库']['名称'], $_config['数据库']['端口']);
             $conn->set_charset('utf8');
             $sql = "select count(*) from sea_danmaku_list ORDER BY time DESC";
@@ -280,13 +283,13 @@ class sql
             $index = ($page - 1) * $limit;	
             $stmt = self::$sql->prepare("SELECT * FROM sea_danmaku_list ORDER BY time DESC limit $index,$limit"); 		
             if($stmt->execute() == false) {
-                throw new Exception($stmt->error_list);
+                throw new Exception($stmt->error);
             }
             $data = self::fetchAll($stmt->get_result());
             $stmt->close();
             return $data;
 
-        } catch (PDOException $e) {
+        } catch (Exception $e) {
             showmessage(-1, '数据库错误:' . $e->getMessage());
         }
     }
@@ -294,11 +297,10 @@ class sql
     {
         try {
             global $_config;
-            $page = 1;
-            if (isset($_GET['page'])) {
-                $page = $_GET['page'];
-            }
-            $limit = $_GET['limit'];
+            $page = isset($_GET['page']) ? intval($_GET['page']) : 1;
+            if ($page < 1) $page = 1;
+            $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 10;
+            if ($limit < 1) $limit = 10;
 			$conn = @new mysqli($_config['数据库']['地址'], $_config['数据库']['用户名'], $_config['数据库']['密码'], $_config['数据库']['名称'], $_config['数据库']['端口']);
             $conn->set_charset('utf8');
             $sql = "select count(*) from sea_danmaku_report ORDER BY time DESC";
@@ -308,13 +310,13 @@ class sql
             $index = ($page - 1) * $limit;	
             $stmt = self::$sql->prepare("SELECT * FROM sea_danmaku_report ORDER BY time DESC limit $index,$limit"); 		
             if($stmt->execute() == false) {
-                throw new Exception($stmt->error_list);
+                throw new Exception($stmt->error);
             }
             $data = self::fetchAll($stmt->get_result());
             $stmt->close();
             return $data;
 
-        } catch (PDOException $e) {
+        } catch (Exception $e) {
             showmessage(-1, '数据库错误:' . $e->getMessage());
         }
     }
@@ -334,7 +336,7 @@ class sql
                 $sql = "DELETE FROM sea_danmaku_report WHERE cid={$id}";
                 $conn->query($sql);
             }
-        } catch (PDOException $e) {
+        } catch (Exception $e) {
             showmessage(-1, '数据库错误:' . $e->getMessage());
         }
     }
@@ -351,7 +353,7 @@ class sql
             $result = "UPDATE sea_danmaku_report SET text='$text',color='$color' WHERE cid=$cid";
             $conn->query($sql);
             $conn->query($result);
-        } catch (PDOException $e) {
+        } catch (Exception $e) {
             showmessage(-1, '数据库错误:' . $e->getMessage());
         }
     }

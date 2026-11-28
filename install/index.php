@@ -179,7 +179,9 @@ else if($step==4)
   $mysqlVersions = explode('.',trim($row[0]));
   $mysqlVersion = $mysqlVersions[0].".".$mysqlVersions[1];
 
-  mysqli_query($conn,"SET NAMES '$dblang',character_set_client=binary,sql_mode='';");
+  //标准字符集API：同步服务器与客户端库状态，替代遗留的 character_set_client=binary 直通写法
+  mysqli_set_charset($conn,$dblang);
+  mysqli_query($conn,"SET sql_mode='';");
 
   $fp = fopen(dirname(__FILE__)."/common.inc.php","r");
   $configStr1 = fread($fp,filesize(dirname(__FILE__)."/common.inc.php"));

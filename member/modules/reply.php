@@ -8,6 +8,7 @@ if (!defined('sea_INC')) {
 
 //回复评论
 if ($member_action == 'savereply') {
+    member_csrf_check();
     if ($cfg_gbookstart == '0') {
         exit;
     }
@@ -48,6 +49,12 @@ if ($member_action == 'savereply') {
     }
     $tmpname = addslashes(cn_substr(RemoveXSS(stripslashes($_SESSION['sea_user_name'])), 20));
     $itype = intval($rmtype ?? 0);
+    // 前台提交实时合规检测（后台开关开启时生效；票据有效则直接放行）
+    require_once(sea_INC.'/ai.php');
+    if (!ai_input_censor_guard($msg, $itype == 1 ? 'newscomment' : 'comment', $_POST['ai_ticket'] ?? '', $_POST['ai_ts'] ?? 0)) {
+        ShowMsg('检测到不合规内容！', 'index.php?action=Rc', 0, 3000);
+        exit();
+    }
     $rid = intval($rid ?? 0);
     $rvid = intval($rvid ?? 0);
     if ($msg != '') {

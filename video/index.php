@@ -243,7 +243,7 @@ function echoPlay($vId)
 	$content=str_replace("{playpage:typeid}",$row['tid'],$content); 
 	$content=str_replace("{playpage:diggnum}",$row['v_digg'],$content);
 	$content=str_replace("{playpage:treadnum}",$row['v_tread'],$content);
-	$score=number_format($row['v_score']/$row['v_scorenum'],1);
+	$score=$row['v_scorenum']>0?number_format($row['v_score']/$row['v_scorenum'],1):'0.0';
 	$content=str_replace("{playpage:score}",$score,$content);
 	$content=str_replace("{playpage:scorenum}",$row['v_score'],$content);
 	$content=str_replace("{playpage:scorenumer}",$row['v_scorenum'],$content);
@@ -307,6 +307,11 @@ function echoPlay($vId)
 	$v_des=doPseudo($v_des, $vId);
 	$content=str_replace("{playpage:actor}",getKeywordsList($v_actor,"&nbsp;&nbsp;"),$content);
 	$content=str_replace("{playpage:director}",getKeywordsList($row['v_director'],"&nbsp;&nbsp;"),$content);
+	$content=$mainClassObj->parseCreditsList($content,$row);
+	$content=$mainClassObj->parseEpisodeList($content,$row);
+	$content=$mainClassObj->parseRoleList($content,$row);
+	$content=$mainClassObj->parseCastList($content,$row);
+	$content=$mainClassObj->parseCurrentEpisode($content,$row,intval($from));
 	$content=str_replace("{playpage:tags}",getTagsList($v_tags,"&nbsp;&nbsp;"),$content);
 	$content=str_replace("{playpage:nolinkactor}",$v_actor,$content);
 	$content=str_replace("{playpage:nolinkdirector}",$row['v_director'],$content);
@@ -483,6 +488,8 @@ function parsePlayPart($templatePath,$currentTypeId,$vtag)
 	$content=$mainClassObj->parseAreaList($content);
 	$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 	$content=$mainClassObj->parseNewsList($content,$currentTypeId,$vtag,'');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	$content = str_replace("{seacms:currenttypeid}",$currentTypeId,$content);
 	return $content;
@@ -511,17 +518,19 @@ return $PartName;
 
 function getLinkNum($playData,$m){
 	//if(strpos($playData,"$$$")>0){
-	$playDataarray1=explode("$$$",$playData);
+	$playDataarray1=explode("$$$",(string)$playData);
+	if(!isset($playDataarray1[$m])) return 0;
 	$playDataarray2=explode("$$",$playDataarray1[$m]);
-	$playDataarray3=$playDataarray2[1];
-	return count(explode('#',$playDataarray3))-1; 
+	if(!isset($playDataarray2[1])) return 0;
+	return count(explode('#',$playDataarray2[1]))-1;
 }
 
 function getLinkArr($playData,$m){
 	//if(strpos($playData,"$$$")>0){
-	$playDataarray1=explode("$$$",$playData);
+	$playDataarray1=explode("$$$",(string)$playData);
+	if(!isset($playDataarray1[$m])) return array();
 	$playDataarray2=explode("$$",$playDataarray1[$m]);
-	$playDataarray3=$playDataarray2[1];
-	return explode('#',$playDataarray3);
+	if(!isset($playDataarray2[1])) return array();
+	return explode('#',$playDataarray2[1]);
 }
 ?>

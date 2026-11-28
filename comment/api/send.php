@@ -4,6 +4,7 @@ session_start();
 require_once("../../include/common.php");
 require_once(sea_INC.'/main.class.php');
 require_once(sea_INC."/filter.inc.php");
+require_once(sea_INC.'/ai.php');
 if(!isset($action))
 {
 	$action = '';
@@ -26,7 +27,7 @@ if(empty($id))
 if($action=='send')
 {
 	
-	if($cfg_gbookstart=='2' AND $_SESSION['sea_user_name']==""){
+	if($cfg_gbookstart=='2' AND ($_SESSION['sea_user_name'] ?? '')==""){
 echo "<script>alert('对不起，需要登陆后发表评论！');</script>";
 exit();
 }
@@ -47,8 +48,7 @@ exit();
 	$tmpname = empty($tmpname) ? '' : $tmpname;
 	$ip = GetIP();
 	$dtime = time();
-	$msg = $talkwhat;
-	$itype = $ctype;
+	$msg = $talkwhat ?? '';
 	//检查评论间隔时间；
 	if(!empty($cfg_comment_times))
 	{
@@ -82,7 +82,7 @@ exit();
 		$myarr = explode ('|',$cfg_banwords);
 		for($i=0;$i<count($myarr);$i++)
 		{
-			$userisok = strpos($username, $myarr[$i]);
+			$userisok = strpos($tmpname, $myarr[$i]);
 			$msgisok = strpos($msg, $myarr[$i]);
 			if(is_int($userisok)||is_int($msgisok))
 			{
@@ -94,15 +94,18 @@ exit();
 	}
 	//保存评论内容
 
-	$uid =$_SESSION['sea_user_id'];
-	$uid = RemoveXSS(stripslashes($uid));
-	$uid = addslashes(cn_substr($uid,20));
-	$tmpname=$_SESSION['sea_user_name'];
-	$tmpname = RemoveXSS(stripslashes($tmpname));
-	$tmpname = addslashes(cn_substr($tmpname,20));
+	$uid = intval($_SESSION['sea_user_id'] ?? 0);
+	$tmpname = addslashes(cn_substr(RemoveXSS(stripslashes((string)($_SESSION['sea_user_name'] ?? ''))),20));
 	if($msg!='')
 	{
 		$msg = _Replace_Badword($msg);
+		// 前台提交实时合规检测（后台开关开启时生效；票据有效则直接放行）
+		$aiRawText = isset($_POST['talkwhat']) ? trim($_POST['talkwhat']) : $msg;
+		if(!ai_input_censor_guard($aiRawText, $itype == 1 ? 'newscomment' : 'comment', $_POST['ai_ticket'] ?? '', $_POST['ai_ts'] ?? 0))
+		{
+			echo "<script>alert('检测到不合规内容！');</script>";
+			exit();
+		}
 		$inquery = "INSERT INTO `sea_comment`(`v_id`,`uid`,`username`,`ip`,`ischeck`,`reply`,`agree`,`anti`,`dtime`,`msg`,`m_type`) VALUES ('$id','$uid','$tmpname','$ip',$ischeck,$cparent,0,0,'$dtime','$msg','$itype'); ";
 		$rs = $dsql->ExecuteNoneQuery($inquery);
 		if(!$rs)

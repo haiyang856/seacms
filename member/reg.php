@@ -8,6 +8,8 @@ if($GLOBALS['cfg_mskin']==4 AND $GLOBALS['isMobile']==1){header("location:$cfg_m
 //前置跳转end
 require_once(sea_INC.'/main.class.php');
 require_once(sea_INC.'/netpay/order.php');
+require_once(sea_ROOT.'/include/messaging/config.php');
+require_once(sea_ROOT.'/include/messaging/service.php');
 if($cfg_user==0)
 {
 	ShowMsg('系统已关闭会员功能!','../index.php');
@@ -35,6 +37,71 @@ if($validate=='' || $validate != $svali)
 	{
 		ResetVdValue();
 		ShowMsg('验证码不正确!','-1');
+		exit();
+	}
+}
+
+// 注册手机号（与验证码配套）
+$regPhone = isset($_POST['phone']) ? trim(stripslashes((string)$_POST['phone'])) : '';
+$emailRaw = is_string($email) ? trim(stripslashes($email)) : '';
+if($regPhone!=='' && !preg_match('/^1[3-9]\d{9}$/',$regPhone))
+{
+	ShowMsg('请填写正确的手机号!','-1');
+	exit();
+}
+if($regPhone!==''){
+	$pEsc = $dsql->realescape($regPhone);
+	$phoneRow = $dsql->GetOne("select id from sea_member where phone='$pEsc'");
+	if(is_array($phoneRow)){
+		ShowMsg('该手机号已注册','-1');
+		exit();
+	}
+}
+
+// 启用注册验证时，按已启用的渠道校验验证码
+$smsVerify = msg_regverify_on('sms') && msg_sms_enabled();
+$mailVerify = msg_regverify_on('email') && msg_mail_enabled();
+if($smsVerify || $mailVerify)
+{
+	$smsCode = isset($_POST['sms_code']) ? trim(stripslashes((string)$_POST['sms_code'])) : '';
+	$mailCode = isset($_POST['email_code']) ? trim(stripslashes((string)$_POST['email_code'])) : '';
+	$verified = false;
+	if($smsCode!='')
+	{
+		if(!$smsVerify)
+		{
+			ShowMsg('短信注册验证未启用','-1');
+			exit();
+		}
+		if($regPhone==='')
+		{
+			ShowMsg('请先填写手机号','-1');
+			exit();
+		}
+		$vr = code_verify('register','sms',$regPhone,$smsCode);
+		if($vr['ok']){$verified = true;}
+		else{ShowMsg('短信验证码不正确或已过期','-1');exit();}
+	}
+	elseif($mailCode!='')
+	{
+		if(!$mailVerify)
+		{
+			ShowMsg('邮件注册验证未启用','-1');
+			exit();
+		}
+		if($emailRaw==='' || !filter_var($emailRaw,FILTER_VALIDATE_EMAIL))
+		{
+			ShowMsg('请正确填写邮箱!','-1');
+			exit();
+		}
+		$vr = code_verify('register','email',$emailRaw,$mailCode);
+		if($vr['ok']){$verified = true;}
+		else{ShowMsg('邮件验证码不正确或已过期','-1');exit();}
+	}
+	if(!$verified)
+	{
+		$tip = ($smsVerify && $mailVerify) ? '请先获取并填写短信或邮件验证码' : ($smsVerify ? '请先获取并填写短信验证码' : '请先获取并填写邮件验证码');
+		ShowMsg($tip,'-1');
 		exit();
 	}
 }
@@ -90,16 +157,15 @@ if ($distRef !== '') {
 	}
 }
 
-	$pwd = substr(md5($m_pwd),5,20);
+	$pwd = password_hash($m_pwd, PASSWORD_DEFAULT);
 	$ip = GetIP();
-	$randtime=uniqid();
-	$acode=md5($cfg_dbpwd.$cfg_dbname.$cfg_dbuser.$randtime); //构造唯一码
+	$phoneSql = ($regPhone === '') ? 'NULL' : "'" . $dsql->realescape($regPhone) . "'";
 	
 	$regpoints=intval($cfg_regpoints);
 	if($regpoints=="" OR empty($regpoints)){$regpoints=0;}
 	if($username) {
-		$dsql->ExecuteNoneQuery("INSERT INTO `sea_member`(id,username,password,email,regtime,regip,state,gid,points,logincount,stime,vipendtime,acode,repswcode,msgstate,pic)
-                  VALUES ('','$username','$pwd','$email','$dtime','$ip','1','2','$regpoints','1','1533686888','$dtime','$acode','y','y','uploads/user/a.png')");
+		$dsql->ExecuteNoneQuery("INSERT INTO `sea_member`(id,username,password,email,phone,regtime,regip,state,gid,points,logincount,stime,vipendtime,msgstate,pic)
+                  VALUES ('','$username','$pwd','$email',$phoneSql,'$dtime','$ip','1','2','$regpoints','1','1533686888','$dtime','y','uploads/user/a.png')");
 
 		$newRow = $dsql->GetOne("select id from sea_member where username='$username'");
 		$newUid = is_array($newRow) ? intval($newRow['id']) : 0;
@@ -115,71 +181,63 @@ if ($distRef !== '') {
 			}
 		}
 
-		require_once(dirname(__DIR__).'/data/admin/smtp.php');
-		if($smtpreg=='on')
-		{
-				$smtprmail= $email;
-
-				$smtprtitle = '【'.$cfg_webname.'】Email 地址验证，账号激活邮件';
-$smtprbody = '<strong>Email 地址验证 账户激活</strong><br><br>尊敬的：'.$username.'<br>这封信是由 '.$cfg_webname.' 发送的。<br>您收到这封邮件，是由于在 '.$cfg_webname.' 进行了新用户注册。如果您并没有访问过 '.$cfg_webname.'，或没有进行上述操作，请忽略这封邮件。您不需要退订或进行其他进一步的操作。<br><br>如果您是 '.$cfg_webname. '的新用户，我们需要对您的地址有效性进行验证以避免垃圾邮件或地址被滥用。<br>您只需点击下面的链接即可激活您的帐号：<br><a target="_blank" href="'.$cfg_basehost.'/member/index.php?mod=activate&acode='.$acode.'">'.$cfg_basehost.'/member/index.php?mod=activate&acode='.$acode.'</a><br>(如果上面不是链接形式，请将该地址手工粘贴到浏览器地址栏再访问)<br><br>感谢您的访问，祝您使用愉快！<br><br>此致<br>'.$cfg_webname.'管理团队.<br>'.$cfg_basehost.'<br>';
-				require_once(dirname(__DIR__)."/include/class.phpmailer.php");
-				require_once(dirname(__DIR__)."/data/admin/smtp.php");
-				$mail = new PHPMailer();
-				$mail->SMTPDebug = 0;//是否启用smtp的debug进行调试
-				$mail->isSMTP();
-				$mail->SMTPAuth=true;//smtp需要鉴权 这个必须是true
-				$mail->Host = $smtpserver;//服务器地址
-				$mail->SMTPSecure = 'ssl';//设置使用ssl加密方式登录鉴权
-				$mail->Port = intval($smtpserverport);//设置ssl连接smtp服务器的远程服务器端口号 可选465或587
-				$mail->CharSet = 'UTF-8';
-				$mail->FromName = $smtpname;//设置发件人名称
-				$mail->Username =$smtpuser;//smtp登录的账号
-				$mail->Password = $smtppass;//smtp登录的密码
-				$mail->From = $smtpusermail;//发件人邮箱地址
-				$mail->isHTML(true); //邮件正文是否为html编码 注意此处是一个方法 不再是属性 true或false
-				$mail->addAddress($smtprmail);//设置收件人邮箱地址
-				$mail->Subject ="=?utf-8?B?" . base64_encode($smtprtitle) . "?=";//添加该邮件的主题
-				//$mail->Subject = $smtprtitle;//添加该邮件的主题
-				$mail->Body = $smtprbody;//添加邮件正文
-
-				//发送命令 返回布尔值
-				//PS：经过测试，要是收件人不存在，若不出现错误依然返回true 也就是说在发送之前 自己需要些方法实现检测该邮箱是否真实有效
-				$status = $mail->send();
-				 
-				//简单的判断与提示信息
-				if($status) {
-				 ShowMsg('注册成功,需要激活!<br>一封激活邮件已发送到您刚刚填写的邮箱，请查收！','login.php',0,100000);
-				}else{
-				 ShowMsg('抱歉！激活邮件发送失败，请联系客服解决此错误。','login.php',0,100000);
-				}
-			
-			}
-		else
-		{
-			$row=$dsql->GetOne("select id from sea_member where username='$username'");
-			$row=is_array($row)?$row:array(); $uid=$row['id'];
-			$_SESSION['sea_user_id'] = $uid;
-			$_SESSION['sea_user_name'] = $username;
-			$lifeTime = 2592000;
-			setcookie(session_name(), session_id(), time() + $lifeTime, "/");
-			$_SESSION['sea_user_group'] = 2;
-			$front='front';
-			$hashstr=md5($cfg_dbpwd.$cfg_dbname.$cfg_dbuser.$front);//构造session安全码
-			$_SESSION['hashstr']=$hashstr;
-			$dsql->ExecuteNoneQuery("UPDATE `sea_member` set logincount=logincount+1 where id='$uid'");
-			ShowMsg("注册成功，正在转向会员中心！","index.php",0,3000);exit;
-			
-			}
+		$row=$dsql->GetOne("select id from sea_member where username='$username'");
+		$row=is_array($row)?$row:array(); $uid=$row['id'];
+		$_SESSION['sea_user_id'] = $uid;
+		$_SESSION['sea_user_name'] = $username;
+		$lifeTime = 2592000;
+		setcookie(session_name(), session_id(), time() + $lifeTime, "/");
+		$_SESSION['sea_user_group'] = 2;
+		$front='front';
+		$hashstr=md5($cfg_dbpwd.$cfg_dbname.$cfg_dbuser.$front);//构造session安全码
+		$_SESSION['hashstr']=$hashstr;
+		$dsql->ExecuteNoneQuery("UPDATE `sea_member` set logincount=logincount+1 where id='$uid'");
+		ShowMsg("注册成功，正在转向会员中心！","index.php",0,3000);exit;
 		exit;
 	}
 }
 else
 {
+	require_once(sea_ROOT.'/include/dist/config.php');
+	//页面标签数据
+	$regCaptcha = ($cfg_feedback_ck=='1' || msg_regverify_enabled()) ? '1' : '0';
+	$regRefEnabled = dist_enabled() ? '1' : '0';
+	$regRefValue = '';
+	if (!empty($_GET['ref']) && is_string($_GET['ref'])) {
+		$regRefValue = $_GET['ref'];
+	} elseif (!empty($_COOKIE['sea_dist_ref']) && is_string($_COOKIE['sea_dist_ref'])) {
+		$regRefValue = $_COOKIE['sea_dist_ref'];
+	}
+	$regRefValue = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$regRefValue));
+	$regRefValue = substr($regRefValue, 0, 16);
+	$regSmsOn = (msg_regverify_on('sms') && msg_sms_enabled()) ? '1' : '0';
+	$regMailOn = (msg_regverify_on('email') && msg_mail_enabled() && trim((string)msg_cfg('smtpserver')) !== '' && trim((string)msg_cfg('smtpusermail')) !== '') ? '1' : '0';
+	$regVerify = (msg_regverify_enabled() && ($regSmsOn === '1' || $regMailOn === '1')) ? '1' : '0';
+
 	$tempfile = sea_ROOT."/templets/".$GLOBALS['cfg_df_style']."/".$GLOBALS['cfg_df_html']."/reg.html";
 	if($GLOBALS['cfg_mskin']!=0 AND $GLOBALS['cfg_mskin']!=3 AND $GLOBALS['cfg_mskin']!=4  AND $GLOBALS['isMobile']==1)
 	{$tempfile = sea_ROOT."/templets/".$GLOBALS['cfg_df_mstyle']."/".$GLOBALS['cfg_df_html']."/reg.html";}
 	$content=loadFile($tempfile);
 	$t=$content;
+	$t=str_replace(array(
+		'{register:action}',
+		'{register:captcha}',
+		'{register:ref}',
+		'{register:refvalue}',
+		'{register:sms}',
+		'{register:mail}',
+		'{register:verify}',
+		'{register:loginurl}'
+	), array(
+		'/'.$GLOBALS['cfg_cmspath'].'member/reg.php?action=reg',
+		$regCaptcha,
+		$regRefEnabled,
+		htmlspecialchars($regRefValue, ENT_QUOTES, 'UTF-8'),
+		$regSmsOn,
+		$regMailOn,
+		$regVerify,
+		'./login.php'
+	), $t);
 	$t=$mainClassObj->parseTopAndFoot($t);
 	$t=$mainClassObj->parseHistory($t);
 	$t=$mainClassObj->parseSelf($t);
@@ -189,93 +247,14 @@ else
 	$t=$mainClassObj->parseMenuList($t,"");
 	$t=$mainClassObj->parseVideoList($t,-444,'','');
 	$t=$mainClassObj->parseNewsList($t,-444,'','');
+	$t=$mainClassObj->parseCommentList($t,0);
+	$t=$mainClassObj->parseGbookList($t);
 	$t=$mainClassObj->parseTopicList($t);
 	$t=replaceCurrentTypeId($t,-444);
 	$t=$mainClassObj->parseIf($t);
-	if($cfg_feedback_ck=='1')
-	{$t=str_replace("{register:viewRegister}",viewRegister(),$t);}
-	else
-	{$t=str_replace("{register:viewRegister}",viewRegister2(),$t);}
-	
-	$t=str_replace("{register:main}",viewMain(),$t);
-
 	$t=str_replace("{seacms:runinfo}",getRunTime($t1),$t);
 	$t=str_replace("{seacms:member}",front_member(),$t);
 	echo $t;
-
+	exit();
 }
-
-function viewMain(){
-	$main="<div class='leaveNavInfo'><h3><span id='adminleaveword'></span>".$GLOBALS['cfg_webname']."会员注册</h3></div>";
-	return $main;
-}
-
-function viewActivation($activeuser,$activepwd){
-	$mystr="<div id=\"register\">".
-"<form id=\"f_register\" action=\"/".$GLOBALS['cfg_cmspath']."member/reg.php?action=activationsubmit\" method=\"post\">".
-"<input type=\"hidden\" name=\"activeuser\" value=\"$activeuser\">".
-"<input type=\"hidden\" name=\"activepwd\" value=\"$activepwd\">".
-"<table align=\"center\" style=\"margin:0 auto\">".
-"<tr>".
-"<td>用户名$activeuser</td> </tr>".
-"<tr>".
-"<td><input type=\"submit\" value=\"激活\" class=\"btn\"/></td> </tr>".
-"</table></form>".
-"</div>";
-	return $mystr;
-}
-
-function viewRegister()
-{
-	$mystr=
-"<ul>".
-"<form id=\"f_Activation\"   action=\"/".$GLOBALS['cfg_cmspath']."member/reg.php?action=reg\" method=\"post\">".
-"<li><input type=\"input\" name=\"m_user\" id=\"m_user\" autofocus class=\"form-control\" placeholder=\"用户名\" /></li>".
-"<li><input type=\"password\" name=\"m_pwd\" class=\"form-control\" placeholder=\"密码\" /></li>".
-"<li><input type=\"password\" name=\"m_pwd2\" class=\"form-control\" placeholder=\"确认密码\" /></li>".
-"<li><input type=\"text\" name=\"email\" class=\"form-control\" placeholder=\"邮箱地址\" /></li>".
-reg_ref_field().
-"<li><img id=\"vdimgck\" src=\"../include/vdimgck.php\" alt=\"看不清？点击更换\" align=\"absmiddle\" class=\"pull-right\" style='width:70px; height:32px;' onClick=\"this.src=this.src+'?'\"/><input type=\"text\" name=\"validate\" id=\"vdcode\" placeholder=\"验证码\" style='width:50%;text-transform:uppercase;' class=\"form-control\" /> </li>".
-"<li><input type=\"submit\" value=\"注册\" class=\"btn btn-block btn-warning\"/></li>".
-"<li class=\"text-center\"><a class=\"text-muted\" href=\"./login.php\">已有账号，直接登录？</a></li>".
-"</form>".
-"</ul>";
-	return $mystr;
-}
-
-function viewRegister2()
-{
-	$mystr=
-"<ul>".
-"<form id=\"f_Activation\"   action=\"/".$GLOBALS['cfg_cmspath']."member/reg.php?action=reg\" method=\"post\">".
-"<li><input type=\"input\" name=\"m_user\" id=\"m_user\" autofocus class=\"form-control\" placeholder=\"用户名\" /></li>".
-"<li><input type=\"password\" name=\"m_pwd\" class=\"form-control\" placeholder=\"密码\" /></li>".
-"<li><input type=\"password\" name=\"m_pwd2\" class=\"form-control\" placeholder=\"确认密码\" /></li>".
-"<li><input type=\"text\" name=\"email\" class=\"form-control\" placeholder=\"邮箱地址\" /></li>".
-reg_ref_field().
-"<li><input type=\"submit\" value=\"注册\" class=\"btn btn-block btn-warning\"/></li>".
-"<li class=\"text-center\"><a class=\"text-muted\" href=\"./login.php\">已有账号，直接登录？</a></li>".
-"</form>".
-"</ul>";
-	return $mystr;
-}
-
-/**
- * 注册页邀请码输入框：仅分销启用时展示，自动回填链接/COOKIE 中的邀请码
- */
-function reg_ref_field()
-{
-	require_once(sea_ROOT . '/include/dist/config.php');
-	if (!dist_enabled()) {
-		return '';
-	}
-	$ref = '';
-	if (!empty($_GET['ref']) && is_string($_GET['ref'])) {
-		$ref = $_GET['ref'];
-	} elseif (!empty($_COOKIE['sea_dist_ref']) && is_string($_COOKIE['sea_dist_ref'])) {
-		$ref = $_COOKIE['sea_dist_ref'];
-	}
-	$ref = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$ref));
-	$ref = substr($ref, 0, 16);
-	return "<li><input type=\"text\" name=\"ref\" id=\"ref\" maxlength=\"16\" autocomplete=\"off\" class=\"form-control\" placeholder=\"邀请码（选填）\" style=\"text-transform:uppercase;\" value=\"" . htmlspecialchars($ref, ENT_QUOTES, 'UTF-8') . "\" /></li>";
-}
+?>

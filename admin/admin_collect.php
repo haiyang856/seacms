@@ -256,12 +256,13 @@ elseif ($action=="filtersdel")
 }
 elseif ($action=="filtersdelall")
 {
-	$ids=$_POST['id'];
-	foreach ($ids as $id)
+	$ids=(array)($_POST['id'] ?? []);
+	$ida = implode(',',array_map('intval',$ids));
+	if($ida==='')
 	{
-		$ida.="$id,";
+		ShowMsg('请选择需要删除的过滤规则','admin_collect.php?action=filters');
+		exit();
 	}
-	$ida = rtrim($ida,",");
 	$sql = "delete from sea_co_filters where ID in ($ida)";
 	$dsql ->ExecNoneQuery($sql);
 	ShowMsg('删除成功！', 'admin_collect.php?action=filters');	

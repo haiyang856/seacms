@@ -1,4 +1,6 @@
 <?php
+ini_set('session.cookie_httponly','1');
+ini_set('session.cookie_secure','1');
 session_start();
 require_once(dirname(__DIR__)."/include/common.php");
 //前置跳转start
@@ -7,6 +9,7 @@ if($GLOBALS['cfg_mskin']==3 AND $GLOBALS['isMobile']==1){header("location:$cfg_m
 if($GLOBALS['cfg_mskin']==4 AND $GLOBALS['isMobile']==1){header("location:$cfg_mhost");}
 //前置跳转end
 require_once(sea_INC."/main.class.php");
+require_once(sea_ROOT."/include/messaging/config.php");
 if($cfg_user==0)
 {
 	ShowMsg('系统已关闭会员功能!','../index.php');
@@ -27,14 +30,21 @@ if(isset($dopost) && $dopost=='login')
 			exit();
 		}
 	}
-	if($userid=='')
+	if(!isset($userid) || $userid==='')
 	{
 		ShowMsg('请输入用户名!','-1');
 		exit();
 	}
-	if($pwd=='')
+	if(!isset($pwd) || $pwd==='')
 	{
 		ShowMsg('请输入密码!','-1');
+		exit();
+	}
+	//登录失败频率限制：5次失败锁定15分钟
+	$fails = $_SESSION['member_login_fail'] ?? array('n'=>0,'t'=>0);
+	if($fails['n'] >= 5 && time() - $fails['t'] < 900)
+	{
+		ShowMsg('尝试次数过多，请15分钟后再试','login.php',0,5000);
 		exit();
 	}
 
@@ -45,25 +55,25 @@ $userid = addslashes(cn_substr($userid,60));
 $member_to=$cfg_member_to;
 if($member_to=="" || $member_to=='member.php'){$member_to='index.php';}
 
-$pwd = substr(md5($pwd),5,20);
+$pwdRaw = (string)$pwd;
+$pwdLegacy = substr(md5($pwdRaw),5,20);
 $row1=$dsql->GetOne("select * from sea_member where state=1 and username='$userid'");
-if(is_array($row1) AND $row1['username']==$userid AND $row1['password']==$pwd)
+$storedPwd = is_array($row1) ? (string)$row1['password'] : '';
+$pwdOk = (strlen($storedPwd)===20 && hash_equals($storedPwd,$pwdLegacy)) || (strlen($storedPwd)>20 && password_verify($pwdRaw,$storedPwd));
+if(is_array($row1) AND $row1['username']==$userid AND $pwdOk)
 		{
-					//验证是否激活邮箱
-					require_once(dirname(__DIR__).'/data/admin/smtp.php');
-					if($smtpreg=='on'){
-						$sql="SELECT acode FROM sea_member where username= '$userid'";
-						$row = $dsql->GetOne($sql);
-						$row=is_array($row)?$row:array(); if($row['acode']!='y'){
-							showMsg("您的账户尚未激活，请激活后登陆！","../index.php",0,10000);
-							exit;
-						}
+					//旧截断MD5哈希透明升级为password_hash
+					if(strlen($storedPwd)===20){
+						$newHash = addslashes(password_hash($pwdRaw, PASSWORD_DEFAULT));
+						$dsql->ExecuteNoneQuery("UPDATE sea_member SET password='$newHash' WHERE id=".intval($row1['id']));
 					}
+					unset($_SESSION['member_login_fail']);
+					session_regenerate_id(true);
 					$_SESSION['sea_user_id'] = $row1['id'];
 					$uid=$row1['id'];
 					$_SESSION['sea_user_name'] = $row1['username'];
 					$lifeTime = 2592000;
-					setcookie(session_name(), session_id(), time() + $lifeTime, "/");
+					setcookie(session_name(), session_id(), time() + $lifeTime, "/", "", true, true);
 					if($row1['vipendtime']<time()){
 						$_SESSION['sea_user_group'] = 2;
 						$dsql->ExecuteNoneQuery("update `sea_member` set gid=2 where id=$uid");
@@ -86,6 +96,8 @@ if(is_array($row1) AND $row1['username']==$userid AND $row1['password']==$pwd)
 		}
 		else
 		{
+			$fails = $_SESSION['member_login_fail'] ?? array('n'=>0,'t'=>0);
+			$_SESSION['member_login_fail'] = array('n'=>$fails['n']+1,'t'=>time());
 			ShowMsg("密码错误或账户已被禁用","login.php",0,3000);
 			exit();
 		}
@@ -97,6 +109,19 @@ else
 	{$tempfile = sea_ROOT."/templets/".$GLOBALS['cfg_df_mstyle']."/".$GLOBALS['cfg_df_html']."/login.html";}
 	$content=loadFile($tempfile);
 	$t=$content;
+	$t=str_replace(array(
+		'{login:action}',
+		'{login:captcha}',
+		'{login:findpwd}',
+		'{login:regurl}',
+		'{login:getpwdurl}'
+	), array(
+		'/'.$GLOBALS['cfg_cmspath'].'member/login.php',
+		$cfg_feedback_ck=='1' ? '1' : '0',
+		msg_findpwd_enabled() ? '1' : '0',
+		'./reg.php',
+		'./getpassword.php'
+	), $t);
 	$t=$mainClassObj->parseTopAndFoot($t);
 	$t=$mainClassObj->parseHistory($t);
 	$t=$mainClassObj->parseSelf($t);
@@ -106,49 +131,14 @@ else
 	$t=$mainClassObj->parseMenuList($t,"");
 	$t=$mainClassObj->parseVideoList($t,-444,'','');
 	$t=$mainClassObj->parseNewsList($t,-444,'','');
+	$t=$mainClassObj->parseCommentList($t,0);
+	$t=$mainClassObj->parseGbookList($t);
 	$t=$mainClassObj->parseTopicList($t);
 	$t=replaceCurrentTypeId($t,-444);
 	$t=$mainClassObj->parseIf($t);
-	if($cfg_feedback_ck=='1')
-	{$t=str_replace("{login:viewLogin}",viewLogin(),$t);}
-	else
-	{$t=str_replace("{login:viewLogin}",viewLogin2(),$t);}
-	$t=str_replace("{login:main}",viewMain(),$t);
 	$t=str_replace("{seacms:runinfo}",getRunTime($t1),$t);
 	$t=str_replace("{seacms:member}",front_member(),$t);
 	echo $t;
 	exit();
 }
-
-function viewMain(){
-	$main="<div class='leaveNavInfo'><h3><span id='adminleaveword'></span>".$GLOBALS['cfg_webname']."会员登录</h3></div>";
-	return $main;
-}
-
-function viewLogin(){
-	$mystr=
-"<ul>".
-"<form id=\"f_login\"   action=\"/".$GLOBALS['cfg_cmspath']."member/login.php\" method=\"post\">".
-"<input type=\"hidden\" value=\"login\" name=\"dopost\" />".
-"<li><input type=\"input\" name=\"userid\" autofocus class=\"form-control\" placeholder=\"用户名\" /></li>".
-"<li><input type=\"password\" name=\"pwd\" class=\"form-control\" placeholder=\"密码\" /></li>".
-"<li><img id=\"vdimgck\" src=\"../include/vdimgck.php\" alt=\"看不清？点击更换\" align=\"absmiddle\" class=\"pull-right\" style='width:70px; height:32px;' onClick=\"this.src=this.src+'?'\"/><input name=\"validate\" id=\"vdcode\" type=\"text\" placeholder=\"验证码\" style='width:50%;text-transform:uppercase;' class=\"form-control\" /> </li>".
-"<li><input type=\"submit\" value=\"登录\" class=\"btn btn-block btn-warning\"/></li>".
-"<li class=\"text-center\"><a class=\"text-muted\" href=\"./reg.php\">注册用户</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a class=\"text-muted\" href=\"./index.php?mod=repsw\">找回密码</a></li>".
-"</ul>";
-	return $mystr;
-}
-
-function viewLogin2(){
-	$mystr=
-	"<ul>".
-"<form id=\"f_login\"   action=\"/".$GLOBALS['cfg_cmspath']."member/login.php\" method=\"post\">".
-"<input type=\"hidden\" value=\"login\" name=\"dopost\" />".
-"<li><input type=\"input\" name=\"userid\" autofocus class=\"form-control\" placeholder=\"用户名\" /></li>".
-"<li><input type=\"password\" name=\"pwd\" class=\"form-control\" placeholder=\"密码\" /></li>".
-"<li><input type=\"submit\" value=\"登录\" class=\"btn btn-block btn-warning\"/></li>".
-"<li class=\"text-center\"><a class=\"text-muted\" href=\"./reg.php\">注册用户</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a class=\"text-muted\" href=\"./index.php?mod=repsw\">找回密码</a></li>".
-"</form>".
-"</ul>";
-	return $mystr;
-}
+?>

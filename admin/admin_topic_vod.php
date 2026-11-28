@@ -2,14 +2,16 @@
 require_once(dirname(__FILE__)."/config.php");
 require_once(sea_DATA."/config.user.inc.php");
 CheckPurview();
-$action=addslashes($_GET['action']);
-$tid=addslashes($_GET['tid']);
-$vid=addslashes($_GET['vid']);
+$action=addslashes($_GET['action'] ?? '');
+$tid=intval($_GET['tid'] ?? 0);
+$vid=intval($_GET['vid'] ?? 0);
+foreach(array('type','keyword','year','yuyan','ver','area','letter','state','commend','allrepeat','order','repeat','playfrom','downfrom','empty','rlen','jqtype','v_state','v_commend','v_recycled','v_isunion','etype','topic','ts') as $__fv){ if(!isset($$__fv)) $$__fv=''; }
 
 if(empty($action))
 {
 	$action = '';
 }
+	$info1='';
 	$sql="select * from sea_topic where id=$tid"; //获取之前的影片id'数据
 	$dsql->SetQuery($sql);
 	$dsql->Execute('al') ;
@@ -197,7 +199,7 @@ elseif($action=="save")
 					ShowMsg("影片更新成功",$v_back);
 					exit();
 				}else{
-					ShowMsg("影片更新成功，转向生成页面！","admin_makehtml.php?action=single&id=".$v_id."&from=".$v_back);
+					ShowMsg("影片更新成功，转向生成页面！","admin_makehtml.php?action=single&id=".$v_id."&from=".urlencode($v_back));
 					exit();
 				}
 			}else{
@@ -252,6 +254,9 @@ elseif($action=="del")
 	$dsql->ExecuteNoneQuery("delete from sea_data where v_id=".$id);
 	$dsql->ExecuteNoneQuery("delete From `sea_content` where v_id='$id'");
 	$dsql->ExecuteNoneQuery("delete From `sea_playdata` where v_id='$id'");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_episode` where v_id='$id'");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_role` where v_id='$id'");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_cast` where v_id='$id'");
 	clearTypeCache();
 	ShowMsg("影片删除成功",$back);
 	exit();
@@ -291,6 +296,9 @@ elseif($action=="delall")
 	$dsql->ExecuteNoneQuery("delete from sea_data where v_id in(".$ids.")");
 	$dsql->ExecuteNoneQuery("delete From `sea_content` where v_id in(".$ids.")");
 	$dsql->ExecuteNoneQuery("delete From `sea_playdata` where v_id in(".$ids.")");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_episode` where v_id in(".$ids.")");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_role` where v_id in(".$ids.")");
+	$dsql->ExecuteNoneQuery("delete From `sea_v_cast` where v_id in(".$ids.")");
 	clearTypeCache();
 	ShowMsg("影片删除成功",$back);
 	exit();
@@ -325,6 +333,9 @@ elseif($action=="deltypedata")
 {
 	$back=$Pirurl;
 	$movetype = isset($movetype) && is_numeric($movetype) ? $movetype : 0;
+	$dsql->ExecuteNoneQuery("delete e from `sea_v_episode` e inner join sea_data d on d.v_id=e.v_id where d.tid=".$movetype);
+	$dsql->ExecuteNoneQuery("delete r from `sea_v_role` r inner join sea_data d on d.v_id=r.v_id where d.tid=".$movetype);
+	$dsql->ExecuteNoneQuery("delete c from `sea_v_cast` c inner join sea_data d on d.v_id=c.v_id where d.tid=".$movetype);
 	$dsql->ExecuteNoneQuery("delete from sea_data where tid=".$movetype);
 	ShowMsg("删除分类数据成功",$back);
 	exit();
@@ -737,6 +748,7 @@ function updatetags($videoid, $newkeywords, $oldkeywords) {
 
 function zzget($txt)
 {
+	$str='';
 	if($txt=='area'){$txt=sea_DATA."/admin/publisharea.txt";}
 	elseif($txt=='year'){$txt=sea_DATA."/admin/publishyear.txt";}
 	elseif($txt=='yuyan'){$txt=sea_DATA."/admin/publishyuyan.txt";}

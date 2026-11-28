@@ -1,5 +1,6 @@
 <?php 
 require_once(dirname(__FILE__)."/config.php");
+if($_SERVER['REQUEST_METHOD']!=='POST'){ exit('非法上传,你觉得这有意思么?'); }
 $up = new uploader($photo_markup,$photo_markdown,$photo_marktype,$photo_wwidth,$photo_wheight,$photo_waterpos,$photo_watertext,$photo_fontsize,$photo_fontcolor,$photo_marktrans,$photo_diaphaneity,$photo_markimg);
 $up->config(array('saveDir'=>'../uploads/zt'));
 

@@ -2,16 +2,17 @@
 header("Content-Type:text/html;charset=utf-8");
 require_once(dirname(__FILE__)."/config.php");
 CheckPurview();
+if(!isset($ac)) $ac='';
 
-	$username= $_GET['username'];
-	$smtprmail= $_GET['smtprmail'];
+	$username= htmlspecialchars((string)($_GET['username'] ?? ''), ENT_QUOTES, 'UTF-8');
+	$smtprmail= htmlspecialchars((string)($_GET['smtprmail'] ?? ''), ENT_QUOTES, 'UTF-8');
 
 
 if($ac=="post"){
 	
-	$smtprmail= $_POST['smtprmail'];
-	$smtprtitle = $_POST['smtprtitle'];
-	$smtprbody = $_POST['smtprbody'];
+	$smtprmail= $_POST['smtprmail'] ?? '';
+	$smtprtitle = $_POST['smtprtitle'] ?? '';
+	$smtprbody = $_POST['smtprbody'] ?? '';
 	require_once("../include/class.phpmailer.php"); 
 	require_once("../data/admin/smtp.php"); 
 	$mail = new PHPMailer();
@@ -57,7 +58,7 @@ if($ac !="post"){ ?>
 <script src="js/main.js" type="text/javascript"></script>
 </head>
 <body>
-<script type="text/JavaScript">if(parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;管理员&nbsp;&raquo;&nbsp;百度主动推送设置 ';</script>
+<script type="text/JavaScript">if(parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;用户&nbsp;&raquo;&nbsp;发送邮件 ';</script>
 <div class="r_main">
   <div class="r_content">
     <div class="r_content_1">
@@ -95,6 +96,7 @@ if($ac !="post"){ ?>
 <tr>
 <td width="10%" align="left" height="30" class="td_border">
 <input type="submit" value="发 送" class="btn" >
+&nbsp;&nbsp;<input type="button" value="返 回" class="btn" onclick="location.href='admin_memberslist.php';">
 </td>
 </tr>
 

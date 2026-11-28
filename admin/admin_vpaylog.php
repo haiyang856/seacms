@@ -152,7 +152,17 @@ while($row=$dsql->GetObject('key_list'))
         <tr>
           <td height="30" colspan="11" class="td_border">
             <div class="cuspages">
-              <div class="pages"> &nbsp;页次：<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">上一页</a> <a href="?page=<?php echo ($page+1);?>&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">下一页</a> <a href="?page=<?php echo $TotalPage;?>&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">尾页</a>&nbsp;&nbsp;跳转
+              <div class="pages">页次：<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">上一页</a> <?php
+              $pgLen = min(10, intval($TotalPage));
+              $pgBefore = intval(ceil($pgLen / 2) - 1);
+              if (intval($page) - $pgBefore < 1) { $pgBegin = 1; $pgEnd = $pgLen; }
+              elseif (intval($page) - $pgBefore + $pgLen > intval($TotalPage)) { $pgBegin = intval($TotalPage) - $pgLen + 1; $pgEnd = intval($TotalPage); }
+              else { $pgBegin = intval($page) - $pgBefore; $pgEnd = intval($page) - $pgBefore + $pgLen - 1; }
+              for ($pgNo = $pgBegin; $pgNo <= $pgEnd; $pgNo++) {
+                  if ($pgNo == intval($page)) echo '<span><font color=red>'.$pgNo.'</font></span>';
+                  else echo '<a href="?page='.$pgNo.'&vname='.$vname.'&uname='.$uname.'">'.$pgNo.'</a>';
+              }
+              ?> <a href="?page=<?php echo ($page+1);?>&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">下一页</a> <a href="?page=<?php echo $TotalPage;?>&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">尾页</a>&nbsp;&nbsp;跳转
                 <input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>
                 &nbsp;&nbsp;
                 <input type="button" value="确 定" class="btn" onclick="location.href='?page='+ document.getElementById('skip').value +'&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>';"/>

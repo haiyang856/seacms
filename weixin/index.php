@@ -38,14 +38,16 @@ define("TOKEN", "weixin");
 $wechatObj = new wechatCallbackapiTest();
 $wechatObj->valid();
 class wechatCallbackapiTest
-{	
+{
+	public $dsql;
+
 	public function CheckUrl($url)
 	{		
 	return preg_match('/(http|https|ftp):\/\/[\w.]+[\w\/]*[\w.]*\??[\w=&\+\%]*/is',$url);	
 	}
 	public function valid()
     {
-        $echoStr = $_GET["echostr"];
+        $echoStr = isset($_GET["echostr"]) ? $_GET["echostr"] : '';
 		if($echoStr==""){		
 			$this->responseMsg();
 		 }elseif($this->checkSignature()){
@@ -349,9 +351,9 @@ class wechatCallbackapiTest
             throw new Exception('TOKEN is not defined!');
         }
         
-        $signature = $_GET["signature"];
-        $timestamp = $_GET["timestamp"];
-        $nonce = $_GET["nonce"];
+        $signature = isset($_GET["signature"]) ? $_GET["signature"] : '';
+        $timestamp = isset($_GET["timestamp"]) ? $_GET["timestamp"] : '';
+        $nonce = isset($_GET["nonce"]) ? $_GET["nonce"] : '';
         		
 		$token = TOKEN;
 		$tmpArr = array($token, $timestamp, $nonce);

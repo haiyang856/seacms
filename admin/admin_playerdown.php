@@ -222,7 +222,8 @@ function getrulevalue($content,$str1,$str2)
 	if(!empty($content) && !empty($str1) && !empty($str2)){
 		$labelRule = buildregx($str1."(.*?)".$str2,"is");
 		preg_match_all($labelRule,$content,$ar);
-		return $ar[1][0];
+		return isset($ar[1][0]) ? $ar[1][0] : '';
 	}
+	return '';
 }
 ?>

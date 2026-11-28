@@ -24,8 +24,9 @@ function GetUIP()
 	return $cip;
 }
 $uip = GetUIP();
-require_once("../data/admin/ip.php");
-if($v=="1" AND !strstr($ip,$uip)){die('IP address is forbidden access');}
+$adminIpFile = dirname(__FILE__)."/../data/admin/ip.php";
+if(is_file($adminIpFile)) require_once($adminIpFile);
+if(isset($v) && $v=="1" && isset($ip) && !strstr($ip,$uip)){die('IP address is forbidden access');}
 
 
 
@@ -58,6 +59,67 @@ if($cuserLogin->getUserID()==-1 OR $_SESSION['hashstr'] !== $hashstr)
 }
 $action = isset($action) ? $action : '';
 
+//========== 后台分组权限（1=系统管理员，2=网站编辑，3=分销系统管理员）==========
+$adminGroupAllow = array(
+	2 => array(
+		'index.php','index_body.php','admin_ajax.php',
+		'admin_video.php','admin_tempvideo.php','admin_type.php','admin_jqtype.php','admin_credits.php','admin_v_mod.php',
+		'admin_pseudo.php','admin_plus.php','admin_topic.php','admin_topic_vod.php','admin_topic_news.php',
+		'admin_type_news.php','admin_news.php',
+		'admin_makehtml.php','admin_datarelate.php',
+		'upload.php','uploadpic.php','uploads.php','uploadzt.php','uploadg.php','upload_back.php'
+	),
+	3 => array(
+		'index.php','index_body.php','admin_ajax.php',
+		'admin_pay.php','admin_paylog.php','admin_vpaylog.php','admin_hyzlog.php',
+		'admin_dist.php','admin_dist_user.php','admin_dist_commission.php',
+		'admin_dist_withdraw.php','admin_dist_rule.php','admin_dist_log.php'
+	),
+);
+// 各分组左侧菜单可见项：空数组表示该分组下的全部菜单项
+$adminGroupMenu = array(
+	2 => array(
+		'content' => array(),
+		'make'    => array(),
+		'tool'    => array(1,2,3,4,5,6,8),
+	),
+	3 => array(
+		'user' => array(4,5,6,7,10),
+	),
+);
+// 个别脚本按 action 进一步收窄权限：未列出的动作一律拒绝
+$adminGroupAction = array(
+	3 => array(
+		'admin_ajax.php' => array('updatecache'),
+	),
+);
+function AdminGroupAllow($groupid, $script, $action = '')
+{
+	global $adminGroupAllow, $adminGroupAction;
+	$groupid = intval($groupid);
+	$script = strtolower($script);
+	if(!isset($adminGroupAllow[$groupid])) return false;
+	if(!in_array($script, $adminGroupAllow[$groupid])) return false;
+	if(isset($adminGroupAction[$groupid][$script]))
+	{
+		if(!is_string($action)) return false;
+		return in_array(strtolower(trim($action)), $adminGroupAction[$groupid][$script]);
+	}
+	return true;
+}
+$adminNowScript = strtolower(basename(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : (isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '')));
+$adminNowGroup = intval($cuserLogin->getUserRank());
+// 动作参数仅取 GET/POST，避免通过 Cookie 伪造 action 绕过校验
+if(isset($_POST['action']) && is_string($_POST['action'])) $adminNowAction = strtolower(trim($_POST['action']));
+else if(isset($_GET['action']) && is_string($_GET['action'])) $adminNowAction = strtolower(trim($_GET['action']));
+else $adminNowAction = '';
+// 非系统管理员一律按白名单放行：未定义分组、非白名单脚本、越权动作全部拒绝
+if($adminNowGroup!=1 && !AdminGroupAllow($adminNowGroup,$adminNowScript,$adminNowAction))
+{
+	ShowMsg("对不起，你没有权限访问该页面！",'index.php');
+	exit();
+}
+
 //CSRF防护：基于session的令牌
 function admin_csrf_token()
 {
@@ -73,13 +135,38 @@ function admin_csrf_field()
 }
 function admin_csrf_check()
 {
-	$token = isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '';
+	$token = isset($_POST['csrf_token']) ? $_POST['csrf_token'] : (isset($_SERVER['HTTP_X_CSRF_TOKEN']) ? $_SERVER['HTTP_X_CSRF_TOKEN'] : '');
 	if(empty($_SESSION['admin_csrf_token']) || !is_string($token) || $token !== $_SESSION['admin_csrf_token'])
 	{
 		ShowMsg("请求已过期或非法提交（CSRF校验失败），请返回重试！","-1");
 		exit();
 	}
 }
+
+// 全局CSRF防护：所有POST状态变更请求必须携带有效令牌（上传端点已有会话鉴权与自身校验，予以豁免）
+$adminCsrfExempt = array('upload.php','uploadpic.php','uploads.php','uploadzt.php','uploadg.php','upload_back.php');
+if($_SERVER['REQUEST_METHOD']==='POST' && !in_array($adminNowScript,$adminCsrfExempt,true))
+{
+	admin_csrf_check();
+}
+// 输出缓冲：向POST表单与<head>自动注入CSRF令牌（meta供AJAX请求头使用）
+ob_start(function($buf){
+	// POST 请求默认原样返回，避免污染 JSON/下载等非页面响应；
+	// 但 POST 后重新渲染的完整 HTML 页面仍需注入令牌（否则二次提交会校验失败）
+	if($_SERVER['REQUEST_METHOD']==='POST' && stripos($buf,'</html>')===false) return $buf;
+	$tk = admin_csrf_token();
+	$buf = preg_replace_callback('/<form\b[^>]*>/i', function($m) use ($tk){
+		if(stripos($m[0],'csrf_token')!==false) return $m[0];
+		if(!preg_match('/method\s*=\s*["\']?\s*post/i',$m[0])) return $m[0];
+		return $m[0].'<input type="hidden" name="csrf_token" value="'.$tk.'">';
+	}, $buf);
+	if(stripos($buf,'<meta name="csrf-token"')===false){
+		$buf = preg_replace('/<head\b[^>]*>/i', '$0<meta name="csrf-token" content="'.$tk.'"><script>document.addEventListener("DOMContentLoaded",function(){var m=document.querySelector(\'meta[name="csrf-token"]\');if(typeof Ajax!=="undefined"&&Ajax.Responders){Ajax.Responders.register({onCreate:function(r){if(m&&r.setRequestHeader)r.setRequestHeader("X-CSRF-Token",m.content);}});}if(typeof jQuery!=="undefined"&&jQuery.ajaxPrefilter){jQuery.ajaxPrefilter(function(o,g,x){var mt=(o.type||"GET").toUpperCase();if(mt!=="GET"&&x&&x.setRequestHeader)x.setRequestHeader("X-CSRF-Token",m?m.content:"");});}});</script>', $buf, 1);
+	}
+	return $buf;
+});
+// 配置文件写入转义：防止双引号define/变量字符串被breakout注入PHP代码
+function admin_cfg_escape($v){ return str_replace(array('\\','"','$'), array('\\\\','\\"','\\$'), (string)$v); }
 
 function makeTopicSelect($selectName,$strSelect,$topicId)
 {
@@ -145,6 +232,7 @@ $ids_arr = preg_split('[,]',$compareValue);}
 		if($row->upid==$topId)
 		{
 
+			$selectedStr="";
 			for($i=0;$i<count($ids_arr);$i++)
 			{
 				if ($row->tid==$ids_arr[$i]){
@@ -180,6 +268,7 @@ $ids_arr = preg_split('[,]',$compareValue);}
 		if($row->upid==$topId)
 		{
 			
+			$selectedStr="";
 			for($i=0;$i<count($ids_arr);$i++)
 			{
 				if ($row->tname==$ids_arr[$i]){
@@ -214,6 +303,7 @@ $ids_arr = preg_split('[,]',$compareValue);}
 		
 		
 			
+			$selectedStr="";
 			for($i=0;$i<count($ids_arr);$i++)
 			{
 				if ($row->tname==$ids_arr[$i]){
@@ -354,7 +444,10 @@ function cache_clear($dir) {
 $CmsFileType='.js';
 function getFolderList($cDir)
 {
+	if(!is_dir($cDir)) return array();
 	$dh = dir($cDir);
+	if(!$dh) return array();
+	$f=array();
 	$k=0;
 	while($filename=$dh->read())
 	{
@@ -595,7 +688,7 @@ function viewFoot()
 	{
 		require_once(sea_ADMIN.'/../include/ai.php');
 		$ai_cfg = deepseek_load_config();
-		if($ai_cfg['open'] === 'on' && !empty($ai_cfg['api_key']))
+		if($ai_cfg['open'] === 'on' && !empty(deepseek_ai_active_providers($ai_cfg)))
 		{
 			// 视频编辑页已有 AI 填写按钮，避免重复占位
 			$scriptName = isset($GLOBALS['s_scriptName']) ? basename($GLOBALS['s_scriptName']) : '';
@@ -785,6 +878,7 @@ function aiHelpSend() {
         var xhr = new XMLHttpRequest();
         xhr.open('POST', 'admin_video.php?action=ai_help', true);
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+        var __m=document.querySelector('meta[name="csrf-token"]');if(__m)xhr.setRequestHeader('X-CSRF-Token',__m.content);
         xhr.onload = function(){ opts.onSuccess({responseText: xhr.responseText}); };
         xhr.onerror = function(){ opts.onFailure(); };
         xhr.onreadystatechange = function(){ if(xhr.readyState===4) opts.onComplete(); };

@@ -2,7 +2,7 @@ DROP TABLE IF EXISTS `sea_admin`;
 CREATE TABLE `sea_admin` (
   `id` mediumint(8) unsigned NOT NULL auto_increment,
   `name` varchar(20) NOT NULL default '',
-  `password` varchar(32) NOT NULL default '',
+  `password` varchar(255) NOT NULL default '',
   `logincount` smallint(6) NOT NULL default '0',
   `loginip` varchar(16) NOT NULL default '',
   `logintime` int(10) NOT NULL default '0',
@@ -508,9 +508,9 @@ DROP TABLE IF EXISTS `sea_member`;
 CREATE TABLE `sea_member` (
   `id` mediumint(8) unsigned NOT NULL auto_increment,
   `username` varchar(20) NOT NULL default '',
-  `nickname` varchar(20) NOT NULL default '',
-  `password` varchar(32) NOT NULL default '',
+  `password` varchar(255) NOT NULL default '',
   `email` char(255) NOT NULL default '',
+  `phone` varchar(20) DEFAULT NULL,
   `logincount` smallint(6) NOT NULL default '0',
   `regip` varchar(16) NOT NULL default '',
   `regtime` int(10) NOT NULL default '0',
@@ -519,14 +519,30 @@ CREATE TABLE `sea_member` (
   `state` smallint(4) NOT NULL default '1',
   `stime` int(10) NOT NULL default '1533686888', 
   `vipendtime` VARCHAR(15) NOT NULL, 
-  `acode` VARCHAR(35) NOT NULL,
-  `repswcode` VARCHAR(35) NOT NULL, 
   `msgbody` mediumtext NULL, 
   `msgstate` VARCHAR(2) NOT NULL,
   `pic` VARCHAR(255) NOT NULL,
   PRIMARY KEY  (`id`),
   UNIQUE KEY `uk_username` (`username`),
+  UNIQUE KEY `uk_phone` (`phone`),
   KEY `idx_email` (`email`)
+) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+DROP TABLE IF EXISTS `sea_sms_code`;
+CREATE TABLE `sea_sms_code` (
+  `id` int(10) unsigned NOT NULL auto_increment,
+  `scene` varchar(16) NOT NULL default '',
+  `channel` varchar(8) NOT NULL default '',
+  `target` varchar(64) NOT NULL default '',
+  `uid` mediumint(8) unsigned NOT NULL default '0',
+  `code` char(6) NOT NULL default '',
+  `sendtime` int(10) unsigned NOT NULL default '0',
+  `expiretime` int(10) unsigned NOT NULL default '0',
+  `attempts` tinyint(3) unsigned NOT NULL default '0',
+  `ip` varchar(16) NOT NULL default '',
+  PRIMARY KEY  (`id`),
+  UNIQUE KEY `uk_scene_channel_target` (`scene`,`channel`,`target`),
+  KEY `idx_sendtime` (`sendtime`)
 ) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 DROP TABLE IF EXISTS `sea_member_group`;
@@ -868,3 +884,63 @@ CREATE TABLE IF NOT EXISTS `sea_dist_promo` (
   UNIQUE KEY `uk_promo_code` (`promo_code`),
   KEY `idx_uid_time` (`uid`,`create_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='推广渠道统计表';
+
+CREATE TABLE IF NOT EXISTS `sea_credits` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(50) NOT NULL DEFAULT '',
+  `uniqname` varchar(100) NOT NULL DEFAULT '',
+  `ename` varchar(80) NOT NULL DEFAULT '',
+  `type` tinyint NOT NULL DEFAULT '1',
+  `sex` tinyint NOT NULL DEFAULT '0',
+  `area` varchar(30) NOT NULL DEFAULT '',
+  `birthday` varchar(20) NOT NULL DEFAULT '',
+  `pic` varchar(255) NOT NULL DEFAULT '',
+  `intro` text,
+  `ischeck` tinyint NOT NULL DEFAULT '1',
+  `addtime` int NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_uniqname_type` (`uniqname`,`type`),
+  KEY `idx_type` (`type`),
+  KEY `idx_ischeck` (`ischeck`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='演职人员资料表';
+
+CREATE TABLE IF NOT EXISTS `sea_v_episode` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `v_id` mediumint(8) unsigned NOT NULL DEFAULT '0' COMMENT '影片ID，对应 sea_data.v_id',
+  `e_num` smallint(6) unsigned NOT NULL DEFAULT '0' COMMENT '集数，从1开始',
+  `e_title` varchar(120) NOT NULL DEFAULT '' COMMENT '分集标题',
+  `e_plot` mediumtext COMMENT '分集剧情，纯文本，换行分段',
+  `e_sort` int(10) NOT NULL DEFAULT '0' COMMENT '排序',
+  `e_state` tinyint(1) NOT NULL DEFAULT '1' COMMENT '1显示 0隐藏',
+  `addtime` int(10) unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_vid_num` (`v_id`,`e_num`),
+  KEY `idx_vid_sort` (`v_id`,`e_state`,`e_sort`,`e_num`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='影片分集剧情';
+
+CREATE TABLE IF NOT EXISTS `sea_v_role` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `v_id` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `r_name` varchar(80) NOT NULL DEFAULT '' COMMENT '角色名',
+  `r_intro` text COMMENT '角色介绍，纯文本',
+  `r_sort` int(10) NOT NULL DEFAULT '0',
+  `addtime` int(10) unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_vid_name` (`v_id`,`r_name`),
+  KEY `idx_vid_sort` (`v_id`,`r_sort`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='影片角色';
+
+CREATE TABLE IF NOT EXISTS `sea_v_cast` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `v_id` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `c_id` int(10) unsigned NOT NULL DEFAULT '0' COMMENT '演职人员ID sea_credits.id',
+  `role_id` int(10) unsigned NOT NULL DEFAULT '0' COMMENT '关联角色 sea_v_role.id，0=无',
+  `role_name` varchar(80) NOT NULL DEFAULT '' COMMENT '角色名快照',
+  `cast_type` tinyint(3) NOT NULL DEFAULT '1' COMMENT '1演员 2导演',
+  `cast_sort` int(10) NOT NULL DEFAULT '0',
+  `addtime` int(10) unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_vid_credit_role` (`v_id`,`c_id`,`role_id`),
+  KEY `idx_vid_sort` (`v_id`,`cast_type`,`cast_sort`),
+  KEY `idx_role` (`role_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='影片演员/演职人员关联';

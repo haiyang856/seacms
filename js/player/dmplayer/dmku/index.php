@@ -5,8 +5,8 @@ require_once('class/danmu.class.php');
 require_once('../admin/data.php');
 if($yzm['danmuon']!='on'){echo '弹幕系统已关闭！';die;}
 $d = new danmu();
-if ($_GET['ac'] == "edit") {
-    $cid = intval($_POST['cid']) ?: showmessage(-1, null);
+if (($_GET['ac'] ?? '') == "edit") {
+    $cid = intval($_POST['cid'] ?? 0) ?: showmessage(-1, null);
     $data = $d->编辑弹幕($cid) ?:  succeedmsg(0, '完成');
     exit;
 }
@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             };
         }
 
-        if ($data['time'] + $_config['限制时间'] < time()) {
+        if ($data['time'] + $_config['限制时间'] <= time()) {
             sql::更新_发送弹幕次数($ip, time());
             $lock = 0;
         }
@@ -49,27 +49,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    if ($_GET['ac'] == "report") {
-        $text = $_GET['text'];
+    if (($_GET['ac'] ?? '') == "report") {
+        $text = $_GET['text'] ?? '';
         sql::举报_弹幕($text);
         showmessage(-3, '举报成功！感谢您为守护弹幕作出了贡献');
-    } else if ($_GET['ac'] == "dm" or $_GET['ac'] == "get") {
-        $id = $_GET['id'] ?: showmessage(-1, null);
+    } else if (($_GET['ac'] ?? '') == "dm" or ($_GET['ac'] ?? '') == "get") {
+        $id = ($_GET['id'] ?? '') ?: showmessage(-1, null);
         $data = $d->弹幕池($id) ?: showmessage(23, []);
         showmessage(23, $data);
-    } else if ($_GET['ac'] == "list") {
+    } else if (($_GET['ac'] ?? '') == "list") {
         $data = $d->弹幕列表() ?: showmessage(0, []);
         showmessage(0, $data);
-    } else if ($_GET['ac'] == "reportlist") {
+    } else if (($_GET['ac'] ?? '') == "reportlist") {
         $data = $d->举报列表() ?: showmessage(0, []);
         showmessage(0, $data);
-    } else if ($_GET['ac'] == "del") {		
-        $id = intval($_GET['id']) ?: succeedmsg(-1, null);
-        $type = $_GET['type'] ?: succeedmsg(-1, null);
+    } else if (($_GET['ac'] ?? '') == "del") {		
+        $id = intval($_GET['id'] ?? 0) ?: succeedmsg(-1, null);
+        $type = ($_GET['type'] ?? '') ?: succeedmsg(-1, null);
         $data = $d->删除弹幕($id) ?: succeedmsg(0, []);
         succeedmsg(23, true);
-    } else if ($_GET['ac'] == "so") {
-        $key = $_GET['key'] ?: showmessage(0, null);
+    } else if (($_GET['ac'] ?? '') == "so") {
+        $key = ($_GET['key'] ?? '') ?: showmessage(0, null);
         $data = $d->搜索弹幕($key) ?: showmessage(0, []);
         showmessage(0, $data);
     }

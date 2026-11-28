@@ -19,7 +19,7 @@ class MemberClass_Template extends MainClass_Template
     //循环数据
     public $loopData = array();
     //分页信息
-    public $pageInfo = array('page' => 1, 'pagecount' => 1, 'total' => 0, 'pagesize' => 20, 'pager' => '');
+    public $pageInfo = array('page' => 1, 'pagecount' => 1, 'total' => 0, 'pagesize' => 20, 'baseurl' => '', 'label' => '');
 
     function __construct($memberStyle = 'default')
     {
@@ -70,14 +70,15 @@ class MemberClass_Template extends MainClass_Template
     /**
      * 设置分页信息
      */
-    function setPage($page, $pageCount, $total, $pageSize, $pager)
+    function setPage($page, $pageCount, $total, $pageSize, $baseUrl = '', $label = '')
     {
         $this->pageInfo = array(
             'page' => intval($page),
             'pagecount' => max(1, intval($pageCount)),
             'total' => intval($total),
             'pagesize' => intval($pageSize),
-            'pager' => $pager
+            'baseurl' => (string)$baseUrl,
+            'label' => (string)$label
         );
     }
 
@@ -89,6 +90,17 @@ class MemberClass_Template extends MainClass_Template
         //先解析循环块，避免循环标签被当作普通标签清理
         foreach ($this->loopData as $name => $rows) {
             $content = $this->parseMemberLoop($content, $name, $rows);
+        }
+        //分页标签：[member:pager] 或 [member:pager len=5]
+        if (strpos($content, '[member:pager') !== false) {
+            $pageInfo = $this->pageInfo;
+            $content = preg_replace_callback('/\[member:pager(\s+[^\]]*)?\]/is', function ($m) use ($pageInfo) {
+                $len = 5;
+                if (!empty($m[1]) && preg_match('/\blen\s*=\s*(\d+)/i', $m[1], $lm)) {
+                    $len = max(1, intval($lm[1]));
+                }
+                return member_pager_html($pageInfo['baseurl'], $pageInfo['page'], $pageInfo['pagecount'], $pageInfo['label'], $len);
+            }, $content);
         }
         //分页信息
         foreach ($this->pageInfo as $k => $v) {
@@ -173,6 +185,8 @@ class MemberClass_Template extends MainClass_Template
         $content = $this->parseMenuList($content, '', -444);
         $content = $this->parseVideoList($content, -444, '', '');
         $content = $this->parseNewsList($content, -444, '');
+        $content = $this->parseCommentList($content, 0);
+        $content=$this->parseGbookList($content);
         $content = $this->parseTopicList($content);
         $content = $this->parseLinkList($content);
         $content = $this->parseIf($content);

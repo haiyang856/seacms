@@ -101,6 +101,8 @@ function parseChannelPart($templatePath,$currentTypeId)
 	$content=$mainClassObj->parseNewsAreaList($content);
 	$content=$mainClassObj->parseVideoList($content,$currentTypeId,'','');
 	$content=$mainClassObj->parseNewsList($content,$currentTypeId,'','');
+	$content=$mainClassObj->parseCommentList($content,0);
+	$content=$mainClassObj->parseGbookList($content);
 	$content=$mainClassObj->parseTopicList($content);
 	$content = str_replace("{newspagelist:typetext}",getTypeText($currentTypeId,1),$content);
 	return $content;

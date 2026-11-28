@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+	<head>
+		<title>《{playpage:name}》高清完整版在线观看{playpage:downlist}/[downlist:from]{/playpage:downlist} - {playpage:typename} - {seacms:sitename}</title>
+		<meta name="keywords" content="{playpage:name},{playpage:name}在线观看" />
+		<meta name="description" content="{playpage:name}高清完整版资源由{seacms:sitename}为广大网友收集而来，还免费提供{playpage:typename}{playpage:name}在线观看，还同时提供{playpage:name}剧情介绍、演员表、上映时间、上映地区、视频图片等影片信息。" />
+{seacms:load include.html}
+	</head>
+	<body>
+		<div class="myui-topbg clearfix"></div>
+		{seacms:top}
+
+		<div class="container">
+			<div class="row">
+				<!-- 影片信息 -->
+				<div class="myui-panel col-pd clearfix mt-vodhead">
+					<div class="myui-content__thumb">
+						<a class="myui-vodlist__thumb img-md-220 img-xs-130 picture" href="{playpage:link}" title="{playpage:name}">
+							<img class="lazyload" src="images/img/load.png" data-original="{playpage:pic}" />
+							<span class="play hidden-xs"></span>
+						</a>
+						<div class="mt-thumb-actions mt-only-xs">
+							<a class="btn btn-default" href="javascript:viod()" onclick="mtOpenReport({playpage:id})"><i class="fa fa-eject"></i> 报错</a>
+							<a class="btn btn-info" href="javascript:AddFav('{playpage:id}','')"><i class="fa fa-star"></i> 收藏</a>
+						</div>
+					</div>
+					<div class="myui-content__detail">
+						<div class="bdshare bdsharebuttonbox pull-right visible-lg">
+							<span class="bds_shere"></span>
+							<a class="bds_qzone" data-cmd="qzone"></a>
+							<a class="bds_tsina" data-cmd="tsina"></a>
+							<a class="bds_weixin" data-cmd="weixin"></a>
+							<a class="bds_tqq" data-cmd="tqq"></a>
+							<a class="bds_sqq" data-cmd="sqq"></a>
+							<a class="bds_bdhome" data-cmd="bdhome"></a>
+							<a class="bds_tqf" data-cmd="tqf"></a>
+							<a class="bds_youdao" data-cmd="youdao"></a>
+						</div>
+
+						<h1 class="title text-fff"><span class="mt-name">{playpage:name}</span> <font class="mt-note">{playpage:note}</font></h1>
+
+						<!-- 评分 -->
+						<div id="rating" class="score" data-id="{playpage:id}">
+							<span class="left text-muted">评分：</span>
+							<ul class="rating">
+								<li title="很差" val="1"><i class="fa {if:{playpage:score} >= 1}fa-star{elseif:{playpage:score} >= 0.5}fa-star-half-o{else}fa-star-o{end if}"></i></li>
+								<li title="较差" val="2"><i class="fa {if:{playpage:score} >= 2}fa-star{elseif:{playpage:score} >= 1.5}fa-star-half-o{else}fa-star-o{end if}"></i></li>
+								<li title="还行" val="3"><i class="fa {if:{playpage:score} >= 3}fa-star{elseif:{playpage:score} >= 2.5}fa-star-half-o{else}fa-star-o{end if}"></i></li>
+								<li title="推荐" val="4"><i class="fa {if:{playpage:score} >= 4}fa-star{elseif:{playpage:score} >= 3.5}fa-star-half-o{else}fa-star-o{end if}"></i></li>
+								<li title="力荐" val="5"><i class="fa {if:{playpage:score} >= 5}fa-star{elseif:{playpage:score} >= 4.5}fa-star-half-o{else}fa-star-o{end if}"></i></li>
+							</ul>
+							<span class="branch">{if:{playpage:score} > 0}{playpage:score}{else}暂无{end if}</span>
+							<span class="text-muted" id="ratewords">
+								{if:{playpage:score} > 4}力荐{elseif:{playpage:score} > 3}推荐{elseif:{playpage:score} > 2}还行{elseif:{playpage:score} > 1}较差{elseif:{playpage:score} > 0}很差{else}{end if}
+							</span>
+						</div>
+						<script type="text/javascript">Myui.Score();</script>
+						<p class="topline"></p>
+
+						<p class="data">
+							<span class="text-muted">分类：</span><a href="{playpage:typelink}">{playpage:typename}</a>
+							<span class="split-line"></span>
+							<span class="text-muted hidden-xs">地区：</span><a href="/{seacms:sitepath}search.php?searchtype=5&tid={playpage:typeid}&area={playpage:publisharea}">{playpage:publisharea}</a>
+							<span class="split-line"></span>
+							<span class="text-muted hidden-xs">年份：</span><a href="/{seacms:sitepath}search.php?searchtype=5&tid={playpage:typeid}&year={playpage:publishtime}">{playpage:publishtime}</a>
+						</p>
+						<p class="data hidden-xs"><span class="text-muted">主演：</span>{playpage:actor len=50}</p>
+						<p class="data mt-only-xs"><span class="text-muted">主演：</span>{playpage:actor len=15}</p>
+						<p class="data"><span class="text-muted">导演：</span>{playpage:director}</p>
+						<p class="data hidden-sm hidden-xs"><span class="text-muted">更新：</span>{playpage:addtime}</p>
+						<p class="desc text-collapse hidden-sm hidden-xs">
+							<span class="left text-muted">简介：</span>
+							<span class="sketch hidden-sm hidden-xs">{playpage:des len=50} <a href="#jq">详情 <i class="fa fa-angle-down"></i></a></span>
+						</p>
+
+						<div class="operate clearfix">
+							<div class="bdshare bdsharebuttonbox pull-right hidden-sm hidden-xs"></div>
+							<a class="btn btn-warm" href="{playpage:playlink}"><i class="fa fa-film"></i> 立即播放</a>
+							<a class="btn btn-default hidden-xs" href="javascript:viod()" onclick="mtOpenReport({playpage:id})"><i class="fa fa-eject"></i> 报错</a>
+							<a class="btn btn-info dropdown-hover hidden-xs" href="javascript:AddFav('{playpage:id}','')"><i class="fa fa-star"></i> 收藏</a>
+							<a class="btn btn-default dropdown-hover hidden-xs" href="javascript:;">
+								<div class="dropdown-box top fadeInDown clearfix">
+									<div class="item text-center">
+										<div class="qrcode-box active" style="background-color: #ffffff;">
+											<img class="icon" src="images/img/favicon.ico" width="35" height="35" />
+											<span id="qrcode" data-link="0" data-dark="#000000" data-light="#ffffff"></span>
+										</div>
+										<p>扫一扫用手机观看</p>
+									</div>
+								</div>
+								<i class="fa fa-qrcode font14"></i> 手机观看
+							</a>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="row">
+				<div class="col-md-wide-7 col-xs-1 padding-0">
+					<!-- 播放地址 -->
+					<div class="myui-panel myui-panel-bg clearfix">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_hd">
+								<div class="myui-panel__head active bottom-line clearfix">
+									<h3 class="title">播放地址</h3>
+									<a class="more sort-button" href="javascript:;"><i class="fa fa-sort-amount-asc"></i> 排序</a>
+									<ul class="nav nav-tabs active">
+										{playpage:playlist}
+										<li><a href="#playlist[playlist:i]" data-toggle="tab">[playlist:from]</a></li>
+										{/playpage:playlist}
+									</ul>
+								</div>
+							</div>
+							<div class="tab-content myui-panel_bd">
+								{playpage:playlist}
+								<div id="playlist[playlist:i]" class="tab-pane fade in clearfix">
+									<p class="text-muted col-pd">[playlist:intro]</p>
+									<ul class="myui-content__list sort-list clearfix" style="max-height: 420px; overflow: auto;">
+										[playlist:link target=_self]
+									</ul>
+								</div>
+								{/playpage:playlist}
+							</div>
+						</div>
+					</div>
+
+					<!-- 影片下载 -->
+					<script src="images/js/xunlei.js"></script>
+					{playpage:downlist}
+					<div class="myui-panel myui-panel-bg clearfix">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_hd">
+								<div class="myui-panel__head active bottom-line clearfix">
+									<h3 class="title">影片下载</h3>
+								</div>
+							</div>
+							<ul class="stui-vodlist__text downlist col-pd clearfix" style="max-height: 320px; overflow: auto;">
+								<li class="striped-head clearfix">
+									<span class="col-md-wide-25 col-sm-wide-25 col-xs-wide-4">名称</span>
+									<span class="col-md-wide-5 col-sm-wide-45 hidden-xs">下载地址</span>
+									<span class="col-md-wide-25 col-sm-wide-3 col-xs-wide-6 text-right">操作</span>
+								</li>
+								<script type="text/javascript">
+									function echoDown(str,num){
+										var s=str.split("###");
+										for(var i=0;i<s.length;i++){
+											var gurl=s[i].split("$");
+											document.write('<li class="striped-head top-line clearfix"><span class="text col-md-wide-25 col-sm-wide-6 col-xs-wide-6"><input type="checkbox" name="down_url_list_'+ num +'" value="'+gurl[1]+'" class="down_url" /> '+gurl[0]+'</span><span class="col-md-wide-4 hidden-sm hidden-xs"><input class="form-control" type="text" name="" value="'+gurl[1]+'" /></span><span class="col-md-wide-35 col-sm-wide-4 col-xs-wide-4 text-right"><a class="btn btn-primary common_down" href=\"javascript:;\">迅雷下载</a><a href="javascript:;" class="btn btn-default hidden-xs thunderkk" style="margin-left:5px;">看看播放</a></span></li>');
+										}
+									}
+								</script>
+								<script type="text/javascript">var GvodUrls[downlist:i] = "[downlist:linkstr]";echoDown(GvodUrls[downlist:i],0);</script>
+								<li class="striped-head top-line clearfix">
+									<span class="col-md-wide-25 col-sm-wide-25 col-xs-wide-4"><input type="checkbox" name="checkall" /> 全选</span>
+									<span class="col-md-wide-5 col-sm-wide-45 hidden-xs">没有安装迅雷？<a target="_blank" href="http://dl.xunlei.com/">点击这里下载最新版迅雷 &gt;</a></span>
+									<span class="col-md-wide-25 col-sm-wide-3 col-xs-wide-6 text-right"><a class="btn btn-default thunder_down_all" href="javascript:;" >迅雷下载选中文件</a></span>
+								</li>
+							</ul>
+						</div>
+					</div>
+					{/playpage:downlist}
+
+					<!-- 剧情介绍 -->
+					<div class="myui-panel myui-panel-bg clearfix" id="jq">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_hd">
+								<div class="myui-panel__head active bottom-line clearfix">
+									<h3 class="title">剧情介绍</h3>
+								</div>
+							</div>
+							<div class="tab-content myui-panel_bd">{playpage:des}</div>
+						</div>
+					</div>
+
+					<!-- 猜你喜欢 -->
+					<div class="myui-panel myui-panel-bg clearfix">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_hd">
+								<div class="myui-panel__head active bottom-line clearfix">
+									<h3 class="title">猜你喜欢</h3>
+									<ul class="nav nav-tabs active">
+										<li class="active"><a href="#type" data-toggle="tab">同类型</a></li>
+									</ul>
+								</div>
+							</div>
+							<div class="tab-content myui-panel_bd mt-guess">
+								<ul id="type" class="myui-vodlist__bd tab-pane fade in active clearfix">
+									{seacms:videolist type=current num=10 order=time}
+									<li class="col-md-6 col-sm-4 col-xs-3">
+										<div class="myui-vodlist__box">
+											<a class="myui-vodlist__thumb lazyload" href="[videolist:link]" title="[videolist:name]" data-original="[videolist:pic]">
+												<span class="play"></span>
+												<span class="pic-tag pic-tag-top">[videolist:score]分</span>
+												<span class="pic-text text-right">[videolist:note]</span>
+											</a>
+											<div class="myui-vodlist__detail">
+												<h4 class="title text-overflow"><a href="[videolist:link]" title="[videolist:name]">[videolist:name]</a></h4>
+												<p class="text text-overflow text-muted hidden-xs">[videolist:publishtime]/[videolist:publisharea]/[videolist:typename]</p>
+											</div>
+										</div>
+									</li>
+									{/seacms:videolist}
+								</ul>
+							</div>
+						</div>
+					</div>
+
+					<!-- 评论 -->
+					<div class="myui-panel myui-panel-bg clearfix">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_bd">
+								{playpage:comment}
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- 侧栏 -->
+				<div class="col-md-wide-3 col-xs-1 myui-sidebar hidden-sm hidden-xs">
+					<div class="myui-panel myui-panel-bg clearfix">
+						<div class="myui-panel-box clearfix">
+							<div class="myui-panel_hd">
+								<div class="myui-panel__head clearfix">
+									<h3 class="title">热播{playpage:typename}</h3>
+									<a class="more text-muted" href="{playpage:typelink}">更多 <i class="fa fa-angle-right"></i></a>
+								</div>
+							</div>
+							<div class="myui-panel_bd">
+								<ul class="myui-vodlist__media mt-side-list col-pd clearfix">
+									{seacms:videolist type=current num=9 order=hit}
+									<li>
+										<div class="thumb">
+											<a class="myui-vodlist__thumb img-xs-70 lazyload" href="[videolist:link]" title="[videolist:name]" data-original="[videolist:pic]">
+												<span class="pic-tag pic-tag-top">[videolist:score]分</span>
+											</a>
+										</div>
+										<div class="detail detail-side">
+											<h4 class="title text-overflow"><a href="[videolist:link]" title="[videolist:name]">[videolist:name]</a></h4>
+											<p class="mt-side-note text-overflow">[videolist:note]</p>
+											<p class="font-12 text-overflow text-muted margin-0">[videolist:typename] · [videolist:publisharea]</p>
+										</div>
+									</li>
+									{/seacms:videolist}
+								</ul>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<script type="text/javascript">
+			$(".tab-pane:first,.nav-tabs li:first").addClass("active");
+			{if:{playpage:upid} == 1}
+			$(".sort-list li").addClass("col-md-6 col-sm-4 col-xs-2");
+			{elseif:{playpage:upid} == 3}
+			$(".sort-list li").addClass("col-md-6 col-sm-4 col-xs-2");
+			{else}
+			$(".sort-list li").addClass("col-md-8 col-sm-6 col-xs-4");
+			{end if}
+			$(".sort-list a").addClass("btn btn-default");
+			$(".sort-list a[style='color:red']").css("color","").removeClass("btn-gray").addClass("btn-warm active");
+		</script>
+		<script type="text/javascript">Myui.Other.Topbg($(".mt-vodhead").offset().top + $(".mt-vodhead").outerHeight());</script>
+		<div style="display:none;">{playpage:hit}</div>
+
+		<!-- 报错悬浮窗 -->
+		<div class="mt-report-modal" id="mtReportModal">
+			<div class="mt-report-modal__mask"></div>
+			<div class="mt-report-modal__box">
+				<button type="button" class="mt-report-modal__close" aria-label="关闭"><i class="fa fa-times"></i></button>
+				<iframe id="mtReportFrame" src="about:blank" title="影片报错"></iframe>
+			</div>
+		</div>
+		<script type="text/javascript">
+			function mtOpenReport(id){
+				var m=document.getElementById('mtReportModal');
+				document.getElementById('mtReportFrame').src='/'+sitePath+'err.php?id='+id;
+				m.classList.add('open');
+			}
+			(function(){
+				var m=document.getElementById('mtReportModal');
+				if(!m) return;
+				function closeReport(){m.classList.remove('open');}
+				m.querySelector('.mt-report-modal__mask').addEventListener('click',closeReport);
+				m.querySelector('.mt-report-modal__close').addEventListener('click',closeReport);
+				document.addEventListener('keydown',function(e){if(e.key==='Escape')closeReport();});
+			})();
+		</script>
+		{seacms:foot}
+	</body>
+</html>

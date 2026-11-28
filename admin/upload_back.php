@@ -1,5 +1,6 @@
 <?php 
 require_once(dirname(__FILE__)."/config.php");
+if($_SERVER['REQUEST_METHOD']!=='POST'){ exit('非法上传,你觉得这有意思么?'); }
 require_once(sea_DATA."/mark/inc_photowatermark_config.php");
 $up = new uploader();
 //修改默认配置
