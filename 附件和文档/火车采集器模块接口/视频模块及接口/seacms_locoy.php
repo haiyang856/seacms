@@ -31,6 +31,10 @@ if(isset($_REQUEST["list"])){
 }
 
 $v_data = getDataByRequest();
+if (!is_array($v_data)) {
+	echo $v_data;
+	die();
+}
 echo $col->_into_database($v_data);
 die();
 
@@ -178,13 +182,24 @@ function getDataByRequest(/* $requestData */){
 		global $cfg_cj_rq,$cfg_cj_rq_s,$cfg_cj_rq_e,$cfg_cj_dc,$cfg_cj_dc_s,$cfg_cj_dc_e,$cfg_cj_pf,$cfg_cj_pf_s,$cfg_cj_pf_e;
 		
 		//pf
-		if($cfg_cj_pf=='1'){$v_data['v_scorenum'] = 1; $v_data['v_score'] = mt_rand($cfg_cj_pf_s,$cfg_cj_pf_e);}
+		if($cfg_cj_pf=='1'){$v_data['v_scorenum'] = 1; $v_data['v_score'] = cjRand($cfg_cj_pf_s,$cfg_cj_pf_e);}
 		//dc
-		if($cfg_cj_dc=='1'){$v_data['v_digg'] = mt_rand($cfg_cj_dc_s,$cfg_cj_dc_e); $v_data['v_tread'] = mt_rand($cfg_cj_dc_s,$cfg_cj_dc_e);}
+		if($cfg_cj_dc=='1'){$v_data['v_digg'] = cjRand($cfg_cj_dc_s,$cfg_cj_dc_e); $v_data['v_tread'] = cjRand($cfg_cj_dc_s,$cfg_cj_dc_e);}
 		//rq
-		if($cfg_cj_rq=='1'){$v_data['v_hit'] = mt_rand($cfg_cj_rq_s,$cfg_cj_rq_e);}
+		if($cfg_cj_rq=='1'){$v_data['v_hit'] = cjRand($cfg_cj_rq_s,$cfg_cj_rq_e);}
 
 	return $v_data;
+}
+
+//配置区间随机数，兼容 PHP 8 对非整型/反向区间的异常
+function cjRand($min, $max)
+{
+	$min = intval($min);
+	$max = intval($max);
+	if ($max < $min) {
+		$max = $min;
+	}
+	return mt_rand($min, $max);
 }
 
 function makeTopicSelect($selectName,$strSelect,$topicId)
@@ -376,6 +391,7 @@ function uploadftp2($picUrl)
 
 function cache_clear($dir) {
   $dh=@opendir($dir);
+  if(!$dh) return;
   while ($file=@readdir($dh)) {
     if($file!="." && $file!="..") {
       $fullpath=$dir."/".$file;
@@ -389,7 +405,9 @@ function cache_clear($dir) {
 
 function getFolderList($cDir)
 {
-	$dh = dir($cDir);
+	$dh = @dir($cDir);
+	if(!$dh) return array();
+	$f = array();
 	$k=0;
 	while($filename=$dh->read())
 	{
@@ -454,7 +472,8 @@ function getfileextend($filename)
 
 function getDirSize($dir)
 { 
-	$handle = opendir($dir);
+	$handle = @opendir($dir);
+	if(!$handle) return 0;
 	$sizeResult = 0;
 	while (false!==($FolderOrFile = readdir($handle)))
 	{ 
