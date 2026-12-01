@@ -42,6 +42,21 @@ function netpay_default_config()
         'usdt_gateway'        => '',
         'usdt_token'          => '',
         'usdt_trade_type'     => 'usdt.trc20',
+        // Stripe（Checkout 托管收银台）
+        'stripe_enable'         => 'off',
+        'stripe_secret_key'     => '',
+        'stripe_webhook_secret' => '',
+        'stripe_currency'       => 'CNY',
+        'stripe_rate'           => '1',
+        'stripe_api_base'       => 'https://api.stripe.com',
+        // PayPal（Orders v2）
+        'paypal_enable'         => 'off',
+        'paypal_client_id'      => '',
+        'paypal_client_secret'  => '',
+        'paypal_webhook_id'     => '',
+        'paypal_currency'       => 'CNY',
+        'paypal_rate'           => '1',
+        'paypal_api_base'       => 'https://api-m.paypal.com',
         // 站内积分定价
         'pay_cny_points'      => '100',
         'pay_usdt_points'     => '700',
@@ -136,7 +151,7 @@ function netpay_validate_config($input)
         $config[$key] = $value;
     }
 
-    $onoffKeys = array('alipay_enable', 'wechat_enable', 'mazfu_enable', 'usdt_enable');
+    $onoffKeys = array('alipay_enable', 'wechat_enable', 'mazfu_enable', 'usdt_enable', 'stripe_enable', 'paypal_enable');
     foreach (array_keys(netpay_mazfu_type_map()) as $type) {
         $onoffKeys[] = 'mazfu_' . $type;
     }
@@ -145,9 +160,14 @@ function netpay_validate_config($input)
     }
 
     // 网关地址校验
-    foreach (array('alipay_gateway', 'wechat_gateway', 'mazfu_gateway', 'usdt_gateway') as $k) {
+    foreach (array('alipay_gateway', 'wechat_gateway', 'mazfu_gateway', 'usdt_gateway', 'stripe_api_base', 'paypal_api_base') as $k) {
         if ($config[$k] !== '' && !netpay_url_is_valid($config[$k])) {
             $errors[] = '网关地址格式不正确：' . $k;
+        }
+    }
+    foreach (array('stripe_api_base', 'paypal_api_base') as $k) {
+        if ($config[$k] !== '' && stripos($config[$k], 'https://') !== 0) {
+            $errors[] = 'API 地址必须使用 HTTPS：' . $k;
         }
     }
     if ($config['pay_notify_base'] !== '' && !netpay_url_is_valid($config['pay_notify_base'])) {
@@ -168,6 +188,26 @@ function netpay_validate_config($input)
     }
     if (strlen($config['wechat_key']) > 128 || strlen($config['wechat_secret']) > 128 || strlen($config['mazfu_key']) > 128 || strlen($config['usdt_token']) > 256) {
         $errors[] = '支付密钥长度超出限制';
+    }
+    if (strlen($config['stripe_secret_key']) > 256 || strlen($config['stripe_webhook_secret']) > 256
+        || strlen($config['paypal_client_id']) > 256 || strlen($config['paypal_client_secret']) > 256
+        || strlen($config['paypal_webhook_id']) > 128) {
+        $errors[] = 'Stripe / PayPal 密钥长度超出限制';
+    }
+
+    // 外币收款币种与汇率
+    foreach (array('stripe', 'paypal') as $ch) {
+        $curKey = $ch . '_currency';
+        $rateKey = $ch . '_rate';
+        $config[$curKey] = strtoupper($config[$curKey]);
+        if (!in_array($config[$curKey], netpay_supported_fx_currencies(), true)) {
+            $errors[] = strtoupper($ch) . ' 收款币种不受支持，可选：' . implode('/', netpay_supported_fx_currencies());
+        }
+        if ($config[$curKey] === 'CNY') {
+            $config[$rateKey] = '1';
+        } elseif (!is_numeric($config[$rateKey]) || floatval($config[$rateKey]) <= 0 || floatval($config[$rateKey]) > 100000) {
+            $errors[] = strtoupper($ch) . ' 折算汇率必须为大于 0 的数字';
+        }
     }
 
     // 积分比例
@@ -223,6 +263,16 @@ function netpay_validate_config($input)
     if ($config['usdt_enable'] === 'on') {
         if (!netpay_url_is_valid($config['usdt_gateway']) || $config['usdt_token'] === '') {
             $errors[] = '启用 USDT 收款时必须填写 BEpusdt 地址和通信密钥';
+        }
+    }
+    if ($config['stripe_enable'] === 'on') {
+        if ($config['stripe_secret_key'] === '') {
+            $errors[] = '启用 Stripe 时必须填写 Secret Key';
+        }
+    }
+    if ($config['paypal_enable'] === 'on') {
+        if ($config['paypal_client_id'] === '' || $config['paypal_client_secret'] === '') {
+            $errors[] = '启用 PayPal 时必须填写 Client ID 和 Client Secret';
         }
     }
 
@@ -495,6 +545,8 @@ function netpay_channel_name($channel)
         'wechat' => '微信支付',
         'mazfu' => '码支付',
         'usdt' => 'USDT',
+        'stripe' => 'Stripe',
+        'paypal' => 'PayPal',
         'sign' => '签到',
         'promo' => '推广链接',
         'reg' => '注册赠送',
@@ -548,6 +600,44 @@ function netpay_mazfu_type_map()
 }
 
 /**
+ * 支持的外币收款币种（均为两位小数币种）
+ */
+function netpay_supported_fx_currencies()
+{
+    return array('CNY', 'USD', 'EUR', 'GBP', 'HKD', 'SGD', 'AUD', 'CAD', 'NZD', 'CHF');
+}
+
+function netpay_channel_currency($channel)
+{
+    $currency = strtoupper((string)netpay_cfg($channel . '_currency', 'CNY'));
+    return in_array($currency, netpay_supported_fx_currencies(), true) ? $currency : 'CNY';
+}
+
+/**
+ * 站点人民币金额按渠道币种与汇率折算为实际收款金额
+ * @return array|false currency/rate/value
+ */
+function netpay_channel_charge($amountCny, $channel)
+{
+    $currency = netpay_channel_currency($channel);
+    $rate = $currency === 'CNY' ? 1.0 : floatval(netpay_cfg($channel . '_rate', 0));
+    if ($rate <= 0) {
+        return false;
+    }
+    $value = round(floatval($amountCny) / $rate, 2);
+    if ($value <= 0) {
+        return false;
+    }
+    return array('currency' => $currency, 'rate' => $rate, 'value' => $value);
+}
+
+function netpay_channel_fx_hint($channel, $desc)
+{
+    $currency = netpay_channel_currency($channel);
+    return $currency === 'CNY' ? $desc : $desc . '（' . $currency . ' 结算）';
+}
+
+/**
  * 当前可用支付方式
  * @return array
  */
@@ -576,6 +666,22 @@ function netpay_available_channels()
     }
     if (netpay_cfg('usdt_enable') === 'on') {
         $list[] = array('channel' => 'usdt', 'name' => 'USDT', 'currency' => 'USDT', 'desc' => 'BEpusdt 链上收款');
+    }
+    if (netpay_cfg('stripe_enable') === 'on') {
+        $list[] = array(
+            'channel'  => 'stripe',
+            'name'     => 'Stripe',
+            'currency' => 'CNY',
+            'desc'     => netpay_channel_fx_hint('stripe', 'Checkout 信用卡支付'),
+        );
+    }
+    if (netpay_cfg('paypal_enable') === 'on') {
+        $list[] = array(
+            'channel'  => 'paypal',
+            'name'     => 'PayPal',
+            'currency' => 'CNY',
+            'desc'     => netpay_channel_fx_hint('paypal', 'PayPal 国际账户支付'),
+        );
     }
     return $list;
 }

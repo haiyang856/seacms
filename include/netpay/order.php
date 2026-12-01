@@ -38,7 +38,7 @@ function netpay_create_order($uid, $uname, $amount, $currency, $channel, $extra 
     if (!in_array($currency, array('CNY', 'USDT'), true)) {
         return array('ok' => false, 'error' => '不支持的币种');
     }
-    if (!in_array($channel, array('alipay', 'wechat', 'mazfu', 'usdt'), true)) {
+    if (!in_array($channel, array('alipay', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal'), true)) {
         return array('ok' => false, 'error' => '不支持的支付方式');
     }
     // 金额小数位校验：最多两位，避免静默四舍五入造成展示与记账不一致
@@ -75,6 +75,16 @@ function netpay_create_order($uid, $uname, $amount, $currency, $channel, $extra 
     }
     if ($channel === 'usdt') {
         $ext['usdt_trade_type'] = netpay_cfg('usdt_trade_type');
+    }
+    if ($channel === 'stripe' || $channel === 'paypal') {
+        // 固化下单时的收款币种与金额，避免回调时汇率变动导致校验失败
+        $charge = netpay_channel_charge($amount, $channel);
+        if ($charge === false) {
+            return array('ok' => false, 'error' => '支付币种或汇率配置不正确，请联系管理员');
+        }
+        $ext['fx_currency'] = $charge['currency'];
+        $ext['fx_rate'] = $charge['rate'];
+        $ext['fx_amount'] = $charge['value'];
     }
     if (!empty($extra['test'])) {
         $ext['test'] = 1;
@@ -209,6 +219,30 @@ function netpay_get_order($orderno)
 }
 
 /**
+ * 订单实际收款币种与金额：优先读取下单时固化的折算信息
+ * @return array|false currency/rate/value
+ */
+function netpay_order_charge($order, $channel)
+{
+    if (is_array($order) && !empty($order['ext'])) {
+        $ext = json_decode((string)$order['ext'], true);
+        if (is_array($ext) && isset($ext['fx_currency'], $ext['fx_amount'])) {
+            $currency = strtoupper((string)$ext['fx_currency']);
+            $value = round(floatval($ext['fx_amount']), 2);
+            if (in_array($currency, netpay_supported_fx_currencies(), true) && $value > 0) {
+                return array(
+                    'currency' => $currency,
+                    'rate'     => isset($ext['fx_rate']) ? floatval($ext['fx_rate']) : 1,
+                    'value'    => $value,
+                );
+            }
+        }
+    }
+    $amount = is_array($order) && isset($order['amount']) ? $order['amount'] : 0;
+    return netpay_channel_charge($amount, $channel);
+}
+
+/**
  * 根据支付方式生成支付跳转内容
  * @return array ok/type(redirect|form|html)/url/html/error
  */
@@ -230,6 +264,14 @@ function netpay_start_payment($order)
     if ($channel === 'usdt') {
         require_once(dirname(__FILE__) . '/usdt.php');
         return netpay_usdt_create($order);
+    }
+    if ($channel === 'stripe') {
+        require_once(dirname(__FILE__) . '/stripe.php');
+        return netpay_stripe_create($order);
+    }
+    if ($channel === 'paypal') {
+        require_once(dirname(__FILE__) . '/paypal.php');
+        return netpay_paypal_create($order);
     }
     return array('ok' => false, 'error' => '未知的支付方式');
 }

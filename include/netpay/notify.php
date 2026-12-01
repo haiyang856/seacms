@@ -1,7 +1,7 @@
 <?php
 /**
  * 在线充值支付回调统一入口
- * 访问方式：/include/netpay/notify.php?channel=alipay|wechat|mazfu|usdt
+ * 访问方式：/include/netpay/notify.php?channel=alipay|wechat|mazfu|usdt|stripe|paypal
  */
 @ini_set('display_errors', '0');
 error_reporting(E_ALL & ~E_WARNING & ~E_NOTICE & ~E_DEPRECATED);
@@ -10,7 +10,7 @@ require_once(dirname(dirname(__FILE__)) . '/common.php');
 require_once(dirname(__FILE__) . '/order.php');
 
 $channel = isset($_GET['channel']) ? strtolower(trim((string)$_GET['channel'])) : '';
-if (!in_array($channel, array('alipay', 'wechat', 'mazfu', 'usdt'), true)) {
+if (!in_array($channel, array('alipay', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal'), true)) {
     http_response_code(400);
     echo 'invalid channel';
     exit;
@@ -72,5 +72,35 @@ if ($channel === 'usdt') {
     $result = netpay_usdt_verify_notify($data);
     $ok = netpay_notify_handle($result, 'usdt');
     echo $ok ? 'ok' : 'fail';
+    exit;
+}
+
+if ($channel === 'stripe') {
+    header('Content-Type: text/plain; charset=utf-8');
+    require_once(dirname(__FILE__) . '/stripe.php');
+    $raw = file_get_contents('php://input');
+    $sig = isset($_SERVER['HTTP_STRIPE_SIGNATURE']) ? (string)$_SERVER['HTTP_STRIPE_SIGNATURE'] : '';
+    $result = netpay_stripe_verify_notify($raw, $sig);
+    if (netpay_notify_handle($result, 'stripe')) {
+        echo 'success';
+    } else {
+        http_response_code(400);
+        echo 'fail';
+    }
+    exit;
+}
+
+if ($channel === 'paypal') {
+    header('Content-Type: text/plain; charset=utf-8');
+    require_once(dirname(__FILE__) . '/paypal.php');
+    $raw = file_get_contents('php://input');
+    $data = json_decode($raw, true);
+    $result = netpay_paypal_verify_notify(is_array($data) ? $data : array());
+    if (netpay_notify_handle($result, 'paypal')) {
+        echo 'ok';
+    } else {
+        http_response_code(400);
+        echo 'fail';
+    }
     exit;
 }

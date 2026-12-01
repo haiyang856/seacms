@@ -60,7 +60,7 @@ if (!in_array($status, array('', '0', '1', '2', '4', '9'), true)) {
     $status = '';
 }
 $channel = isset($_GET['channel']) ? strtolower(trim((string)$_GET['channel'])) : '';
-if (!in_array($channel, array('', 'card', 'alipay', 'wechat', 'mazfu', 'usdt', 'sign', 'promo', 'reg'), true)) {
+if (!in_array($channel, array('', 'card', 'alipay', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal', 'sign', 'promo', 'reg'), true)) {
     $channel = '';
 }
 $uname = isset($_GET['uname']) ? trim((string)$_GET['uname']) : '';

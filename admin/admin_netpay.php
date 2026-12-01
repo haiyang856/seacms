@@ -66,8 +66,9 @@ function netpay_admin_copy($value)
 
 $configFile = netpay_config_file();
 $configWritable = (is_file($configFile) && is_writable($configFile)) || (!is_file($configFile) && is_writable(dirname($configFile)));
+$channelKeys = array('alipay', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal');
 $enabledCount = 0;
-foreach (array('alipay', 'wechat', 'mazfu', 'usdt') as $channelKey) {
+foreach ($channelKeys as $channelKey) {
     if (isset($config[$channelKey . '_enable']) && $config[$channelKey . '_enable'] === 'on') {
         $enabledCount++;
     }
@@ -109,6 +110,8 @@ $baseUrl = netpay_base_url();
 .np-ico-wechat{background:linear-gradient(135deg,#07c160,#3ddc84);}
 .np-ico-mazfu{background:linear-gradient(135deg,#7c3aed,#a78bfa);}
 .np-ico-usdt{background:linear-gradient(135deg,#26a17b,#4fd1a5);}
+.np-ico-stripe{background:linear-gradient(135deg,#635bff,#8b85ff);}
+.np-ico-paypal{background:linear-gradient(135deg,#003087,#009cde);}
 .np-ico-common{background:linear-gradient(135deg,#64748b,#94a3b8);}
 .np-card-title h2{margin:0;font-size:14px;font-weight:600;color:#1f2a44;}
 .np-card-title p{margin:3px 0 0;font-size:11px;color:#8a94a6;}
@@ -177,7 +180,7 @@ $baseUrl = netpay_base_url();
         </div>
         <div class="np-meta-item">
             <span>已启用渠道</span>
-            <em class="<?php echo $enabledCount > 0 ? 'np-ok' : 'np-bad'; ?>"><?php echo $enabledCount; ?> / 4</em>
+            <em class="<?php echo $enabledCount > 0 ? 'np-ok' : 'np-bad'; ?>"><?php echo $enabledCount; ?> / <?php echo count($channelKeys); ?></em>
         </div>
         <div class="np-meta-item">
             <span>回调基础地址</span>
@@ -191,6 +194,8 @@ $baseUrl = netpay_base_url();
         <a href="#np-wechat">微信支付</a>
         <a href="#np-mazfu">码支付</a>
         <a href="#np-usdt">USDT</a>
+        <a href="#np-stripe">Stripe</a>
+        <a href="#np-paypal">PayPal</a>
         <a href="#np-common">通用设置</a>
     </nav>
 
@@ -417,6 +422,118 @@ $baseUrl = netpay_base_url();
             <div class="np-field">
                 <label>异步通知地址</label>
                 <div class="np-control"><?php echo netpay_admin_copy(netpay_notify_url('usdt')); ?></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="np-card" id="np-stripe">
+        <div class="np-card-head">
+            <div class="np-card-title">
+                <span class="np-ico np-ico-stripe">S</span>
+                <div><h2>Stripe</h2><p>Checkout 托管收银台，信用卡收单</p></div>
+            </div>
+            <?php echo netpay_admin_switch('stripe_enable', $config['stripe_enable']); ?>
+        </div>
+        <div class="np-card-body">
+            <div class="np-field">
+                <label>Secret Key</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_secret('stripe_secret_key', $config['stripe_secret_key'], 'sk_live_... / sk_test_...'); ?>
+                    <div class="np-note">Stripe 后台 API 密钥，仅保存在服务端配置文件中。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>Webhook 密钥</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_secret('stripe_webhook_secret', $config['stripe_webhook_secret'], 'whsec_...（可留空）'); ?>
+                    <div class="np-note">配置后可通过异步通知防止掉单；留空时依赖用户支付后跳回本站同步验单。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>收款币种</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_input('stripe_currency', $config['stripe_currency'], 'text', 'class="np-input np-small" maxlength="3"'); ?>
+                    <div class="np-note">可选：<?php echo netpay_html(implode(' / ', netpay_supported_fx_currencies())); ?>，需与 Stripe 账户支持币种一致。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>折算汇率</label>
+                <div class="np-control">
+                    <div class="np-inline">1 <?php echo netpay_html($config['stripe_currency']); ?> = <?php echo netpay_admin_input('stripe_rate', $config['stripe_rate'], 'text', 'class="np-input np-small"'); ?> 元人民币</div>
+                    <div class="np-note">收款币种为 CNY 时固定为 1；其他币种按此汇率把站内人民币金额折算为实际扣款金额，下单后汇率即锁定。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>API 地址</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_input('stripe_api_base', $config['stripe_api_base'], 'text', 'maxlength="200"'); ?>
+                    <div class="np-note">默认 <code>https://api.stripe.com</code>，必须为 HTTPS。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>异步通知地址</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_copy(netpay_notify_url('stripe')); ?>
+                    <div class="np-note">在 Stripe Dashboard → Webhooks 中添加该地址，监听 <code>checkout.session.completed</code> 事件。</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="np-card" id="np-paypal">
+        <div class="np-card-head">
+            <div class="np-card-title">
+                <span class="np-ico np-ico-paypal">P</span>
+                <div><h2>PayPal</h2><p>Orders v2 国际收单，支付后自动 capture</p></div>
+            </div>
+            <?php echo netpay_admin_switch('paypal_enable', $config['paypal_enable']); ?>
+        </div>
+        <div class="np-card-body">
+            <div class="np-field">
+                <label>Client ID</label>
+                <div class="np-control"><?php echo netpay_admin_input('paypal_client_id', $config['paypal_client_id'], 'text', 'maxlength="256"'); ?></div>
+            </div>
+            <div class="np-field">
+                <label>Client Secret</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_secret('paypal_client_secret', $config['paypal_client_secret'], 'PayPal 应用 Secret'); ?>
+                    <div class="np-note">在 PayPal Developer → Apps &amp; Credentials 中创建应用后获取。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>收款币种</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_input('paypal_currency', $config['paypal_currency'], 'text', 'class="np-input np-small" maxlength="3"'); ?>
+                    <div class="np-note">可选：<?php echo netpay_html(implode(' / ', netpay_supported_fx_currencies())); ?>。PayPal 账户通常建议使用 USD 并填写汇率。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>折算汇率</label>
+                <div class="np-control">
+                    <div class="np-inline">1 <?php echo netpay_html($config['paypal_currency']); ?> = <?php echo netpay_admin_input('paypal_rate', $config['paypal_rate'], 'text', 'class="np-input np-small"'); ?> 元人民币</div>
+                    <div class="np-note">收款币种为 CNY 时固定为 1；请按最新汇率填写，避免实际扣款金额偏差。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>API 地址</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_input('paypal_api_base', $config['paypal_api_base'], 'text', 'maxlength="200"'); ?>
+                    <div class="np-note">正式环境 <code>https://api-m.paypal.com</code>；沙箱环境 <code>https://api-m.sandbox.paypal.com</code>。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>Webhook ID</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_input('paypal_webhook_id', $config['paypal_webhook_id'], 'text', 'maxlength="128"'); ?>
+                    <div class="np-note">在 PayPal 应用 Webhooks 中创建后填写，用于校验异步通知；留空则仅依赖同步跳回 capture。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>异步通知地址</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_copy(netpay_notify_url('paypal')); ?>
+                    <div class="np-note">监听 <code>PAYMENT.CAPTURE.COMPLETED</code> 与 <code>CHECKOUT.ORDER.APPROVED</code> 事件。</div>
+                </div>
             </div>
         </div>
     </section>
