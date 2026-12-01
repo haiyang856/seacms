@@ -1,0 +1,53 @@
+{seacms:top}
+<div class="row member-layout">
+  <div class="col-md-3 col-sm-12">{seacms:load menu.html}</div>
+  <div class="col-md-9 col-sm-12">
+    <section class="member-card">
+      <div class="card-head">
+        <h2>账号绑定</h2>
+        <span class="card-sub">已绑定 {member:boundcount} / {member:providercount} 个渠道</span>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table member-table">
+            <thead>
+              <tr>
+                <th>渠道</th>
+                <th style="width:100px;">状态</th>
+                <th class="hidden-xs">绑定账号</th>
+                <th class="hidden-xs">绑定时间</th>
+                <th style="width:110px;">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {member:bindlist}
+              <tr>
+                <td><strong>[bindlist:name]</strong></td>
+                <td>[bindlist:boundtext]</td>
+                <td class="hidden-xs">[bindlist:nickname]</td>
+                <td class="hidden-xs">[bindlist:time]</td>
+                <td>
+                  {if:[bindlist:bound]==1}
+                  <form action="?action=unbind" method="post" style="display:inline;" onsubmit="return confirm('确定解绑该渠道吗？解绑后将无法再用该账号登录。');">
+                    <input type="hidden" name="csrf_token" value="{member:csrftoken}">
+                    <input type="hidden" name="provider" value="[bindlist:provider]">
+                    <button type="submit" class="btn btn-default btn-xs">解绑</button>
+                  </form>
+                  {else}
+                  <a class="btn btn-primary btn-xs" href="[bindlist:bindurl]">立即绑定</a>
+                  {end if}
+                </td>
+              </tr>
+              {/member:bindlist}
+              {member:bindlist-empty}
+              <tr><td colspan="5" class="text-center text-muted">暂无可绑定的三方登录渠道，请先在后台开启。</td></tr>
+              {/member:bindlist-empty}
+            </tbody>
+          </table>
+        </div>
+        <p class="text-muted" style="margin-top:12px;font-size:12px;">绑定后可直接使用对应平台账号登录本站；解绑后将无法再用该账号登录。</p>
+      </div>
+    </section>
+  </div>
+</div>
+{seacms:foot}

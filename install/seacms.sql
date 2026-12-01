@@ -528,6 +528,24 @@ CREATE TABLE `sea_member` (
   KEY `idx_email` (`email`)
 ) ENGINE=InnoDB  DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+DROP TABLE IF EXISTS `sea_member_oauth`;
+CREATE TABLE `sea_member_oauth` (
+  `id` int(10) unsigned NOT NULL auto_increment,
+  `uid` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `provider` varchar(20) NOT NULL DEFAULT '',
+  `openid` varchar(128) NOT NULL DEFAULT '',
+  `unionid` varchar(128) NOT NULL DEFAULT '',
+  `nickname` varchar(100) NOT NULL DEFAULT '',
+  `avatar` varchar(255) NOT NULL DEFAULT '',
+  `email` varchar(255) NOT NULL DEFAULT '',
+  `addtime` int(10) unsigned NOT NULL DEFAULT '0',
+  `lasttime` int(10) unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY  (`id`),
+  UNIQUE KEY `uk_provider_openid` (`provider`,`openid`),
+  KEY `idx_uid` (`uid`),
+  KEY `idx_unionid` (`provider`,`unionid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 DROP TABLE IF EXISTS `sea_sms_code`;
 CREATE TABLE `sea_sms_code` (
   `id` int(10) unsigned NOT NULL auto_increment,

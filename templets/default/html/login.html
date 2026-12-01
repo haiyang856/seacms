@@ -6,6 +6,7 @@
 	<meta name="keywords" content="会员登录,{seacms:sitename}" />
 	<meta name="description" content="登录 {seacms:sitename} 会员账号，观看高清影视内容。" />
 	{seacms:load include.html}
+	{seacms:load sso.html}
 </head>
 <body>
 	{seacms:top}
@@ -40,6 +41,12 @@
 										</li>
 									</ul>
 								</form>
+								{if:{login:ssocount}>0}
+								<div class="sso-login">
+									<div class="sso-login__title">其他账号登录</div>
+									<div class="sso-login__list">{login:sso}</div>
+								</div>
+								{end if}
 							</div>
 						</div>
 					</div>

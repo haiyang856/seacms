@@ -10,6 +10,8 @@ require_once(sea_INC.'/main.class.php');
 require_once(sea_INC.'/netpay/order.php');
 require_once(sea_ROOT.'/include/messaging/config.php');
 require_once(sea_ROOT.'/include/messaging/service.php');
+require_once(sea_ROOT.'/include/sso/config.php');
+require_once(sea_ROOT.'/include/sso/buttons.php');
 if($cfg_user==0)
 {
 	ShowMsg('系统已关闭会员功能!','../index.php');
@@ -238,6 +240,7 @@ else
 		$regVerify,
 		'./login.php'
 	), $t);
+	$t=sso_replace_tags($t);
 	$t=$mainClassObj->parseTopAndFoot($t);
 	$t=$mainClassObj->parseHistory($t);
 	$t=$mainClassObj->parseSelf($t);

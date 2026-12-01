@@ -6,6 +6,7 @@
 	<meta name="keywords" content="用户注册,{seacms:sitename}" />
 	<meta name="description" content="注册 {seacms:sitename} 会员账号。" />
 	{seacms:load include.html}
+	{seacms:load sso.html}
 </head>
 <body>
 	{seacms:top}
@@ -53,6 +54,12 @@
 										<li class="text-center"><a class="text-muted" href="{register:loginurl}">已有账号，直接登录？</a></li>
 									</ul>
 								</form>
+								{if:{register:ssocount}>0}
+								<div class="sso-login">
+									<div class="sso-login__title">使用三方账号快捷登录</div>
+									<div class="sso-login__list">{register:sso}</div>
+								</div>
+								{end if}
 							</div>
 						</div>
 					</div>

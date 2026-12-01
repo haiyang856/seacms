@@ -182,6 +182,7 @@ $menu=array (
 		9=>"<a target='I2' href='admin_playerdown.php?action=boardsource'>下载来源管理</a>",
 		10=>"",
 		11=>"<a target='I2' href='admin_manager.php'>系统账号管理</a>",
+		12=>"<a target='I2' href='admin_sso.php'><svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='flex-shrink:0;'><path d='M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.7 5.23'/><path d='M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 0 0 7.07 7.07l1.41-1.41'/></svg>SSO三方登录</a>",
 		13=>"<a target='I2' href='admin_isapi.php'>资源库API设置</a>",
 		14=>"<a target='I2' href='admin_ip.php'>后台IP安全设置</a>",
 		15=>"<a target='I2' href='admin_weixin.php'>微信公众号设置</a>",
