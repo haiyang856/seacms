@@ -120,4 +120,9 @@ $cfg_site_notice = '';
 $cfg_powerby = 'Copyright &#169; 2015-2020  All Rights Reserved';
 $cfg_cjtime = '3';
 $cfg_cjjump = '';
+$cfg_backup_line_enable = '0';
+$cfg_backup_line_title = '备用线路';
+$cfg_backup_line_interval = '24';
+$cfg_backup_line_notice = '';
+$cfg_backup_line_list = '';
 ?>

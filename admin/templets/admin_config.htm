@@ -53,6 +53,7 @@ $(function() {
 <a href="javascript:;">模板路径设置</a>
 <a href="javascript:;">会员交互设置</a>
 <a href="javascript:;">性能效率设置</a>
+<a href="javascript:;">备用线路设置</a>
 <a href="javascript:;">网站其它设置</a>
     </div>
     <div class="content2">
@@ -854,6 +855,43 @@ $(function() {
           &nbsp;&nbsp;开启将禁用视频和新闻的评分/顶踩/浏览量/收藏等交互功能，配合关闭搜索/留言/报错/评论/用户等，可实现极低负载运行</td>
       </tr>
 	  </table>
+</div>
+<div class="tab-con-item"><table class="tb">
+      <tr class="thead">
+        <td colspan="2">备用线路设置</td>
+      </tr>
+      <tr>
+        <td>启用状态:</td>
+        <td class="td_border">
+          开启:<input type="radio" name="edit___cfg_backup_line_enable" value="1" <?php if (isset($cfg_backup_line_enable) && $cfg_backup_line_enable=='1') echo "checked";?> class="radio" >
+          &nbsp;&nbsp;
+          关闭:<input type="radio" name="edit___cfg_backup_line_enable" value="0" <?php if (!isset($cfg_backup_line_enable) || $cfg_backup_line_enable!='1') echo "checked";?> class="radio" >
+          &nbsp;&nbsp;开启后前台页面加载完成会自动弹出备用线路提示
+        </td>
+      </tr>
+      <tr>
+        <td>弹窗标题:</td>
+        <td><input type="text" name="edit___cfg_backup_line_title" size="40" value="<?php echo htmlspecialchars(isset($cfg_backup_line_title) ? $cfg_backup_line_title : '备用线路', ENT_QUOTES);?>">
+          &nbsp;&nbsp;默认：备用线路</td>
+      </tr>
+      <tr>
+        <td>重复显示间隔:</td>
+        <td class="td_border">
+          <input type="text" name="edit___cfg_backup_line_interval" size="6" value="<?php echo isset($cfg_backup_line_interval) ? intval($cfg_backup_line_interval) : 24;?>"> 小时
+          &nbsp;&nbsp;0 表示每次访问都显示；默认 24 小时（24=1天，168=7天）
+        </td>
+      </tr>
+      <tr>
+        <td>提示词:</td>
+        <td><textarea cols="90" rows="3" name="edit___cfg_backup_line_notice"><?php echo htmlspecialchars(isset($cfg_backup_line_notice) ? $cfg_backup_line_notice : '', ENT_QUOTES);?></textarea><br>
+          显示在备用线路弹窗顶部的提示文字，留空则使用默认提示</td>
+      </tr>
+      <tr>
+        <td>备用网址:</td>
+        <td><textarea cols="90" rows="6" name="edit___cfg_backup_line_list"><?php echo htmlspecialchars(isset($cfg_backup_line_list) ? $cfg_backup_line_list : '', ENT_QUOTES);?></textarea><br>
+          一行一条，格式：线路名称,https://example.com（仅支持 http/https，最多 50 条）</td>
+      </tr>
+</table>
 </div>
 	  
 	  

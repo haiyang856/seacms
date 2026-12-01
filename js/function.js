@@ -1051,3 +1051,239 @@ function base64decode(str) {
 		renderChips();
 	}
 })();
+
+/* ---------- 备用线路自动弹窗 ---------- */
+(function(){
+	if(window.__seaBackupLineInit) return;
+	window.__seaBackupLineInit = true;
+
+	var STORAGE_KEY = 'sea_backup_line_last_shown';
+	var COPY_ICON = '<svg class="sea-backup-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>';
+	var CHECK_ICON = '<svg class="sea-backup-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>';
+	var SPEAKER_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14.5 4.3 4.6 7.9H3.6A1.6 1.6 0 0 0 2 9.5v2.6c0 .9.7 1.6 1.6 1.6h1L14.5 18V4.3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path><path d="M6.1 14.2h2.4v3.9a1.2 1.2 0 0 1-2.4 0v-3.9z"></path><path d="M18 8a5.4 5.4 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>';
+
+	function canShow(interval){
+		interval = parseInt(interval,10) || 0;
+		if(interval <= 0) return true;
+		var last = 0;
+		try{ last = parseInt(localStorage.getItem(STORAGE_KEY),10) || 0; }catch(e){ return true; }
+		return (new Date().getTime() - last) >= interval * 3600 * 1000;
+	}
+	function markShown(){
+		try{ localStorage.setItem(STORAGE_KEY,String(new Date().getTime())); }catch(e){}
+	}
+
+	function copyText(text,btn){
+		function done(ok){
+			if(!btn) return;
+			btn.innerHTML = (ok ? CHECK_ICON : COPY_ICON) + '<span class="sea-backup-copy-text">' + (ok ? '已复制' : '复制失败') + '</span>';
+			btn.className = 'sea-backup-copy' + (ok ? ' is-copied' : ' is-failed');
+			if(btn.setAttribute) btn.setAttribute('aria-label',ok ? '已复制' : '复制失败');
+			setTimeout(function(){
+				btn.innerHTML = COPY_ICON + '<span class="sea-backup-copy-text">复制</span>';
+				btn.className = 'sea-backup-copy';
+				if(btn.setAttribute) btn.setAttribute('aria-label','复制线路地址');
+			},1500);
+		}
+		function fallback(){
+			try{
+				if(navigator.clipboard && navigator.clipboard.writeText){
+					navigator.clipboard.writeText(text).then(function(){ done(true); },function(){ done(false); });
+					return;
+				}
+			}catch(e){}
+			done(false);
+		}
+		//优先使用同步复制，可立即给出反馈；失败时再尝试 Clipboard API
+		var ok = false;
+		var ta = null;
+		try{
+			ta = document.createElement('textarea');
+			ta.value = text;
+			ta.setAttribute('readonly','');
+			ta.style.position = 'fixed';
+			ta.style.left = '-9999px';
+			ta.style.top = '0';
+			document.body.appendChild(ta);
+			ta.select();
+			try{ ta.setSelectionRange(0,ta.value.length); }catch(e){}
+			ok = document.execCommand('copy');
+		}catch(e){ ok = false; }
+		if(ta && ta.parentNode) ta.parentNode.removeChild(ta);
+		if(ok){ done(true); return; }
+		fallback();
+	}
+
+	function injectStyle(){
+		if(document.getElementById('seaBackupStyle')) return;
+		var style = document.createElement('style');
+		style.id = 'seaBackupStyle';
+		style.innerHTML = ''
+		+ '.sea-backup-overlay{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(15,23,42,.55);z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}'
+		+ '.sea-backup-panel{width:100%;max-width:420px;max-height:80vh;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(15,23,42,.35);display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;}'
+		+ '.sea-backup-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;flex:none;}'
+		+ '.sea-backup-title{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;min-width:0;}'
+		+ '.sea-backup-title-icon{display:flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;color:#3b82f6;}'
+		+ '.sea-backup-title-icon svg{display:block;width:22px;height:22px;}'
+		+ '.sea-backup-title-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+		+ '.sea-backup-close{border:0;background:rgba(255,255,255,.18);color:#fff;width:30px;height:30px;border-radius:8px;font-size:20px;line-height:1;cursor:pointer;padding:0;}'
+		+ '.sea-backup-body{padding:16px;overflow-y:auto;}'
+		+ '.sea-backup-foot{padding:0 16px 16px;flex:none;}'
+		+ '.sea-backup-ok{display:block;width:100%;border:0;border-radius:10px;padding:11px 0;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font-size:14px;font-weight:600;cursor:pointer;}'
+		+ '.sea-backup-ok:hover{opacity:.92;}'
+		+ '.sea-backup-notice{margin:0 0 12px;font-size:13px;line-height:1.7;color:#475569;word-break:break-word;white-space:pre-wrap;}'
+		+ '.sea-backup-list{display:block;}'
+		+ '.sea-backup-row{display:flex;align-items:center;margin-bottom:8px;}'
+		+ '.sea-backup-row:last-child{margin-bottom:0;}'
+		+ '.sea-backup-name{flex:none;max-width:96px;margin-right:10px;font-size:14px;font-weight:600;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+		+ '.sea-backup-urlbox{flex:1;min-width:0;display:flex;align-items:center;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;padding-left:10px;overflow:hidden;transition:border-color .2s,background .2s;}'
+		+ '.sea-backup-urlbox:hover{border-color:#818cf8;background:#eef2ff;}'
+		+ '.sea-backup-url{flex:1;min-width:0;display:block;padding:9px 0;text-decoration:none;font-size:12px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+		+ '.sea-backup-copy{flex:none;margin:0;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:0;border-left:1px solid #e2e8f0;border-radius:0;background:transparent;color:#4f46e5;font-size:12px;line-height:1;padding:9px 10px;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s;}'
+		+ '.sea-backup-copy:hover{background:#e0e7ff;}'
+		+ '.sea-backup-copy.is-copied{background:#ecfdf5;color:#16a34a;}'
+		+ '.sea-backup-copy.is-failed{background:#fef2f2;color:#dc2626;}'
+		+ '.sea-backup-copy-icon{display:block;width:14px;height:14px;flex:none;}';
+		(document.getElementsByTagName('head')[0] || document.body).appendChild(style);
+	}
+
+	function render(data){
+		if(document.getElementById('seaBackupOverlay')) return;
+		injectStyle();
+
+		var overlay = document.createElement('div');
+		overlay.id = 'seaBackupOverlay';
+		overlay.className = 'sea-backup-overlay';
+
+		var panel = document.createElement('div');
+		panel.className = 'sea-backup-panel';
+		var titleText = (data.title && String(data.title).replace(/^\s+|\s+$/g,'') !== '') ? String(data.title) : '备用线路';
+		panel.setAttribute('role','dialog');
+		panel.setAttribute('aria-label',titleText);
+
+		var head = document.createElement('div');
+		head.className = 'sea-backup-head';
+		var title = document.createElement('div');
+		title.className = 'sea-backup-title';
+		var titleIcon = document.createElement('span');
+		titleIcon.className = 'sea-backup-title-icon';
+		titleIcon.innerHTML = SPEAKER_ICON;
+		var titleSpan = document.createElement('span');
+		titleSpan.className = 'sea-backup-title-text';
+		titleSpan.textContent = titleText;
+		title.appendChild(titleIcon);
+		title.appendChild(titleSpan);
+		var closeBtn = document.createElement('button');
+		closeBtn.type = 'button';
+		closeBtn.className = 'sea-backup-close';
+		closeBtn.setAttribute('aria-label','关闭');
+		closeBtn.textContent = '×';
+		closeBtn.onclick = hide;
+		head.appendChild(title);
+		head.appendChild(closeBtn);
+
+		var body = document.createElement('div');
+		body.className = 'sea-backup-body';
+		var notice = document.createElement('p');
+		notice.className = 'sea-backup-notice';
+		notice.textContent = (data.notice && String(data.notice).replace(/\s+$/,'') !== '') ? String(data.notice) : '当前线路如无法访问，请使用以下备用地址：';
+		body.appendChild(notice);
+
+		var list = document.createElement('div');
+		list.className = 'sea-backup-list';
+		var lines = data.lines || [];
+		for(var i=0;i<lines.length;i++){
+			var item = lines[i];
+			if(!item || !item.url || !/^https?:\/\//i.test(item.url)) continue;
+			var name = document.createElement('span');
+			name.className = 'sea-backup-name';
+			name.textContent = item.name || item.url;
+
+			var link = document.createElement('a');
+			link.className = 'sea-backup-url';
+			link.href = item.url;
+			link.target = '_blank';
+			link.rel = 'noopener noreferrer';
+			link.textContent = item.url;
+			link.title = item.url;
+
+			var urlbox = document.createElement('div');
+			urlbox.className = 'sea-backup-urlbox';
+			urlbox.appendChild(link);
+
+			var copyBtn = document.createElement('button');
+			copyBtn.type = 'button';
+			copyBtn.className = 'sea-backup-copy';
+			copyBtn.setAttribute('aria-label','复制线路地址');
+			copyBtn.innerHTML = COPY_ICON + '<span class="sea-backup-copy-text">复制</span>';
+			(function(copyUrl,btn){
+				btn.onclick = function(e){
+					if(e && e.preventDefault) e.preventDefault();
+					if(e && e.stopPropagation) e.stopPropagation();
+					copyText(copyUrl,btn);
+				};
+			})(item.url,copyBtn);
+			urlbox.appendChild(copyBtn);
+
+			var row = document.createElement('div');
+			row.className = 'sea-backup-row';
+			row.appendChild(name);
+			row.appendChild(urlbox);
+
+			list.appendChild(row);
+		}
+		if(!list.childNodes.length) return;
+		body.appendChild(list);
+
+		panel.appendChild(head);
+		panel.appendChild(body);
+
+		var foot = document.createElement('div');
+		foot.className = 'sea-backup-foot';
+		var okBtn = document.createElement('button');
+		okBtn.type = 'button';
+		okBtn.className = 'sea-backup-ok';
+		okBtn.textContent = '我知道了';
+		okBtn.onclick = hide;
+		foot.appendChild(okBtn);
+		panel.appendChild(foot);
+
+		overlay.appendChild(panel);
+
+		function hide(){
+			if(overlay.parentNode) overlay.parentNode.removeChild(overlay);
+			if(document.removeEventListener) document.removeEventListener('keydown', onKey, false);
+		}
+		function onKey(e){
+			e = e || window.event;
+			if(e.keyCode === 27) hide();
+		}
+		overlay.onclick = function(e){
+			e = e || window.event;
+			if(e.target === overlay) hide();
+		};
+		if(document.addEventListener) document.addEventListener('keydown', onKey, false);
+
+		document.body.appendChild(overlay);
+		markShown();
+	}
+
+	function boot(){
+		var sp = (typeof sitePath !== 'undefined' && sitePath) ? sitePath : '';
+		ajax.get('/' + sp + 'include/ajax.php?action=backuplines', function(obj){
+			var data = null;
+			try{ data = JSON.parse(obj.responseText); }catch(e){ return; }
+			if(!data || Number(data.enable) !== 1 || !data.lines || !data.lines.length) return;
+			if(!canShow(data.interval)) return;
+			render(data);
+		});
+	}
+
+	if(document.readyState === 'complete' || document.readyState === 'interactive'){
+		setTimeout(boot, 600);
+	}else if(document.addEventListener){
+		document.addEventListener('DOMContentLoaded', function(){ setTimeout(boot, 600); }, false);
+	}else if(window.attachEvent){
+		window.attachEvent('onload', function(){ setTimeout(boot, 600); });
+	}
+})();

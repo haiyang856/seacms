@@ -4,6 +4,16 @@ require_once(__DIR__.'/gpc.filter.php');
   
 require_once('common.php');
 global $cfg_isallphp;
+//备用线路配置（只读，需在“禁止数据交互”判断前返回）
+if(isset($_GET['action']) && $_GET['action']==='backuplines')
+{
+	header('Content-Type: application/json; charset=utf-8');
+	header('Cache-Control: no-store, no-cache, must-revalidate');
+	header('Pragma: no-cache');
+	header('Expires: 0');
+	echo getBackupLinesJson();
+	exit();
+}
 if($cfg_isallphp=='1'){exit();};
 AjaxHead();
 $action = isset($action) ? trim($action) : '';
@@ -264,5 +274,41 @@ function member()
 		$member = "<a href='".$cfg_phpurl."member/login.php'>登录</a> <a href='".$cfg_phpurl."member/reg.php'>注册</a>";
 	}
 	return $member;
+}
+
+//备用线路配置JSON（供前台自动弹窗使用）
+function getBackupLinesJson()
+{
+	global $cfg_backup_line_enable,$cfg_backup_line_notice,$cfg_backup_line_list,$cfg_backup_line_interval,$cfg_backup_line_title;
+	$enable = (isset($cfg_backup_line_enable) && $cfg_backup_line_enable=='1') ? 1 : 0;
+	$interval = isset($cfg_backup_line_interval) ? intval($cfg_backup_line_interval) : 24;
+	if($interval < 0) $interval = 0;
+	if($interval > 8760) $interval = 8760;
+	$title = (isset($cfg_backup_line_title) && trim($cfg_backup_line_title)!=='') ? $cfg_backup_line_title : '备用线路';
+	$result = array(
+		'enable' => $enable,
+		'title' => $title,
+		'notice' => isset($cfg_backup_line_notice) ? $cfg_backup_line_notice : '',
+		'interval' => $interval,
+		'lines'  => array()
+	);
+	if($enable)
+	{
+		$raw = isset($cfg_backup_line_list) ? str_replace('，',',',$cfg_backup_line_list) : '';
+		foreach(preg_split("/\r\n|\r|\n/",$raw) as $line)
+		{
+			$line = trim($line);
+			if($line==='') continue;
+			$sep = strpos($line,',');
+			if($sep===false) continue;
+			$name = trim(substr($line,0,$sep));
+			$url = trim(substr($line,$sep+1));
+			if($url==='' || !preg_match('#^https?://[^\s]+$#i',$url)) continue;
+			if($name==='') $name = $url;
+			$result['lines'][] = array('name'=>$name,'url'=>$url);
+			if(count($result['lines'])>=50) break;
+		}
+	}
+	return json_encode($result,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
 }
 ?>

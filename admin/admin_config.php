@@ -41,6 +41,45 @@ if($dopost=="save")
 		if(is_array($v)) $v = implode(',',$v);
 		$cfgMerged[$name] = stripslashes($v);
 	}
+	//备用线路设置：规范化开关与线路列表（仅在提交了对应字段时处理，兼容部分提交）
+	if(isset($_POST['edit___cfg_backup_line_enable']))
+	{
+		$cfgMerged['cfg_backup_line_enable'] = (isset($cfgMerged['cfg_backup_line_enable']) && $cfgMerged['cfg_backup_line_enable']=='1') ? '1' : '0';
+	}
+	if(isset($_POST['edit___cfg_backup_line_interval']))
+	{
+		$backupInterval = isset($cfgMerged['cfg_backup_line_interval']) ? intval($cfgMerged['cfg_backup_line_interval']) : 24;
+		if($backupInterval < 0) $backupInterval = 0;
+		if($backupInterval > 8760) $backupInterval = 8760;
+		$cfgMerged['cfg_backup_line_interval'] = strval($backupInterval);
+	}
+	if(isset($_POST['edit___cfg_backup_line_title']))
+	{
+		$backupTitle = isset($cfgMerged['cfg_backup_line_title']) ? trim($cfgMerged['cfg_backup_line_title']) : '';
+		if($backupTitle==='') $backupTitle = '备用线路';
+		$cfgMerged['cfg_backup_line_title'] = cn_substr($backupTitle,50);
+	}
+	if(isset($_POST['edit___cfg_backup_line_list']))
+	{
+		$backupLineRaw = isset($cfgMerged['cfg_backup_line_list']) ? str_replace('，',',',$cfgMerged['cfg_backup_line_list']) : '';
+		$backupLineArr = array();
+		foreach(preg_split("/\r\n|\r|\n/",$backupLineRaw) as $backupLine)
+		{
+			$backupLine = trim($backupLine);
+			if($backupLine==='') continue;
+			$backupSep = strpos($backupLine,',');
+			if($backupSep===false) continue;
+			$backupName = trim(substr($backupLine,0,$backupSep));
+			$backupUrl = trim(substr($backupLine,$backupSep+1));
+			if($backupUrl==='' || !preg_match('#^https?://[^\s]+$#i',$backupUrl)) continue;
+			if($backupName==='') $backupName = $backupUrl;
+			$backupName = cn_substr($backupName,50);
+			$backupUrl = cn_substr($backupUrl,500);
+			$backupLineArr[] = $backupName.','.$backupUrl;
+			if(count($backupLineArr)>=50) break;
+		}
+		$cfgMerged['cfg_backup_line_list'] = implode("\r\n",$backupLineArr);
+	}
 	foreach($cfgMerged as $k=>$v)
 	{
 		${'edit___'.$k} = $v;
