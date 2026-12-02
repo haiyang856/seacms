@@ -179,6 +179,7 @@ $memberRoutes = array(
     'cz' => 'recharge.php',
     'fx' => 'distribution.php',
     'oauthbind' => 'oauthbind.php',
+    'unbind' => 'oauthbind.php',
     'netpay' => 'netpay.php',
     'gb' => 'guestbook.php',
     'del_gb' => 'guestbook.php',
