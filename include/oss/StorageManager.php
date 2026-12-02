@@ -337,7 +337,12 @@ class SeaStorageManager
     /** 写入异常日志 */
     public static function logException($scene, $key, $message)
     {
+        $file = sea_DATA . '/oss_exception.log';
+        // 日志超过 1MB 时先清空，避免无限增长
+        if (@filesize($file) > 1024 * 1024) {
+            @file_put_contents($file, '', LOCK_EX);
+        }
         $line = date('Y-m-d H:i:s') . "\t" . $scene . "\t" . $key . "\t" . str_replace(array("\r", "\n"), ' ', (string)$message) . "\n";
-        @file_put_contents(sea_DATA . '/oss_exception.log', $line, FILE_APPEND | LOCK_EX);
+        @file_put_contents($file, $line, FILE_APPEND | LOCK_EX);
     }
 }
