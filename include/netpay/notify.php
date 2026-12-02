@@ -55,6 +55,8 @@ if ($channel === 'mazfu') {
     header('Content-Type: text/plain; charset=utf-8');
     require_once(dirname(__FILE__) . '/mazfu.php');
     $input = array_merge($_GET, $_POST);
+    // channel 是本站路由参数，不属于第三方签名数据，必须排除后再验签
+    unset($input['channel']);
     $result = netpay_mazfu_verify_notify($input);
     echo netpay_notify_handle($result, 'mazfu') ? 'success' : 'fail';
     exit;
