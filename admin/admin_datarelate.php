@@ -35,6 +35,12 @@ if($action=="downpic")
 		$picUrl=$row->v_pic;
 		$v_id=$row->v_id;
 		$v_name=$row->v_name;
+		if (SeaStorageManager::isOwnUrl($picUrl)) {
+			echo "数据<font color=red>".$v_name."</font>的图片已在对象存储，跳过<br>";
+			@ob_flush();
+			@flush();
+			continue;
+		}
 		$picUrl = $image->downPicHandle($picUrl,$v_name);
 		$picUrl=str_replace('../','',$picUrl);
 		$query = "Update `sea_data` set v_pic='$picUrl' where v_id='$v_id'";
@@ -105,6 +111,7 @@ foreach($picuelarr as $key){
 		
 		$drow = $dsql->GetOne("Select v_name as dd From `sea_data` where v_id=$v_id");
 		$drow=is_array($drow)?$drow:array(); $d_name = $drow['dd'];
+		if (SeaStorageManager::isOwnUrl($key)) { continue; }
 		$picUrl = $image->downPicHandle($key,$d_name);
 		if(strpos($picUrl,'http')!==0 && strpos($picUrl,'//')!==0){$picUrl='/'.$picUrl;}
 		$nr=str_replace($key,$picUrl,$nr);
@@ -149,6 +156,7 @@ foreach($picuelarr as $key){
 
 		$drow = $dsql->GetOne("Select v_name as dd From `sea_data` where v_id=$v_id");
 		$drow=is_array($drow)?$drow:array(); $d_name = $drow['dd'];
+		if (SeaStorageManager::isOwnUrl($key)) { continue; }
 		$picUrl = $image->downPicHandle($key,$d_name);
 		if(strpos($picUrl,'http')!==0 && strpos($picUrl,'//')!==0){$picUrl='/'.$picUrl;}
 		$nr=str_replace($key,$picUrl,$nr);
@@ -192,6 +200,7 @@ elseif($action=="downpicnrN"){
 foreach($picuelarr as $key){
     //echo $key."</br>";
 
+		if (SeaStorageManager::isOwnUrl($key)) { continue; }
 		$picUrl = $image->downPicHandle($key,$n_title);
 		if(strpos($picUrl,'http')!==0 && strpos($picUrl,'//')!==0){$picUrl='/'.$picUrl;}
 		$nr=str_replace($key,$picUrl,$nr);
@@ -234,6 +243,7 @@ foreach($picuelarr as $key){
 foreach($picuelarr as $key){
     //echo $key."</br>";
 
+		if (SeaStorageManager::isOwnUrl($key)) { continue; }
 		$picUrl = $image->downPicHandle($key,$n_title);
 		if(strpos($picUrl,'http')!==0 && strpos($picUrl,'//')!==0){$picUrl='/'.$picUrl;}
 		$nr=str_replace($key,$picUrl,$nr);
@@ -937,6 +947,12 @@ elseif($action=="downnewspic")
 		$picUrl=$row->n_pic;
 		$n_id=$row->n_id;
 		$n_name=$row->n_title;
+		if (SeaStorageManager::isOwnUrl($picUrl)) {
+			echo "数据<font color=red>".$n_name."</font>的图片已在对象存储，跳过<br>";
+			@ob_flush();
+			@flush();
+			continue;
+		}
 		$picUrl = $image->downPicHandle($picUrl,$n_name);
 		$picUrl=str_replace('../','',$picUrl);
 		$query = "Update `sea_news` set n_pic='$picUrl' where n_id='$n_id'";
