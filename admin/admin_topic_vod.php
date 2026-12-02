@@ -368,7 +368,6 @@ elseif($action=="restore")
 }
 else
 {
-	require_once(sea_DATA."/config.ftp.php");
 include(sea_ADMIN.'/templets/admin_topic_vod.htm');
 	exit();
 }

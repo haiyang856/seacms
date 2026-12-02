@@ -3,6 +3,7 @@
 require_once(dirname(__FILE__)."/config.php");
 require_once(sea_DATA."/config.user.inc.php");
 require_once(sea_INC.'/ai.php');
+require_once(sea_INC.'/oss/bootstrap.php');
 
 
 
@@ -190,6 +191,9 @@ elseif($action=="save")
 			$v_id = isset($v_id) && is_numeric($v_id) ? $v_id : 0;
 			$v_extratype=isset($_POST['v_type_extra'])?implode(",",$_POST['v_type_extra']):''; //获取扩展分类数组
 			$v_jq=isset($_POST['v_jqtype_extra'])?implode(",",$_POST['v_jqtype_extra']):''; //获取扩展分类数组
+
+			// 保存前读取旧图片地址，用于清理已替换的 OSS 对象
+			$oldPics = $dsql->GetOne("select v_pic,v_spic,v_gpic from sea_data where v_id=".$v_id);
 	
 			$updateSql = "tid = '$tid',v_name = '$v_name',v_letter = '$v_letter',v_state = '$v_state',v_topic = '$v_topic',v_hit = '$v_hit',v_money = '$v_money',v_vip = '$v_vip',v_rank = '$v_rank',v_actor = '$v_actor',v_color = '$v_color',v_publishyear = '$v_publishyear',v_publisharea = '$v_publisharea',v_pic = '$v_pic',v_spic = '$v_spic',v_gpic = '$v_gpic',v_note = '$v_note',v_tags = '$v_tags',v_lang='$v_lang',v_director='$v_director',v_enname='$v_enname',v_extratype='$v_extratype',v_jq='$v_jq',v_nickname='$v_nickname',v_reweek='$v_reweek',v_douban='$v_douban',v_mtime='$v_mtime',v_imdb='$v_imdb',v_tvs='$v_tvs',v_company='$v_company',v_dayhit='$v_dayhit',v_weekhit='$v_weekhit',v_monthhit='$v_monthhit',v_len='$v_len',v_total='$v_total',v_score='$v_score',v_scorenum='$v_scorenum',v_ver='$v_ver',v_psd='$v_psd',v_try='$v_try',v_longtxt='$v_longtxt',v_digg='$v_digg',v_tread='$v_tread'";
 			if(!empty($isupdatetime)) $updateSql .= ",v_addtime='$v_addtime'";
@@ -208,6 +212,21 @@ elseif($action=="save")
 			{
 				ShowMsg("更新影片播放数据时出错，请检查原因！",-1);
 				exit();
+			}
+
+			// 图片地址已替换时，清理旧的 OSS 对象（仅删除本项目对象存储中的地址）
+			if(is_array($oldPics))
+			{
+				$newPics = array('v_pic'=>$v_pic, 'v_spic'=>$v_spic, 'v_gpic'=>$v_gpic);
+				foreach($newPics as $picField=>$newPic)
+				{
+					$newPic = trim((string)$newPic);
+					$oldPic = isset($oldPics[$picField]) ? trim((string)$oldPics[$picField]) : '';
+					if($oldPic !== '' && $newPic !== '' && $oldPic !== $newPic && SeaStorageManager::isOwnUrl($oldPic))
+					{
+						SeaUploadService::deleteFile($oldPic);
+					}
+				}
 			}
 			$v_oldtags = $v_oldtags ? strtolower(addslashes($v_oldtags)) : '';
 			updatetags($v_id, $v_tags, $v_oldtags);
@@ -582,7 +601,6 @@ elseif($action=="ai_fetch")
 }
 else
 {
-	require_once(sea_DATA."/config.ftp.php");
 	include(sea_ADMIN.'/templets/admin_video_main.htm');
 	exit();
 }

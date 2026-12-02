@@ -341,54 +341,6 @@ function downSinglePic($picUrl,$vid,$vname,$filePath,$infotype)
 	}
 }
 
-function uploadftp($picpath,$picfile,$v_name,$picUrl)
-{
-	require_once(sea_INC."/ftp.class.php");
-	$Newpicpath = str_replace("../","",$picpath);
-	$ftp = new AppFtp($GLOBALS['app_ftphost'] ,$GLOBALS['app_ftpuser'] ,$GLOBALS['app_ftppass'] , $GLOBALS['app_ftpport'] , $GLOBALS['app_ftpdir']);
-	if( $ftp->ftpStatus == 1){;
-		$localfile= sea_ROOT .'/'. $Newpicpath . $picfile;
-		$remotefile= $GLOBALS['app_ftpdir'].$Newpicpath . $picfile;
-		$ftp -> mkdirs( $GLOBALS['app_ftpdir'].$Newpicpath );
-		$ftpput = $ftp->put($localfile, $remotefile);
-		if(!$ftpput){
-			echo "数据$v_name上传图片到FTP远程服务器失败!本地地址$picUrl<br>";
-			return false;
-		}
-		$ftp->bye();
-		if ($GLOBALS['app_ftpdel']==1){
-			unlink( $picpath . $picfile );
-		}
-	}
-	else{
-		echo $ftp->ftpStatusDes;return false;
-	}
-}
-
-function uploadftp2($picUrl)
-{
-	require_once(sea_INC."/ftp.class.php");
-	$ftp = new AppFtp($GLOBALS['app_ftphost'] ,$GLOBALS['app_ftpuser'] ,$GLOBALS['app_ftppass'] , $GLOBALS['app_ftpport'] , $GLOBALS['app_ftpdir']);
-	$picpath = dirname($picUrl).'/';
-	if( $ftp->ftpStatus == 1){;
-		$localfile= sea_ROOT .'/'. $picUrl;
-		$remotefile= $GLOBALS['app_ftpdir'].$picUrl;
-		$ftp -> mkdirs( $GLOBALS['app_ftpdir'].$picpath );
-		$ftpput = $ftp->put($localfile, $remotefile);
-		if(!$ftpput){
-			return false;
-		}
-		$ftp->bye();
-		if ($GLOBALS['app_ftpdel']==1){
-			unlink( sea_ROOT .'/'. $picUrl );
-		}
-		return true;
-	}
-	else{
-		echo $ftp->ftpStatusDes;return false;
-	}
-}
-
 function cache_clear($dir) {
   $dh=@opendir($dir);
   if(!$dh) return;

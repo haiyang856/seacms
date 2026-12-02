@@ -112,9 +112,8 @@ $nplWait = $dsql->GetOne("select count(*) as dd from sea_comment where ischeck=0
 $gbookWait=is_array($gbookWait)?$gbookWait:array(); $errWait=is_array($errWait)?$errWait:array(); $vplWait=is_array($vplWait)?$vplWait:array(); $nplWait=is_array($nplWait)?$nplWait:array(); $totalWait = $gbookWait['dd'] + $errWait['dd'] + $vplWait['dd'] + $nplWait['dd'];
 
 // 远程图片数（与 admin_info.htm 一致）
-require_once(sea_DATA."/config.ftp.php");
-$remotePic = $dsql->GetOne("select count(*) as dd from sea_data where instr(v_pic,'#err')=0".($app_ftp=='0'?"":" and instr(v_pic,'$app_ftpurl')=0")." and instr(v_pic,'http')!=0");
-$remotePicNews = $dsql->GetOne("select count(*) as dd from sea_news where instr(n_pic,'#err')=0".($app_ftp=='0'?"":" and instr(n_pic,'$app_ftpurl')=0")." and instr(n_pic,'http')!=0");
+$remotePic = $dsql->GetOne("select count(*) as dd from sea_data where instr(v_pic,'#err')=0 and instr(v_pic,'http')!=0");
+$remotePicNews = $dsql->GetOne("select count(*) as dd from sea_news where instr(n_pic,'#err')=0 and instr(n_pic,'http')!=0");
 $remotePic=is_array($remotePic)?$remotePic:array(); $remotePicNews=is_array($remotePicNews)?$remotePicNews:array(); $remotePicTotal = $remotePic['dd'] + $remotePicNews['dd'];
 
 // 分类数量
@@ -385,29 +384,6 @@ function CMSdownSinglePic($picUrl,$vid,$vname,$filePath,$infotype)
 	}
 }
 
-function Cmsuploadftp($picpath,$picfile,$v_name,$picUrl)
-{
-	require_once(sea_INC."/ftp.class.php");
-	$Newpicpath = str_replace("../","",$picpath);
-	$ftp = new AppFtp($GLOBALS['app_ftphost'] ,$GLOBALS['app_ftpuser'] ,$GLOBALS['app_ftppass'] , $GLOBALS['app_ftpport'] , $GLOBALS['app_ftpdir']);
-	if( $ftp->ftpStatus == 1){;
-		$localfile= sea_ROOT .'/'. $Newpicpath . $picfile;
-		$remotefile= $GLOBALS['app_ftpdir'].$Newpicpath . $picfile;
-		$ftp -> mkdirs( $GLOBALS['app_ftpdir'].$Newpicpath );
-		$ftpput = $ftp->put($localfile, $remotefile);
-		if(!$ftpput){
-			echo "数据$v_name上传图片到FTP远程服务器失败!本地地址$picUrl<br>";
-			return false;
-		}
-		$ftp->bye();
-		if ($GLOBALS['app_ftpdel']==1){
-			unlink( $picpath . $picfile );
-		}
-	}
-	else{
-		echo $ftp->ftpStatusDes;return false;
-	}
-}
 // 模板已自包含，以下为函数定义保留
 function CmsmakeTypeOptionSelected_Multiple($topId, $separateStr, $span, $compareValue, $tptype=0)
 {

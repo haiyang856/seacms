@@ -1,5 +1,6 @@
 <?php
 require_once(dirname(__FILE__)."/config.php");
+require_once(sea_INC."/oss/bootstrap.php");
 CheckPurview();
 
 $action = isset($_GET['action']) ? trim($_GET['action']) : 'list';
@@ -92,7 +93,8 @@ function credits_upload_pic() {
 		exit();
 	}
 	credits_resize_pic($absDir . $fileName, 200);
-	return $subDir . $fileName;
+	$stored = SeaUploadService::storeLocalFile($absDir . $fileName, $subDir . $fileName);
+	return $stored['url'];
 }
 
 function credits_sync_from_video() {
@@ -176,8 +178,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		} elseif ($pic !== '' && !preg_match('#^https?://#i', $pic)) {
 			$pic = '';
 		}
+		$oldPicDb = '';
+		if ($saveId > 0) {
+			$oldRow = $dsql->GetOne("select pic from `sea_credits` where id=$saveId");
+			if (is_array($oldRow)) $oldPicDb = trim((string)$oldRow['pic']);
+		}
 		$newPic = credits_upload_pic();
-		if ($newPic !== '') $pic = $newPic;
+		if ($newPic !== '') {
+			$pic = $newPic;
+			if ($oldPicDb !== '' && $oldPicDb !== $pic) {
+				SeaUploadService::deleteFile($oldPicDb);
+			}
+		}
 		$dupRow = $dsql->GetOne("select id from `sea_credits` where uniqname='" . addslashes($uniqname) . "' and type=$ctype and id<>$saveId");
 		if (is_array($dupRow)) {
 			ShowMsg('同一防重名、同一类型的演职人员已存在！', '-1');
@@ -350,7 +362,13 @@ table.list img.avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;
 		<tr><td class="label">地区：</td><td><input type="text" name="area" value="<?php echo $fArea; ?>" maxlength="30"></td></tr>
 		<tr><td class="label">生日：</td><td><input type="text" name="birthday" value="<?php echo $fBirthday; ?>" placeholder="YYYY-MM-DD"></td></tr>
 		<tr><td class="label">头像：</td><td>
-			<?php if ($fPic !== ''): ?><img class="avatar" src="/<?php echo htmlspecialchars($cfg_cmspath . ltrim($fPic, '/'), ENT_QUOTES); ?>" style="width:80px;height:80px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;"><?php endif; ?>
+			<?php
+			$fPicSrc = $fPic;
+			if ($fPicSrc !== '' && strpos($fPicSrc, '://') === false && strpos($fPicSrc, '//') !== 0) {
+				$fPicSrc = '/' . $cfg_cmspath . ltrim($fPicSrc, '/');
+			}
+			?>
+			<?php if ($fPic !== ''): ?><img class="avatar" src="<?php echo htmlspecialchars($fPicSrc, ENT_QUOTES); ?>" style="width:80px;height:80px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;"><?php endif; ?>
 			<input type="file" name="picfile" accept="image/*">
 			<div class="tip">支持 jpg/png/gif/webp，2MB 以内；超过 200px 自动压缩，路径保存为 uploads/credits/年月/。</div>
 		</td></tr>

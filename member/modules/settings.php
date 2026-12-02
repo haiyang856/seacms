@@ -5,6 +5,7 @@
 if (!defined('sea_INC')) {
     exit('Request Error!');
 }
+require_once(sea_INC . '/oss/bootstrap.php');
 
 if (!function_exists('member_normalize_phone')) {
     /**
@@ -240,12 +241,18 @@ if ($member_action == 'chgpwdsubmit') {
                 ShowMsg('头像处理失败，请更换图片后重试', '-1');
                 exit;
             }
+            // 头像统一路由到对象存储（未启用时保持本地路径）
+            $stored = SeaUploadService::storeLocalFile(sea_ROOT . "/" . $path2, $path2);
+            $path2 = $stored['url'];
             if ($oldpic != 'uploads/user/a.png' && $oldpic != '' && strpos($oldpic, '..') === false && preg_match('#^uploads/user/[0-9A-Za-z_\-./]+$#', $oldpic)) {
                 $oldReal = realpath(sea_ROOT . '/' . $oldpic);
                 $userBase = realpath(sea_ROOT . '/uploads/user');
                 if ($oldReal !== false && $userBase !== false && strpos($oldReal, $userBase . '/') === 0) {
                     @unlink($oldReal);
                 }
+                SeaUploadService::deleteFile($oldpic);
+            } elseif ($oldpic != '' && preg_match('#^https?://#i', $oldpic)) {
+                SeaUploadService::deleteFile($oldpic);
             }
         }
     }

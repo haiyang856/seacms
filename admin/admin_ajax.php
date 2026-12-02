@@ -68,8 +68,7 @@ elseif($action=='commend'){
 }
 elseif($action=="updatepic")
 {
-	require_once(sea_DATA."/config.ftp.php");
-	$row=$dsql->GetOne("select count(*) as dd from sea_data where instr(v_pic,'#err')=0".($app_ftp==0?"":" and instr(v_pic,'$app_ftpurl')=0")." and instr(v_pic,'http')<>0");
+	$row=$dsql->GetOne("select count(*) as dd from sea_data where instr(v_pic,'#err')=0 and instr(v_pic,'http')<>0");
 	$row=is_array($row)?$row:array(); $num=$row['dd'];
 	echo $num;
 }

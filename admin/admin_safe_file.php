@@ -307,8 +307,8 @@ function scan($path, $is_ext){
 		$file_info='<font style="color: #20B2AA">&nbsp;网站设置</font>';
 		break;
 		
-		case 'data/config.ftp.php':
-		$file_info='<font style="color: #20B2AA">&nbsp;远程图片设置</font>';
+		case 'data/config.oss.php':
+		$file_info='<font style="color: #20B2AA">&nbsp;对象存储设置</font>';
 		break;
 		
 		case 'data/mark/inc_photowatermark_config.php':

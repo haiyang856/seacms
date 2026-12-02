@@ -120,6 +120,16 @@ if (empty($_FILES) === false) {
 	@chmod($file_path, 0644);
 	$file_url = $save_url . $new_file_name;
 
+	// 富文本图片统一路由到对象存储
+	require_once dirname(__FILE__) . '/../../../include/oss/bootstrap.php';
+	$relative = 'uploads/editor/' . $dir_name . '/' . $ymd . '/' . $new_file_name;
+	$stored = SeaUploadService::storeLocalFile($file_path, $relative);
+	if (!empty($stored['remote'])) {
+		$file_url = $stored['url'];
+	} else {
+		$file_url = '/' . ltrim($stored['url'], '/');
+	}
+
 	header('Content-type: text/html; charset=UTF-8');
 	$json = new Services_JSON();
 	echo $json->encode(array('error' => 0, 'url' => $file_url));

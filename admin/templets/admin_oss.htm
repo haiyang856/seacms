@@ -1,0 +1,273 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>对象存储设置</title>
+<link href="img/style.css" rel="stylesheet" type="text/css" />
+<script src="js/common.js" type="text/javascript"></script>
+<script src="js/main.js" type="text/javascript"></script>
+<style>
+.oss-tabs{margin:0 0 12px 0;}
+.oss-tabs a{display:inline-block;padding:7px 18px;margin-right:6px;border:1px solid #cfd8dc;border-bottom:0;background:#f5f7f8;color:#333;text-decoration:none;border-radius:4px 4px 0 0;}
+.oss-tabs a.active{background:#fff;font-weight:bold;color:#0b6e99;}
+.oss-box{background:#fff;border:1px solid #cfd8dc;border-radius:4px;padding:16px;}
+.oss-row td{padding:8px 10px;border-bottom:1px solid #eef1f3;}
+.oss-label{width:220px;color:#333;}
+.oss-input{width:420px;padding:5px 7px;border:1px solid #cfd8dc;border-radius:3px;}
+.oss-hint{color:#8a9499;font-size:12px;margin-left:8px;}
+.oss-bar{height:18px;background:#e6ebee;border-radius:9px;overflow:hidden;width:100%;max-width:640px;}
+.oss-bar span{display:block;height:18px;background:linear-gradient(90deg,#26a69a,#0b6e99);width:0;}
+.oss-log{background:#111;color:#8fffb0;font-family:Consolas,Menlo,monospace;font-size:12px;height:240px;overflow:auto;padding:10px;border-radius:4px;white-space:pre-wrap;}
+.oss-stat{display:inline-block;min-width:120px;margin-right:24px;font-size:13px;color:#333;}
+.oss-stat b{font-size:20px;color:#0b6e99;}
+.oss-table{width:100%;border-collapse:collapse;font-size:12px;}
+.oss-table th,.oss-table td{border:1px solid #e3e8eb;padding:6px 8px;text-align:left;}
+.oss-table th{background:#f5f7f8;}
+.oss-notice{padding:10px 12px;background:#eef5f4;border-radius:4px;color:#555;font-size:13px;margin-bottom:12px;}
+</style>
+</head>
+<body>
+<div class="container" id="cpcontainer">
+<script type="text/JavaScript">if(parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;系统&nbsp;&raquo;&nbsp;对象存储设置';</script>
+
+<div class="oss-tabs">
+  <a href="admin_oss.php" class="<?php echo $migrateMode ? '' : 'active'; ?>">存储配置</a>
+  <a href="admin_oss.php?action=migrate" class="<?php echo $migrateMode ? 'active' : ''; ?>">图片迁移</a>
+</div>
+
+<?php if (!$migrateMode) { ?>
+<div class="oss-box">
+  <div class="oss-notice">
+    启用对象存储且开启「上传图片时同步上传到 OSS」后，新上传的影片海报、幻灯图、背景图、专题图片、用户头像、新闻图片、演职人员头像及富文本图片将自动上传到所配置的存储服务；
+    本地历史图片可通过「图片迁移」批量上传。图片为空、已为远程地址或文件不存在时会自动跳过。<br />
+    注意：请确保存储空间已开启公共读（或绑定 CDN 域名并配置为可公开访问），否则前台图片将无法显示。
+  </div>
+  <form id="ossForm" method="post" action="admin_oss.php?action=save">
+    <?php echo admin_csrf_field(); ?>
+    <table class="oss-row" width="100%" border="0" cellpadding="0" cellspacing="0">
+      <tr>
+        <td class="oss-label">开启对象存储</td>
+        <td>
+          <input class="radio" type="radio" name="enabled" value="1" <?php echo $cfg['enabled'] == '1' ? 'checked' : ''; ?> /> 开启
+          &nbsp;&nbsp;
+          <input class="radio" type="radio" name="enabled" value="0" <?php echo $cfg['enabled'] != '1' ? 'checked' : ''; ?> /> 关闭
+          <span class="oss-hint">关闭时所有上传仍保存到本地，保持原有行为</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="oss-label">上传图片时，是否同步上传到 OSS</td>
+        <td>
+          <input class="radio" type="radio" name="sync_upload" value="1" <?php echo $cfg['sync_upload'] == '1' ? 'checked' : ''; ?> /> 开启
+          &nbsp;&nbsp;
+          <input class="radio" type="radio" name="sync_upload" value="0" <?php echo $cfg['sync_upload'] != '1' ? 'checked' : ''; ?> /> 关闭
+          <span class="oss-hint">关闭后新上传图片只保存本地；已启用配置仍可用于手动批量迁移</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="oss-label"><?php echo htmlspecialchars($fieldDefs['delete_local']['label'], ENT_QUOTES); ?></td>
+        <td>
+          <?php $i = 0; foreach ($fieldDefs['delete_local']['options'] as $ov => $ol) { $i++; ?>
+          <input class="radio" type="radio" name="delete_local" value="<?php echo htmlspecialchars($ov, ENT_QUOTES); ?>" <?php echo (string)$cfg['delete_local'] === (string)$ov ? 'checked' : ''; ?> /> <?php echo htmlspecialchars($ol, ENT_QUOTES); ?>
+          <?php if ($i < count($fieldDefs['delete_local']['options'])) { ?>&nbsp;&nbsp;<?php } ?>
+          <?php } ?>
+          <span class="oss-hint"><?php echo htmlspecialchars($fieldDefs['delete_local']['hint'], ENT_QUOTES); ?></span>
+        </td>
+      </tr>
+      <tr>
+        <td class="oss-label">存储服务商</td>
+        <td>
+          <select class="oss-input" name="provider" id="provider" onchange="refreshFields()">
+            <?php foreach ($providers as $pkey => $p) { ?>
+            <option value="<?php echo htmlspecialchars($pkey, ENT_QUOTES); ?>" <?php echo $cfg['provider'] === $pkey ? 'selected' : ''; ?>><?php echo htmlspecialchars($p['label'], ENT_QUOTES); ?></option>
+            <?php } ?>
+          </select>
+          <span class="oss-hint">支持 13 种服务商，切换后填写对应参数</span>
+        </td>
+      </tr>
+      <?php foreach ($fieldDefs as $fkey => $fdef) {
+          if ($fkey === 'delete_local') { continue; }
+          $owners = isset($fieldProviders[$fkey]) ? implode(' ', $fieldProviders[$fkey]) : '';
+      ?>
+      <tr class="oss-field" data-providers="<?php echo htmlspecialchars($owners, ENT_QUOTES); ?>">
+        <td class="oss-label"><?php echo htmlspecialchars($fdef['label'], ENT_QUOTES); ?></td>
+        <td>
+          <?php if ($fdef['type'] === 'select') { ?>
+          <select class="oss-input" name="<?php echo $fkey; ?>">
+            <?php foreach ($fdef['options'] as $ov => $ol) { ?>
+            <option value="<?php echo htmlspecialchars($ov, ENT_QUOTES); ?>" <?php echo (string)$cfg[$fkey] === (string)$ov ? 'selected' : ''; ?>><?php echo htmlspecialchars($ol, ENT_QUOTES); ?></option>
+            <?php } ?>
+          </select>
+          <?php } else { ?>
+          <input class="oss-input" type="<?php echo $fdef['type'] === 'password' ? 'password' : 'text'; ?>" name="<?php echo $fkey; ?>" value="<?php echo htmlspecialchars($cfg[$fkey], ENT_QUOTES); ?>" autocomplete="off" />
+          <?php } ?>
+          <?php if (!empty($fdef['hint'])) { ?><span class="oss-hint"><?php echo htmlspecialchars($fdef['hint'], ENT_QUOTES); ?></span><?php } ?>
+        </td>
+      </tr>
+      <?php } ?>
+      <tr>
+        <td class="oss-label">&nbsp;</td>
+        <td>
+          <input type="submit" class="btn" value="保存配置" />
+          <input type="button" class="btn" value="测试连接" onclick="testConn()" />
+          <input type="button" class="btn" value="图片迁移" onclick="location.href='admin_oss.php?action=migrate'" />
+          <span id="testResult" class="oss-hint"></span>
+        </td>
+      </tr>
+    </table>
+  </form>
+</div>
+<script>
+function refreshFields(){
+  var p = document.getElementById('provider').value;
+  var rows = document.querySelectorAll('.oss-field');
+  for (var i=0;i<rows.length;i++){
+    var owners = (rows[i].getAttribute('data-providers') || '').split(' ');
+    rows[i].style.display = (owners.indexOf(p) >= 0) ? '' : 'none';
+  }
+}
+refreshFields();
+function testConn(){
+  var form = document.getElementById('ossForm');
+  var fd = new FormData(form);
+  var meta = document.querySelector('meta[name="csrf-token"]');
+  var token = meta ? meta.content : '';
+  var box = document.getElementById('testResult');
+  box.style.color = '#666';
+  box.textContent = '正在测试...';
+  fetch('admin_oss.php?action=test', {method:'POST', body:fd, headers:{'X-CSRF-Token':token}})
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      box.style.color = res.ok ? '#2e7d32' : '#c62828';
+      box.textContent = res.message || (res.ok ? '连接成功' : '连接失败');
+    })
+    .catch(function(e){
+      box.style.color = '#c62828';
+      box.textContent = '请求失败：' + e;
+    });
+}
+</script>
+<?php } else { ?>
+<div class="oss-box">
+  <div class="oss-notice">
+    一键把数据库中所有本地图片上传到已启用的对象存储，并同步更新图片地址。包含影片海报/幻灯/背景图、新闻海报/幻灯/背景图、专题图片、用户头像、演职人员头像和富文本正文图片。
+    建议在系统空闲时执行，并先备份数据库。首页幻灯片图片由 Flash 组件按同域相对路径读取，保持本地存储不参与迁移。
+  </div>
+  <div style="margin-bottom:12px;">
+    <span class="oss-stat">总任务 <b id="stTotal"><?php echo intval($state['total'] ?? 0); ?></b></span>
+    <span class="oss-stat">已处理 <b id="stProcessed"><?php echo intval($state['processed'] ?? 0); ?></b></span>
+    <span class="oss-stat">已迁移 <b id="stMigrated"><?php echo intval($state['migrated'] ?? 0); ?></b></span>
+    <span class="oss-stat">失败 <b id="stFailed"><?php echo intval($state['failed'] ?? 0); ?></b></span>
+    <span class="oss-stat">状态 <b id="stStatus"><?php echo !empty($state['finished']) ? '已完成' : (empty($state) ? '未开始' : '进行中'); ?></b></span>
+  </div>
+  <div class="oss-bar"><span id="ossBar"></span></div>
+  <p style="margin:14px 0;">
+    <input type="button" class="btn" value="开始/继续迁移" onclick="startMigrate()" />
+    <input type="button" class="btn" value="重试失败项" onclick="retryFailed()" />
+    <input type="button" class="btn" value="重置进度" onclick="resetMigrate()" />
+    <input type="button" class="btn" value="清空失败记录" onclick="clearFailed()" />
+    <input type="button" class="btn" value="刷新日志" onclick="loadLogs()" />
+  </p>
+  <div class="oss-log" id="ossLog">等待开始...</div>
+
+  <h3 style="margin:20px 0 8px;">失败记录</h3>
+  <div id="failWrap" style="max-height:260px;overflow:auto;"><table class="oss-table"><thead><tr><th>时间</th><th>数据表</th><th>ID</th><th>字段</th><th>原值</th><th>错误</th></tr></thead><tbody id="failBody"><tr><td colspan="6">暂无</td></tr></tbody></table></div>
+
+  <h3 style="margin:20px 0 8px;">上传异常日志（oss_exception.log）</h3>
+  <div class="oss-log" id="exLog" style="height:140px;">暂无</div>
+</div>
+<script>
+var running = false;
+function token(){ var m=document.querySelector('meta[name="csrf-token"]'); return m?m.content:''; }
+function log(msg){
+  var box=document.getElementById('ossLog');
+  box.innerHTML += '\n' + msg;
+  box.scrollTop = box.scrollHeight;
+}
+function post(action, data){
+  var fd = new FormData();
+  data = data || {};
+  for (var k in data) fd.append(k, data[k]);
+  return fetch('admin_oss.php?action=' + action, {method:'POST', body:fd, headers:{'X-CSRF-Token':token()}})
+    .then(function(r){ return r.json(); });
+}
+function updateState(s){
+  if(!s) return;
+  document.getElementById('stTotal').innerHTML = s.total || 0;
+  document.getElementById('stProcessed').innerHTML = s.processed || 0;
+  document.getElementById('stMigrated').innerHTML = s.migrated || 0;
+  document.getElementById('stFailed').innerHTML = s.failed || 0;
+  document.getElementById('stStatus').innerHTML = s.finished ? '已完成' : '进行中';
+  var pct = s.total > 0 ? Math.min(100, Math.round((s.processed / s.total) * 100)) : 0;
+  document.getElementById('ossBar').style.width = pct + '%';
+}
+function startMigrate(){
+  if(running) return;
+  running = true;
+  log('开始迁移任务...');
+  post('migrate_start').then(function(res){
+    if(!res.ok){ log('初始化失败'); running=false; return; }
+    updateState(res.state);
+    loop();
+  });
+}
+function loop(){
+  post('migrate_run', {limit:20}).then(function(res){
+    if(!res.ok){ log(res.message || '迁移失败'); running=false; return; }
+    updateState(res.state);
+    if(res.log && res.log.length){ for(var i=0;i<res.log.length;i++) log(res.log[i]); }
+    if(res.state.finished){ log('全部迁移任务已完成。'); running=false; loadLogs(); return; }
+    setTimeout(loop, 100);
+  }).catch(function(e){ log('请求异常：' + e); running=false; });
+}
+function retryFailed(){
+  if(running) return;
+  running = true;
+  var rounds = 0;
+  log('开始重试失败项...');
+  (function doRetry(){
+    post('migrate_retry', {limit:10}).then(function(res){
+      if(!res.ok){ log(res.message || '重试失败'); running=false; return; }
+      rounds++;
+      log(res.retry.logs.join('\n'));
+      if(res.retry.remain > 0 && res.retry.done > 0 && rounds < 50){ setTimeout(doRetry, 200); }
+      else {
+        if(res.retry.remain > 0){ log('仍有 ' + res.retry.remain + ' 条失败项未能自动修复，请检查本地文件是否存在或存储配置后再次重试。'); }
+        running = false;
+        loadLogs();
+      }
+    }).catch(function(e){ log('请求异常：' + e); running=false; });
+  })();
+}
+function resetMigrate(){
+  if(!confirm('确定重置迁移进度吗？已迁移的图片不会回退。')) return;
+  post('migrate_reset').then(function(res){ log('进度已重置'); updateState({total:0,processed:0,migrated:0,failed:0,finished:false}); });
+}
+function clearFailed(){
+  if(!confirm('确定清空失败记录吗？')) return;
+  post('migrate_clear').then(function(res){ log('失败记录已清空'); loadLogs(); });
+}
+function loadLogs(){
+  fetch('admin_oss.php?action=logs').then(function(r){ return r.json(); }).then(function(res){
+    if(!res.ok) return;
+    updateState(res.state);
+    var body = document.getElementById('failBody');
+    if(res.failures.length === 0){ body.innerHTML = '<tr><td colspan="6">暂无</td></tr>'; }
+    else {
+      var html = '';
+      for(var i=0;i<res.failures.length;i++){
+        var f = res.failures[i];
+        html += '<tr><td>'+f.time+'</td><td>'+f.table+'</td><td>'+f.id+'</td><td>'+f.field+'</td><td>'+f.value+'</td><td>'+f.error+'</td></tr>';
+      }
+      body.innerHTML = html;
+    }
+    var ex = document.getElementById('exLog');
+    ex.innerHTML = res.exceptions.length ? res.exceptions.join('\n') : '暂无';
+  });
+}
+loadLogs();
+</script>
+<?php } ?>
+</div>
+<?php viewFoot(); ?>
+</body>
+</html>

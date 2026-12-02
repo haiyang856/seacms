@@ -2390,6 +2390,12 @@ function credits_download_pic($url, $cid, $referer = '')
     }
     imagedestroy($src);
     imagedestroy($dst);
+    if($saved)
+    {
+        require_once(dirname(__FILE__).'/oss/bootstrap.php');
+        $stored = SeaUploadService::storeLocalFile($dir.$fn, $relPath);
+        $relPath = $stored['url'];
+    }
     return $saved ? $relPath : '';
 }
 

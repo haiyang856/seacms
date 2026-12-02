@@ -16,7 +16,7 @@ select:hover, select:focus{border-color:#0099CC;outline: 0;box-shadow: 0px 0px 2
 a:link{text-decoration:none; font-size: 13px; font-style:normal; color:#3F628C;}
 a:link{text-decoration:none; font-size: 13px; font-style:normal; color:#3F628C;}
 a:visited{text-decoration:none; font-size: 13px; font-style:normal; color:#3F628C;}
-a:hover{text-decoration: underline; font-size: 13px; font-style:normal; color:#3F628C;}
+a:hover{text-decoration: underline; font-style:normal; color:#3F628C;}
 a:active{text-decoration:none; font-size: 13px; font-style:normal; color:#3F628C;}
 td{ background:#FFF; color:#333333;}
 .inp1{ width:250px; height:18px;}
@@ -31,10 +31,10 @@ li{ list-style:none;}
 .menu li.two{ float:right; width:80px; height:31px; text-align:center; line-height:31px; margin-left:3px; color:#008ebd;padding-left:8px;}
 .menu li.two a:link{ text-decoration:none; font-size:14px; font-style:normal; color:#f56b14;text-align:center;}
 .menu li.two a:visited{ text-decoration:none; font-size:14px; font-style:normal; color:#f56b14;text-align:center;}
-.menu li.two a:hover{ text-decoration:none; font-size:14px; font-style:normal; color:#f56b14;text-align:center;}
+.menu li.two a:hover{ text-decoration:none; font-style:normal; color:#f56b14;text-align:center;}
 .menu a:link{ text-decoration:none; font-size:14px; font-style:normal; color:#008ebd;text-align:center;}
 .menu a:visited{ text-decoration:none; font-size:14px; font-style:normal; color:#008ebd;text-align:center;}
-.menu a:hover{ text-decoration:none; font-size:14px; font-style:normal; color:#008ebd;text-align:center;}
+.menu a:hover{ text-decoration:none; font-style:normal; color:#008ebd;text-align:center;}
 .top_line{ height:8px; width:100%;*width:99.99%; }
 .content{ width:100%;*width:99.99%; height:100%; background:#dedede;}
 .option{ width:179px; float:left; background-color:#FFFFFF; height:100%;}
@@ -44,7 +44,7 @@ li{ list-style:none;}
 .list1{ background:url(../img/title_z.gif) left;height:26px; line-height:26px; padding-left:32px;}
 .list1 a:link{ font-size:13px;}
 .list1 a:visited{ font-size:13px;}
-.list1 a:hover{ font-size:13px;}
+.list1 a:hover{}
 .list2{ height:26px; line-height:26px; padding-left:32px;}
 .menuspace{font-size:0;height:1px;margin:5px 0px 5px 10px;background:url(menuspace.jpg) no-repeat 0 0;overflow:hidden}
 .line{ background:url(../img/arrow.gif) center no-repeat; border-right:1px solid #adadad; height:100%; margin-top:1px;  width:10px;}

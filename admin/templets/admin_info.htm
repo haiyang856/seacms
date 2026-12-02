@@ -624,9 +624,8 @@ $row=$dsql->GetOne("select count(*) as dd from sea_comment where m_type =1 ");$r
 <li>总计<font color='#ff0000'><?php echo $n; ?></font></li>
 </ul></div>
 <?php
-require_once(sea_DATA."/config.ftp.php");
-$row=$dsql->GetOne("select count(*) as dd from sea_data where instr(v_pic,'#err')=0".($app_ftp=='0'?"":" and instr(v_pic,'$app_ftpurl')=0")." and instr(v_pic,'http')!=0");$row=is_array($row)?$row:array(); $vnum=$row['dd'];
-$row=$dsql->GetOne("select count(*) as dd from sea_news where instr(n_pic,'#err')=0".($app_ftp=='0'?"":" and instr(n_pic,'$app_ftpurl')=0")." and instr(n_pic,'http')!=0");$row=is_array($row)?$row:array(); $nnum=$row['dd'];
+$row=$dsql->GetOne("select count(*) as dd from sea_data where instr(v_pic,'#err')=0 and instr(v_pic,'http')!=0");$row=is_array($row)?$row:array(); $vnum=$row['dd'];
+$row=$dsql->GetOne("select count(*) as dd from sea_news where instr(n_pic,'#err')=0 and instr(n_pic,'http')!=0");$row=is_array($row)?$row:array(); $nnum=$row['dd'];
 $tnum=$vnum+$nnum;
 ?>
 <div class="v_info mtop" ><ul><li>【远程图片】</li>

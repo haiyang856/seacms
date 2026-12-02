@@ -127,6 +127,7 @@ $menu=array (
 		18=>"<a target='I2' href='ebak/ReData.php'>数据库还原</a>",
 		19=>"<a target='I2' href='ebak/ChangePath.php'>备份文件管理</a>",
 		20=>"<a target='I2' href='ebak/ChangeDb.php?act=y'>数据库修复优化</a>",
+		21=>"<a target='I2' href='admin_oss.php?action=migrate'>OSS图片迁移</a>",
 	),
 	'gathersoft'=>array (
 		'link'=>"api.php",
@@ -174,7 +175,7 @@ $menu=array (
 		1=>"<a target='I2' href='admin_config.php'>网站设置</a>",
 		2=>"",
 		3=>"<a target='I2' href='admin_config_mark.php'>图片水印设置</a>",
-		4=>"<a target='I2' href='admin_datarelate.php?action=ftppic'>远程图片设置</a>",
+		4=>"<a target='I2' href='admin_oss.php'>对象存储设置</a>",
 		5=>"",
 		6=>"<a target='I2' href='admin_player.php'>播放器设置</a>",
 		7=>"<a target='I2' href='../js/player/dmplayer/admin/'>弹幕播放管理</a>",

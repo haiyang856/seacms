@@ -14,10 +14,9 @@ $pagenum = isset($pagenum) ? $pagenum : '';
 
 if($action=="downpic")
 {
-	include_once(sea_DATA."/config.ftp.php");
 	@session_write_close();
 	$isDownOk=false;
-	$wheresql="where instr(v_pic,'#err')=0".($app_ftp==0?"":" and instr(v_pic,'$app_ftpurl')=0")." and instr(v_pic,'http')<>0";
+	$wheresql="where instr(v_pic,'#err')=0 and instr(v_pic,'http')<>0";
 	$trow = $dsql->GetOne("Select count(*) as dd From `sea_data` $wheresql");
 	$trow=is_array($trow)?$trow:array(); $totalnum = $trow['dd'];
 	$page = isset($page) ? intval($page) : 1;
@@ -75,10 +74,9 @@ if($action=="downpic")
 	}	
 	echo "<br>暂停3秒后继续下载<script language=\"javascript\">setTimeout(\"gatherNextPagePic();\",3000);function gatherNextPagePic(){location.href='?action=downpic&downtype=".$downtype."&page=".($page+1)."&totalpage=".$totalpage."';}</script></div>";
 }elseif($action=="downpicnr"){
-	include_once(sea_DATA."/config.ftp.php");
 	@session_write_close();
 	$isDownOk=false;
-	$wheresql="where instr(body,'#err')=0 ".($app_ftp==0?"":" and instr(body,'$app_ftpurl')=0")." and  instr(body,'http')<>0 and instr(body,'img')<>0";
+	$wheresql="where instr(body,'#err')=0 and instr(body,'http')<>0 and instr(body,'img')<>0";
 	
 	$trow = $dsql->GetOne("Select count(*) as dd From `sea_content` $wheresql");
 	$trow=is_array($trow)?$trow:array(); $totalnum = $trow['dd'];
@@ -108,7 +106,7 @@ foreach($picuelarr as $key){
 		$drow = $dsql->GetOne("Select v_name as dd From `sea_data` where v_id=$v_id");
 		$drow=is_array($drow)?$drow:array(); $d_name = $drow['dd'];
 		$picUrl = $image->downPicHandle($key,$d_name);
-		if($app_ftp==0){$picUrl='/'.$picUrl;}
+		if(strpos($picUrl,'http')!==0 && strpos($picUrl,'//')!==0){$picUrl='/'.$picUrl;}
 		$nr=str_replace($key,$picUrl,$nr);
 		}
 		$nr=addslashes($nr);
@@ -120,11 +118,10 @@ foreach($picuelarr as $key){
 	}	
 	echo "<br>暂停3秒后继续下载<script language=\"javascript\">setTimeout(\"gatherNextPagePic();\",3000);function gatherNextPagePic(){location.href='?action=downpicnr&downtype=".$downtype."&page=".($page+1)."&totalpage=".$totalpage."';}</script></div>";
 }elseif($action=="downpicnrxf"){
-	include_once(sea_DATA."/config.ftp.php");
 	@session_write_close();
 	$isDownOk=false;
 	//修复内容页图片下载 
-   $wheresql="where instr(body,'#err')=0  and instr(body,'www.seacms.net')<>0 and  instr(body,'http')<>0 and instr(body,'img')<>0".($app_ftp==0?"":" and instr(body,'$app_ftpurl')<>0");
+   $wheresql="where instr(body,'#err')=0 and instr(body,'www.seacms.net')<>0 and instr(body,'http')<>0 and instr(body,'img')<>0";
 	$trow = $dsql->GetOne("Select count(*) as dd From `sea_content` $wheresql");
 	$trow=is_array($trow)?$trow:array(); $totalnum = $trow['dd'];
 	$page = isset($page) ? intval($page) : 1;
@@ -153,7 +150,7 @@ foreach($picuelarr as $key){
 		$drow = $dsql->GetOne("Select v_name as dd From `sea_data` where v_id=$v_id");
 		$drow=is_array($drow)?$drow:array(); $d_name = $drow['dd'];
 		$picUrl = $image->downPicHandle($key,$d_name);
-		if($app_ftp==0){$picUrl='/'.$picUrl;}
+		if(strpos($picUrl,'http')!==0 && strpos($picUrl,'//')!==0){$picUrl='/'.$picUrl;}
 		$nr=str_replace($key,$picUrl,$nr);
 		}
 		$nr=addslashes($nr);
@@ -166,10 +163,9 @@ foreach($picuelarr as $key){
 	echo "<br>暂停3秒后继续下载<script language=\"javascript\">setTimeout(\"gatherNextPagePic();\",3000);function gatherNextPagePic(){location.href='?action=downpicnrxf&downtype=".$downtype."&page=".($page+1)."&totalpage=".$totalpage."';}</script></div>";
 }
 elseif($action=="downpicnrN"){
-	include_once(sea_DATA."/config.ftp.php");
 	@session_write_close();
 	$isDownOk=false;
-	$wheresql="where instr(n_content,'#err')=0 ".($app_ftp==0?"":" and instr(n_content,'$app_ftpurl')=0")." and  instr(n_content,'http')<>0 and instr(n_content,'img')<>0";
+	$wheresql="where instr(n_content,'#err')=0 and instr(n_content,'http')<>0 and instr(n_content,'img')<>0";
 	
 	$trow = $dsql->GetOne("Select count(*) as dd From `sea_news` $wheresql");
 	$trow=is_array($trow)?$trow:array(); $totalnum = $trow['dd'];
@@ -197,7 +193,7 @@ foreach($picuelarr as $key){
     //echo $key."</br>";
 
 		$picUrl = $image->downPicHandle($key,$n_title);
-		if($app_ftp==0){$picUrl='/'.$picUrl;}
+		if(strpos($picUrl,'http')!==0 && strpos($picUrl,'//')!==0){$picUrl='/'.$picUrl;}
 		$nr=str_replace($key,$picUrl,$nr);
 		}
 		$nr=addslashes($nr);
@@ -209,11 +205,10 @@ foreach($picuelarr as $key){
 	}	
 	echo "<br>暂停3秒后继续下载<script language=\"javascript\">setTimeout(\"gatherNextPagePic();\",3000);function gatherNextPagePic(){location.href='?action=downpicnrN&downtype=".$downtype."&page=".($page+1)."&totalpage=".$totalpage."';}</script></div>";
 }elseif($action=="downpicnrxfN"){
-	include_once(sea_DATA."/config.ftp.php");
 	@session_write_close();
 	$isDownOk=false;
 	//修复内容页图片下载 
-   $wheresql="where instr(n_content,'#err')=0  and instr(n_content,'www.seacms.net')<>0 and  instr(n_content,'http')<>0 and instr(n_content,'img')<>0".($app_ftp==0?"":" and instr(n_content,'$app_ftpurl')<>0");
+   $wheresql="where instr(n_content,'#err')=0 and instr(n_content,'www.seacms.net')<>0 and instr(n_content,'http')<>0 and instr(n_content,'img')<>0";
 	$trow = $dsql->GetOne("Select count(*) as dd From `sea_news` $wheresql");
 	$trow=is_array($trow)?$trow:array(); $totalnum = $trow['dd'];
 	$page = isset($page) ? intval($page) : 1;
@@ -240,7 +235,7 @@ foreach($picuelarr as $key){
     //echo $key."</br>";
 
 		$picUrl = $image->downPicHandle($key,$n_title);
-		if($app_ftp==0){$picUrl='/'.$picUrl;}
+		if(strpos($picUrl,'http')!==0 && strpos($picUrl,'//')!==0){$picUrl='/'.$picUrl;}
 		$nr=str_replace($key,$picUrl,$nr);
 		}
 		$nr=addslashes($nr);
@@ -251,92 +246,6 @@ foreach($picuelarr as $key){
 
 	}	
 	echo "<br>暂停3秒后继续下载<script language=\"javascript\">setTimeout(\"gatherNextPagePic();\",3000);function gatherNextPagePic(){location.href='?action=downpicnrxfN&downtype=".$downtype."&page=".($page+1)."&totalpage=".$totalpage."';}</script></div>";
-}
-elseif($action=="uplpictoftp")
-{
-	include_once(sea_DATA."/config.ftp.php");
-	@session_write_close();
-	$isDownOk=false;
-	$wheresql="where v_pic like 'uploads/%' ";
-	$trow = $dsql->GetOne("Select count(*) as dd From `sea_data` $wheresql");
-	$trow=is_array($trow)?$trow:array(); $totalnum = $trow['dd'];
-	$page = isset($page) ? intval($page) : 1;
-	if($page==0) $page=1;
-	$pagesize=30;
-	if(empty($totalpage)) $totalpage=ceil($totalnum/$pagesize);
-	if($totalnum==0 || $page>$totalpage){
-		ShowMsg("恭喜，所有本地视频图片已经成功上传至FTP!","admin_datarelate.php?action=checkpic");
-		exit();
-	}
-	echo "<font color=red>共".$totalpage."页,正在开始上传第".$page."页数据的的图片</font><br>";
-	$dsql->SetQuery("Select v_id,v_name,v_pic From `sea_data` $wheresql order by v_addtime desc limit 0,$pagesize");
-	$dsql->Execute('getpic');
-	while($row=$dsql->GetObject('getpic'))
-	{
-		$picUrl=$row->v_pic;
-		$v_id=$row->v_id;
-		$v_name=$row->v_name;
-		$urlupload = uploadftp2($picUrl);
-		if($urlupload){
-			$picUrl = $app_ftpurl.$app_ftpdir.$picUrl;
-			if($app_updatepic==1)
-			{
-				echo "数据<font color=red>".$v_name."</font>的图片上传成功<a target=_blank href=".$picUrl.">预览图片</a><br />";
-				$query = "Update `sea_data` set v_pic='$picUrl' where v_id='$v_id'";
-				$dsql->ExecuteNoneQuery($query);
-			}
-			else
-			{
-				echo "数据<font color=red>".$v_name."</font>的图片上传成功,不更新图片地址<a target=_blank href=".$picUrl.">预览图片</a><br />";
-			}
-		}else{
-			echo "数据<font color=red>".$v_name."</font>的图片上传失败,图片地址不更新<br / >";
-		}
-	}
-	echo "<br>暂停3秒后继续上传<script language=\"javascript\">setTimeout(\"gatherNextPagePic();\",3000);function gatherNextPagePic(){location.href='?action=uplpictoftp&page=".($page+1)."&totalpage=".$totalpage."';}</script>";
-}
-elseif($action=="uplpictoftpN")
-{
-	include_once(sea_DATA."/config.ftp.php");
-	@session_write_close();
-	$isDownOk=false;
-	$wheresql="where n_pic like 'uploads/%' ";
-	$trow = $dsql->GetOne("Select count(*) as dd From `sea_news` $wheresql");
-	$trow=is_array($trow)?$trow:array(); $totalnum = $trow['dd'];
-	$page = isset($page) ? intval($page) : 1;
-	if($page==0) $page=1;
-	$pagesize=30;
-	if(empty($totalpage)) $totalpage=ceil($totalnum/$pagesize);
-	if($totalnum==0 || $page>$totalpage){
-		ShowMsg("恭喜，所有本地新闻图片已经成功上传至FTP!","admin_datarelate.php?action=checkpic");
-		exit();
-	}
-	echo "<font color=red>共".$totalpage."页,正在开始上传第".$page."页数据的的图片</font><br>";
-	$dsql->SetQuery("Select n_id,n_title,n_pic From `sea_news` $wheresql order by n_addtime desc limit 0,$pagesize");
-	$dsql->Execute('getpic');
-	while($row=$dsql->GetObject('getpic'))
-	{
-		$picUrl=$row->n_pic;
-		$v_id=$row->n_id;
-		$v_name=$row->n_title;
-		$urlupload = uploadftp2($picUrl);
-		if($urlupload){
-			$picUrl = $app_ftpurl.$app_ftpdir.$picUrl;
-			if($app_updatepic==1)
-			{
-				echo "数据<font color=red>".$v_name."</font>的图片上传成功<a target=_blank href=".$picUrl.">预览图片</a><br />";
-				$query = "Update `sea_news` set n_pic='$picUrl' where n_id='$v_id'";
-				$dsql->ExecuteNoneQuery($query);
-			}
-			else
-			{
-				echo "数据<font color=red>".$v_name."</font>的图片上传成功,不更新图片地址<a target=_blank href=".$picUrl.">预览图片</a><br />";
-			}
-		}else{
-			echo "数据<font color=red>".$v_name."</font>的图片上传失败,图片地址不更新<br / >";
-		}
-	}
-	echo "<br>暂停3秒后继续上传<script language=\"javascript\">setTimeout(\"gatherNextPagePic();\",3000);function gatherNextPagePic(){location.href='?action=uplpictoftpN&page=".($page+1)."&totalpage=".$totalpage."';}</script>";
 }
 elseif($action=="watermark")
 {
@@ -399,63 +308,6 @@ elseif($action=="watermarkN")
 		}
 	}
 	echo "<br>暂停3秒后继续<script language=\"javascript\">setTimeout(\"gatherNextPagePic();\",3000);function gatherNextPagePic(){location.href='?action=watermarkN&page=".($page+1)."&totalpage=".$totalpage."';}</script>";
-}
-elseif($action=="ftppic")
-{
-	require_once(sea_DATA."/config.ftp.php");
-	include(sea_ADMIN.'/templets/admin_datarelate.htm');
-	exit();
-}
-elseif($action=="saveftppic")
-{
-	admin_csrf_check();
-	$configfile = sea_DATA."/config.ftp.php";
-	//合并旧配置：以现有配置为基础，POST仅覆盖提供的键，防止部分提交清空配置
-	$cfgMerged = array();
-	if(file_exists($configfile))
-	{
-		$loadFtp = function($f){ include $f; return get_defined_vars(); };
-		$cfgMerged = $loadFtp($configfile);
-		unset($cfgMerged['f']);
-	}
-	foreach($_POST as $k=>$v)
-	{
-		if(strpos($k,'edit__')!==0) continue;
-		$name = substr($k,6);
-		//配置键名白名单，禁止写入任意PHP变量
-		if(!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/',$name))
-		{
-			ShowMsg("存在非法的配置项名称，已拒绝保存！","-1");
-			exit();
-		}
-		if(is_array($v)) $v = implode(',',$v);
-		$cfgMerged[$name] = stripslashes($v);
-	}
-	if(isset($cfgMerged['app_ftpport']) && !is_numeric($cfgMerged['app_ftpport']))
-	{
-		ShowMsg("FTP端口必须为数字，请返回检查！","-1");
-		exit();
-	}
-	$configstr = '';
-	foreach($cfgMerged as $k=>$v)
-	{
-		if(is_array($v)) $v = implode(',',$v);
-		$v = cn_substr(addslashes($v),500);
-		$configstr .="\${$k} = '$v';\r\n";
-	}
-	if(!is_writeable($configfile))
-	{
-		echo "配置文件'{$configfile}'不支持写入，无法修改系统配置参数！";
-		exit();
-	}
-	$fp = fopen($configfile,'w');
-	flock($fp,3);
-	fwrite($fp,"<"."?php\r\n");
-	fwrite($fp,$configstr);
-	fwrite($fp,"?".">");
-	fclose($fp);
-	ShowMsg("成功更改站点配置！","admin_datarelate.php?action=ftppic");
-	exit();
 }
 elseif($action=="batch")
 {
@@ -558,7 +410,6 @@ elseif($action=="delvideoform")
 //清除图片不存在地址
 elseif($action=="existpic")
 {
-	include(sea_DATA."/config.ftp.php");
 	$sql = "select v_id,v_pic from sea_data order by v_id ASC "; 
 	$dsql->SetQuery($sql);
 	$dsql->Execute('existpic');
@@ -568,7 +419,7 @@ elseif($action=="existpic")
 	{
 		if($row['v_pic']!=''&&strpos($row['v_pic'],'uploads/')===0){
 			$row['v_pic'] = preg_replace("/#.*?marked/", '', $row['v_pic']);
-			if(!file_exists('../'.$row['v_pic'])&&strpos($row['v_pic'],$app_ftpurl)===false)
+			if(!file_exists('../'.$row['v_pic']))
 			{
 				$upSql = "update `sea_data` set v_pic='' where v_id =".$row['v_id'];
 				$dsql->ExecNoneQuery($upSql);
@@ -583,7 +434,6 @@ elseif($action=="existpic")
 
 elseif($action=="existpicN")
 {
-	include(sea_DATA."/config.ftp.php");
 	$sql = "select n_id,n_pic from sea_news order by n_id ASC "; 
 	$dsql->SetQuery($sql);
 	$dsql->Execute('existpic');
@@ -593,7 +443,7 @@ elseif($action=="existpicN")
 	{
 		if($row['n_pic']!=''&&strpos($row['n_pic'],'uploads/')===0){
 			$row['n_pic'] = preg_replace("/#.*?marked/", '', $row['n_pic']);
-			if(!file_exists('../'.$row['n_pic'])&&strpos($row['n_pic'],$app_ftpurl)===false)
+			if(!file_exists('../'.$row['n_pic']))
 			{
 				$upSql = "update `sea_news` set n_pic='' where n_id =".$row['n_id'];
 				$dsql->ExecNoneQuery($upSql);
@@ -1066,10 +916,9 @@ elseif($action=="delByFrom")
 }
 elseif($action=="downnewspic")
 {
-	include_once(sea_DATA."/config.ftp.php");
 	@session_write_close();
 	$isDownOk=false;
-	$wheresql="where instr(n_pic,'#err')=0".($app_ftp==0?"":" and instr(n_pic,'$app_ftpurl')=0")." and instr(n_pic,'http')<>0";
+	$wheresql="where instr(n_pic,'#err')=0 and instr(n_pic,'http')<>0";
 	$trow = $dsql->GetOne("Select count(*) as dd From `sea_news` $wheresql");
 	$trow=is_array($trow)?$trow:array(); $totalnum = $trow['dd'];
 	$page = isset($page) ? intval($page) : 1;

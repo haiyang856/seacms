@@ -3,7 +3,7 @@ if(!defined('sea_INC'))
 {
 	exit("Request Error!");
 }
-require_once(sea_DATA."/config.ftp.php");
+require_once(sea_INC."/oss/bootstrap.php");
 $image = new Image();
 class Image
 {
@@ -13,7 +13,7 @@ class Image
 		if(!$cfg_gatherpicset)
 		{
 			return $pic;
-		}elseif(strpos($pic,'uploads/')===0)
+		}elseif(strpos($pic,'uploads/')===0 || SeaStorageManager::isOwnUrl($pic))
 		{
 			return $pic;
 		}else
@@ -29,6 +29,10 @@ class Image
 	
 	function _picHandle($pic,$v_name='')
 	{
+		// 已经是当前对象存储地址时不重复下载
+		if (SeaStorageManager::isOwnUrl($pic)) {
+			return $pic;
+		}
 		global $cfg_upload_dir;
 		$isDownOk=false;
 		$picUrl=$pic;
@@ -61,27 +65,11 @@ if (strpos("|.jpg|.gif|.png|.bmp|.jpeg|.webp|",strtolower($fileext))===false){  
 		}
 		if(is_numeric($isDownOk)){
 			$this->watermark($filePath);
-			if($GLOBALS['app_ftp']==1)
-			{
-				if($ftpreturn=$this->uploadftp( $picpath ,$picfile ,$v_name ,$picUrl)===TRUE)
-				{
-					if($GLOBALS['app_updatepic']==1)
-					{
-						$filePath=str_replace('../','',$filePath);
-						$filePath = $GLOBALS['app_ftpurl'].$GLOBALS['app_ftpdir'].$filePath;
-					}
-					if(!empty($v_name))
-					echo "数据<font color=red>".$v_name."</font>的图片下载成功并自动转移FTP服务器,大小为<font color=red>".$isDownOk."</font>KB <a target=_blank href=".$filePath.">预览图片</a><br>";
-				}else
-				{
-					if(!empty($v_name)) echo $ftpreturn;
-				}
-			}else
-			{
-				if(!empty($v_name))
-				echo "数据<font color=red>".$v_name."</font>的图片下载成功,大小为<font color=red>".$isDownOk."</font>KB <a target=_blank href=".$filePath.">预览图片</a><br>";
-				$filePath=str_replace('../','',$filePath);
-			}
+			$rel = str_replace('../','',$filePath);
+			$stored = SeaUploadService::storeLocalFile(sea_ROOT.'/'.$rel, $rel);
+			$filePath = $stored['url'];
+			if(!empty($v_name))
+			echo "数据<font color=red>".$v_name."</font>的图片下载成功,大小为<font color=red>".$isDownOk."</font>KB <a target=_blank href=".$filePath.">预览图片</a><br>";
 			return $filePath;
 		}else{
 			if(!empty($v_name)) echo $isDownOk;
@@ -168,30 +156,6 @@ $ps = explode('/',$picUrl);}
 				default:
 					break;
 			}
-		}
-	}
-	
-	function uploadftp($picpath,$picfile,$v_name,$picUrl)
-	{
-		require_once(sea_INC."/ftp.class.php");
-		$Newpicpath = str_replace("../","",$picpath);
-		$ftp = new AppFtp($GLOBALS['app_ftphost'] ,$GLOBALS['app_ftpuser'] ,$GLOBALS['app_ftppass'] , $GLOBALS['app_ftpport'] , $GLOBALS['app_ftpdir']);
-		if( $ftp->ftpStatus == 1){;
-			$localfile= sea_ROOT .'/'. $Newpicpath . $picfile;
-			$remotefile= $GLOBALS['app_ftpdir'].$Newpicpath . $picfile;
-			$ftp -> mkdirs( $GLOBALS['app_ftpdir'].$Newpicpath );
-			$ftpput = $ftp->put($localfile, $remotefile);
-			if(!$ftpput){
-				return "数据$v_name上传图片到FTP远程服务器失败!本地地址$picUrl<br>";
-			}
-			$ftp->bye();
-			if ($GLOBALS['app_ftpdel']==1){
-				@unlink( $picpath . $picfile );
-			}
-			return true;
-		}
-		else{
-			return $ftp->ftpStatusDes;
 		}
 	}
 	

@@ -541,11 +541,11 @@ html, body {
 
 .el-button:hover {
   opacity: 0.85;
-  transform: translateY(-1px);
+  transform: none;
 }
 
 .el-button:active {
-  transform: translateY(0);
+  transform: none;
 }
 
 .el-button-primary {

@@ -16,7 +16,6 @@
 <tr class="thead"><td colspan="15"  align="left" class="td_title" >视频图片管理</td></tr>
 <tr><td>
 <input type="button" class="btn" value="下载视频图片到本地" onClick="location.href='admin_datarelate.php?action=downpic&downtype=all';">
-<input class="btn" type="button" onclick="location.href='?action=uplpictoftp'" value="上传本地视频图片到FTP">
 <input type="button" class="btn" value="查询无图片视频" onClick="location.href='admin_video.php?action=nullpic';">
 <input type="button" class="btn" value="图片下载错误视频" onClick="location.href='admin_video.php?action=errpic';">
 <input type="button" class="btn" value="重新下载同步失败视频图片" onClick="location.href='admin_datarelate.php?action=redown';">
@@ -30,7 +29,6 @@
 <tr>
 <td>
 <input type="button" class="btn" value="下载文章图片到本地" onClick="location.href='admin_datarelate.php?action=downnewspic&downtype=all';">
-<input class="btn" type="button" onclick="location.href='?action=uplpictoftpN'" value="上传本地新闻图片到FTP">
 <input type="button" class="btn" value="查询无图片新闻" onClick="location.href='admin_news.php?action=nullpic';" >
 <input type="button" class="btn" value="图片下载错误新闻" onClick="location.href='admin_news.php?action=errpic';">
 <input type="button" class="btn" value="重新下载同步失败新闻图片" onClick="location.href='admin_datarelate.php?action=redownN';">
@@ -40,12 +38,15 @@
 <input type="button" class="btn" value="重新下载失败新闻内容图片到本地" onClick="location.href='admin_datarelate.php?action=downpicnrxfN&downtype=all';">
 </td></tr>
 
-<tr class="thead"><td colspan="15"  align="left" class="td_title" >FTP</td></tr>
+<?php if(isset($GLOBALS['cuserLogin']) && $GLOBALS['cuserLogin']->getUserRank()==1){ ?>
+<tr class="thead"><td colspan="15"  align="left" class="td_title" >对象存储</td></tr>
 <tr><td>
-<input name="button" type="button" class="btn" onclick="location.href='?action=ftppic';" value="配置上传图片到FTP" />
-<tr>
-  <td>
-  <div style="padding: 10px;border: 0;border-radius: 4px;font-size: 13px;background-color: #eef5f4;">
+<input name="button" type="button" class="btn" onclick="location.href='admin_oss.php';" value="对象存储配置" />
+<input name="button" type="button" class="btn" onclick="location.href='admin_oss.php?action=migrate';" value="本地图片批量迁移到OSS" />
+</td></tr>
+<?php } ?>
+<tr><td>
+<div style="padding: 10px;border: 0;border-radius: 4px;font-size: 13px;background-color: #eef5f4;">
 提示：以上操作大量占用系统资源，请务必在系统空闲时执行！<br />
 <font color="red">警告：以上操作均为批量操作，请注意备份数据，以免发生错误导致图片或数据丢失！</font></div>
 </td></tr>
