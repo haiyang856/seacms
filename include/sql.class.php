@@ -521,12 +521,10 @@ function CopySQLPoint(&$ndsql)
 //SQL语句过滤程序，由80sec提供，这里作了适当的修改
 function CheckSql($db_string,$querytype='select')
 {
-	global $cfg_cookie_encode;
 	$clean = '';
 	$error='';
 	$old_pos = 0;
 	$pos = -1;
-	$log_file = sea_INC.'/../data/'.md5($cfg_cookie_encode).'_safe.txt';
 	$userIP = GetIP();
 	$getUrl = GetCurUrl();
 
@@ -628,7 +626,7 @@ function CheckSql($db_string,$querytype='select')
 	}
 	if (!empty($fail))
 	{
-		fputs(fopen($log_file,'a+'),"$userIP||$getUrl||$db_string||$error\r\n");
+		error_log("[SQL SAFE] $userIP||$getUrl||$error||$db_string");
 		exit("<font size='5' color='red'>Safe Alert: Request Error step 2!</font>");
 	}
 	else
