@@ -67,7 +67,7 @@ $adminGroupAllow = array(
 		'admin_pseudo.php','admin_plus.php','admin_topic.php','admin_topic_vod.php','admin_topic_news.php',
 		'admin_type_news.php','admin_news.php',
 		'admin_makehtml.php','admin_datarelate.php',
-		'upload.php','uploadpic.php','uploads.php','uploadzt.php','uploadg.php','upload_back.php'
+		'upload.php'
 	),
 	3 => array(
 		'index.php','index_body.php','admin_ajax.php',
@@ -144,7 +144,7 @@ function admin_csrf_check()
 }
 
 // 全局CSRF防护：所有POST状态变更请求必须携带有效令牌（上传端点已有会话鉴权与自身校验，予以豁免）
-$adminCsrfExempt = array('upload.php','uploadpic.php','uploads.php','uploadzt.php','uploadg.php','upload_back.php');
+$adminCsrfExempt = array('upload.php');
 if($_SERVER['REQUEST_METHOD']==='POST' && !in_array($adminNowScript,$adminCsrfExempt,true))
 {
 	admin_csrf_check();
