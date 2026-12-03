@@ -95,7 +95,7 @@ function cj()
 			if($row->v_playdata1 !=""){$allplayurl=$row->v_playdata."$$$".$row->v_playdata1;}else{$allplayurl=$row->v_playdata;}
 			$tempurl = getplayurl($allplayurl);
 			
-		    if (strpos(",".$row->v_pic,"http://")>0||strpos(",".$row->v_pic,"https://")>0) { $temppic = $row->v_pic; }  elseif(strpos(",".$row->v_pic,"//")>0){ $temppic = "http:".$row->v_pic; }else { $temppic = $cfg_basehost."/".$row->v_pic; } //图片
+		    if (strpos(",".$row->v_pic,"http://")>0||strpos(",".$row->v_pic,"https://")>0) { $temppic = $row->v_pic; }  elseif(strpos(",".$row->v_pic,"//")>0){ $temppic = ((!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') ? 'https:' : 'http:').$row->v_pic; }else { $temppic = $cfg_basehost."/".$row->v_pic; } //图片
 			
 			$query = "select body  from sea_content  where v_id='$row->v_id' ";
 			$rowccc = $dsql->GetOne($query);

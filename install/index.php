@@ -36,7 +36,8 @@ $PHP_SELF = $_SERVER['PHP_SELF'] ? $_SERVER['PHP_SELF'] : $_SERVER['SCRIPT_NAME'
 // 协议检测:优先依据 HTTPS/REQUEST_SCHEME,兼容反向代理场景
 $isHttps = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off')
     || (isset($_SERVER['REQUEST_SCHEME']) && strtolower($_SERVER['REQUEST_SCHEME']) === 'https')
-    || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
+    || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443)
+    || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'])[0])) === 'https');
 $siteScheme = $isHttps ? 'https' : 'http';
 // 主机名:HTTP_HOST 由浏览器请求头提供,FPM 下 SERVER_NAME 可能为空或占位值,故优先 HTTP_HOST
 $siteHost = !empty($_SERVER['HTTP_HOST']) ? preg_replace("/[^A-Za-z0-9\.\:\-]/", '', $_SERVER['HTTP_HOST']) : $_SERVER['SERVER_NAME'];

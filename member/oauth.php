@@ -210,7 +210,7 @@ function sso_redirect_after_login($saved)
  */
 function sso_member_login($uid)
 {
-    global $dsql, $cfg_dbpwd, $cfg_dbname, $cfg_dbuser;
+    global $dsql, $cfg_dbpwd, $cfg_dbname, $cfg_dbuser, $__memIsHttps;
     $uid = intval($uid);
     $row = $dsql->GetOne("SELECT * FROM sea_member WHERE id=$uid AND state=1");
     if (!is_array($row)) {
@@ -226,7 +226,7 @@ function sso_member_login($uid)
     $_SESSION['sea_user_name'] = $row['username'];
     $_SESSION['sea_user_group'] = $gid;
     $_SESSION['hashstr'] = md5($cfg_dbpwd . $cfg_dbname . $cfg_dbuser . 'front');
-    setcookie(session_name(), session_id(), time() + 2592000, '/', '', true, true);
+    setcookie(session_name(), session_id(), time() + 2592000, '/', '', !empty($__memIsHttps), true);
     $dsql->ExecuteNoneQuery("UPDATE `sea_member` SET logincount=logincount+1 WHERE id=$uid");
 }
 

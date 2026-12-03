@@ -79,7 +79,7 @@ if(is_array($row1) AND $row1['username']==$userid AND $pwdOk)
 					$uid=$row1['id'];
 					$_SESSION['sea_user_name'] = $row1['username'];
 					$lifeTime = 2592000;
-					setcookie(session_name(), session_id(), time() + $lifeTime, "/", "", true, true);
+					setcookie(session_name(), session_id(), time() + $lifeTime, "/", "", $__memIsHttps, true);
 					if($row1['vipendtime']<time()){
 						$_SESSION['sea_user_group'] = 2;
 						$dsql->ExecuteNoneQuery("update `sea_member` set gid=2 where id=$uid");
