@@ -1,6 +1,10 @@
 <?php
 ini_set('session.cookie_httponly','1');
-ini_set('session.cookie_secure','1');
+$__memIsHttps = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off')
+	|| (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
+	|| (!empty($_SERVER['REQUEST_SCHEME']) && strtolower($_SERVER['REQUEST_SCHEME']) === 'https')
+	|| (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'])[0])) === 'https');
+ini_set('session.cookie_secure', $__memIsHttps ? '1' : '0');
 session_start();
 require_once(dirname(__DIR__)."/include/common.php");
 //前置跳转start

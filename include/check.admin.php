@@ -4,7 +4,12 @@ if(!defined('sea_INC'))
 	exit("Request Error!");
 }
 ini_set('session.cookie_httponly','1');
-ini_set('session.cookie_secure','1');
+// 仅在 HTTPS 下标记 Secure，避免 HTTP 访问时浏览器丢弃会话 Cookie 导致登录成功后又跳回登录页
+$__admIsHttps = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off')
+	|| (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
+	|| (!empty($_SERVER['REQUEST_SCHEME']) && strtolower($_SERVER['REQUEST_SCHEME']) === 'https')
+	|| (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'])[0])) === 'https');
+ini_set('session.cookie_secure', $__admIsHttps ? '1' : '0');
 session_start();
 function CheckPurview()
 {
