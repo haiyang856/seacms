@@ -48,8 +48,8 @@
 										<div class="mt-gbook-form__actions">
 											{if:{gbook:captcha}==1}
 											<div class="mt-gbook-form__code">
-												<img loading="lazy" id="vdimgck" src="/{seacms:sitepath}include/vdimgck.php" alt="点击更换验证码" onClick="this.src='/{seacms:sitepath}include/vdimgck.php?get='+new Date()"/>
-												<input name="validate" type="text" placeholder="验证码" class="mt-gbook-form__code-input" id="vdcode" maxlength="6" tabindex="3"/>
+												<img loading="lazy" id="vdimgck" src="/{seacms:sitepath}include/vdimgck.php" alt="点击更换验证码" style="display:none;" onClick="this.src='/{seacms:sitepath}include/vdimgck.php?get='+new Date()"/>
+												<input name="validate" type="text" placeholder="验证码" class="mt-gbook-form__code-input" id="vdcode" maxlength="6" tabindex="3" onClick="document.getElementById('vdimgck').style.display='inline';"/>
 											</div>
 											{end if}
 											<button type="submit" class="mt-gbook-form__submit"><i class="fa fa-paper-plane"></i> 提交留言</button>
