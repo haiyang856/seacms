@@ -327,8 +327,15 @@ function getAdblockConfigJson()
 {
 	global $cfg_adblock_enable,$cfg_adblock_mode,$cfg_adblock_title,$cfg_adblock_notice,$cfg_adblock_button,$cfg_adblock_link,$cfg_adblock_interval,$cfg_adblock_delay;
 	$enable = (isset($cfg_adblock_enable) && $cfg_adblock_enable=='1') ? 1 : 0;
-	$mode = isset($cfg_adblock_mode) ? trim($cfg_adblock_mode) : 'banner';
-	if(!in_array($mode,array('banner','modal','alert'),true)) $mode = 'banner';
+	$modes = array();
+	$rawModes = isset($cfg_adblock_mode) ? explode(',',$cfg_adblock_mode) : array();
+	foreach($rawModes as $rawMode)
+	{
+		$rawMode = trim($rawMode);
+		if($rawMode==='banner') $rawMode = 'top';
+		if(in_array($rawMode,array('top','bottom','modal'),true) && !in_array($rawMode,$modes,true)) $modes[] = $rawMode;
+	}
+	if(empty($modes)) $modes[] = 'top';
 	$title = (isset($cfg_adblock_title) && trim($cfg_adblock_title)!=='') ? $cfg_adblock_title : '检测到广告拦截插件';
 	$notice = (isset($cfg_adblock_notice) && trim($cfg_adblock_notice)!=='') ? $cfg_adblock_notice : '本站依赖广告维持运营，请关闭广告拦截插件后刷新页面。';
 	$button = (isset($cfg_adblock_button) && trim($cfg_adblock_button)!=='') ? $cfg_adblock_button : '我已关闭';
@@ -342,7 +349,8 @@ function getAdblockConfigJson()
 	if($delay > 10000) $delay = 10000;
 	$result = array(
 		'enable' => $enable,
-		'mode' => $mode,
+		'mode' => $modes[0],
+		'modes' => $modes,
 		'title' => $title,
 		'notice' => $notice,
 		'button' => $button,

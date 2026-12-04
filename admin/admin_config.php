@@ -85,11 +85,19 @@ if($dopost=="save")
 	{
 		$cfgMerged['cfg_adblock_enable'] = (isset($cfgMerged['cfg_adblock_enable']) && $cfgMerged['cfg_adblock_enable']=='1') ? '1' : '0';
 	}
-	if(isset($_POST['edit___cfg_adblock_mode']))
+	//提示方式支持多选，允许同时展示顶部横幅、底部横幅与中间弹窗
+	if(isset($_POST['adblock_mode_present']))
 	{
-		$adblockMode = isset($cfgMerged['cfg_adblock_mode']) ? trim($cfgMerged['cfg_adblock_mode']) : 'banner';
-		if(!in_array($adblockMode,array('banner','modal','alert'),true)) $adblockMode = 'banner';
-		$cfgMerged['cfg_adblock_mode'] = $adblockMode;
+		$adblockModeArr = array();
+		$adblockModeRaw = isset($_POST['edit___cfg_adblock_mode']) ? (array)$_POST['edit___cfg_adblock_mode'] : array();
+		foreach($adblockModeRaw as $adblockModeItem)
+		{
+			$adblockModeItem = trim($adblockModeItem);
+			if($adblockModeItem==='banner') $adblockModeItem = 'top';
+			if(in_array($adblockModeItem,array('top','bottom','modal'),true) && !in_array($adblockModeItem,$adblockModeArr,true)) $adblockModeArr[] = $adblockModeItem;
+		}
+		if(empty($adblockModeArr)) $adblockModeArr[] = 'top';
+		$cfgMerged['cfg_adblock_mode'] = implode(',',$adblockModeArr);
 	}
 	if(isset($_POST['edit___cfg_adblock_title']))
 	{

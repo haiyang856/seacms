@@ -1393,8 +1393,11 @@ function base64decode(str) {
 		var style = document.createElement('style');
 		style.id = 'seaAdblockStyle';
 		style.innerHTML = ''
-		+ '.sea-adblock-banner{position:fixed;left:0;top:0;right:0;z-index:2147483601;background:linear-gradient(135deg,#1e293b,#334155);color:#fff;box-shadow:0 8px 24px rgba(15,23,42,.35);animation:seaAdblockSlide .25s ease-out;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;}'
-		+ '@keyframes seaAdblockSlide{from{transform:translateY(-100%);}to{transform:translateY(0);}}'
+		+ '.sea-adblock-banner{position:fixed;left:0;right:0;z-index:2147483601;background:linear-gradient(135deg,#1e293b,#334155);color:#fff;box-shadow:0 8px 24px rgba(15,23,42,.35);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;}'
+		+ '.sea-adblock-banner-top{top:0;animation:seaAdblockSlideDown .25s ease-out;}'
+		+ '.sea-adblock-banner-bottom{bottom:0;animation:seaAdblockSlideUp .25s ease-out;}'
+		+ '@keyframes seaAdblockSlideDown{from{transform:translateY(-100%);}to{transform:translateY(0);}}'
+		+ '@keyframes seaAdblockSlideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}'
 		+ '.sea-adblock-banner-inner{position:relative;max-width:1100px;margin:0 auto;padding:12px 44px 12px 16px;display:flex;align-items:center;gap:12px;}'
 		+ '.sea-adblock-icon{display:flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;color:#fbbf24;}'
 		+ '.sea-adblock-icon svg{display:block;width:22px;height:22px;}'
@@ -1405,7 +1408,7 @@ function base64decode(str) {
 		+ '.sea-adblock-act:hover{opacity:.92;}'
 		+ '.sea-adblock-close{position:absolute;right:6px;top:6px;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#cbd5e1;font-size:20px;line-height:1;cursor:pointer;padding:0;}'
 		+ '.sea-adblock-close:hover{background:rgba(255,255,255,.12);}'
-		+ '.sea-adblock-overlay{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(15,23,42,.55);z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}'
+		+ '.sea-adblock-overlay{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(15,23,42,.55);z-index:2147483603;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}'
 		+ '.sea-adblock-panel{width:100%;max-width:420px;max-height:80vh;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(15,23,42,.35);display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;}'
 		+ '.sea-adblock-head{display:flex;align-items:center;gap:8px;padding:14px 16px;background:linear-gradient(135deg,#dc2626,#f97316);color:#fff;font-size:16px;font-weight:600;flex:none;}'
 		+ '.sea-adblock-head .sea-adblock-icon{color:#fff;}'
@@ -1419,12 +1422,13 @@ function base64decode(str) {
 		(document.getElementsByTagName('head')[0] || document.body).appendChild(style);
 	}
 
-	function renderBanner(data){
-		if(document.getElementById('seaAdblockBanner')) return;
+	function renderBanner(data,pos){
+		var id = pos === 'bottom' ? 'seaAdblockBottom' : 'seaAdblockTop';
+		if(document.getElementById(id)) return;
 		injectStyle();
 		var bar = document.createElement('div');
-		bar.id = 'seaAdblockBanner';
-		bar.className = 'sea-adblock-banner';
+		bar.id = id;
+		bar.className = 'sea-adblock-banner sea-adblock-banner-' + (pos === 'bottom' ? 'bottom' : 'top');
 		bar.setAttribute('role','alert');
 
 		var inner = document.createElement('div');
@@ -1524,23 +1528,22 @@ function base64decode(str) {
 		document.body.appendChild(overlay);
 	}
 
-	function showAlert(data){
-		var msg = data.title || '';
-		if(data.notice) msg += '\n\n' + data.notice;
-		if(data.link) msg += '\n' + data.link;
-		try{ window.alert(msg); }catch(e){}
-	}
-
 	function show(data){
-		var mode = data.mode;
-		if(mode === 'alert'){
-			markShown();
-			showAlert(data);
-			return;
+		var modes = data.modes;
+		if(!modes || !modes.length) modes = data.mode ? [data.mode] : ['top'];
+		var rendered = false;
+		for(var i = 0; i < modes.length; i++){
+			var mode = modes[i];
+			if(mode === 'banner') mode = 'top';
+			if(mode === 'top' || mode === 'bottom'){
+				renderBanner(data,mode);
+				rendered = true;
+			}else if(mode === 'modal'){
+				renderModal(data);
+				rendered = true;
+			}
 		}
-		if(mode === 'modal') renderModal(data);
-		else renderBanner(data);
-		markShown();
+		if(rendered) markShown();
 	}
 
 	function boot(){

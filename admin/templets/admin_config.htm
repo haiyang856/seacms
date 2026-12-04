@@ -1039,11 +1039,14 @@ $(function() {
       <tr>
         <td>提示方式:</td>
         <td class="td_border">
-          顶部横幅:<input type="radio" name="edit___cfg_adblock_mode" value="banner" <?php if (!isset($cfg_adblock_mode) || $cfg_adblock_mode=='banner') echo "checked";?> class="radio" >
+          <input type="hidden" name="adblock_mode_present" value="1"/>
+          <?php $adblockModeArr = isset($cfg_adblock_mode) ? explode(',',$cfg_adblock_mode) : array('top'); if(in_array('banner',$adblockModeArr) && !in_array('top',$adblockModeArr)) $adblockModeArr[]='top'; ?>
+          顶部横幅:<input type="checkbox" name="edit___cfg_adblock_mode[]" value="top" <?php if(in_array('top',$adblockModeArr)) echo "checked";?> class="checkbox" >
           &nbsp;&nbsp;
-          中间弹窗:<input type="radio" name="edit___cfg_adblock_mode" value="modal" <?php if (isset($cfg_adblock_mode) && $cfg_adblock_mode=='modal') echo "checked";?> class="radio" >
+          底部横幅:<input type="checkbox" name="edit___cfg_adblock_mode[]" value="bottom" <?php if(in_array('bottom',$adblockModeArr)) echo "checked";?> class="checkbox" >
           &nbsp;&nbsp;
-          JS alert:<input type="radio" name="edit___cfg_adblock_mode" value="alert" <?php if (isset($cfg_adblock_mode) && $cfg_adblock_mode=='alert') echo "checked";?> class="radio" >
+          中间弹窗:<input type="checkbox" name="edit___cfg_adblock_mode[]" value="modal" <?php if(in_array('modal',$adblockModeArr)) echo "checked";?> class="checkbox" >
+          &nbsp;&nbsp;可同时勾选多个，同时展示
         </td>
       </tr>
       <tr>
