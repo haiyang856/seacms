@@ -14,6 +14,16 @@ if(isset($_GET['action']) && $_GET['action']==='backuplines')
 	echo getBackupLinesJson();
 	exit();
 }
+//拦截检测配置（只读，需在“禁止数据交互”判断前返回）
+if(isset($_GET['action']) && $_GET['action']==='adblockconfig')
+{
+	header('Content-Type: application/json; charset=utf-8');
+	header('Cache-Control: no-store, no-cache, must-revalidate');
+	header('Pragma: no-cache');
+	header('Expires: 0');
+	echo getAdblockConfigJson();
+	exit();
+}
 if($cfg_isallphp=='1'){exit();};
 AjaxHead();
 $action = isset($action) ? trim($action) : '';
@@ -309,6 +319,37 @@ function getBackupLinesJson()
 			if(count($result['lines'])>=50) break;
 		}
 	}
+	return json_encode($result,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+}
+
+//拦截检测配置JSON（供前台防广告拦截提示使用）
+function getAdblockConfigJson()
+{
+	global $cfg_adblock_enable,$cfg_adblock_mode,$cfg_adblock_title,$cfg_adblock_notice,$cfg_adblock_button,$cfg_adblock_link,$cfg_adblock_interval,$cfg_adblock_delay;
+	$enable = (isset($cfg_adblock_enable) && $cfg_adblock_enable=='1') ? 1 : 0;
+	$mode = isset($cfg_adblock_mode) ? trim($cfg_adblock_mode) : 'banner';
+	if(!in_array($mode,array('banner','modal','alert'),true)) $mode = 'banner';
+	$title = (isset($cfg_adblock_title) && trim($cfg_adblock_title)!=='') ? $cfg_adblock_title : '检测到广告拦截插件';
+	$notice = (isset($cfg_adblock_notice) && trim($cfg_adblock_notice)!=='') ? $cfg_adblock_notice : '本站依赖广告维持运营，请关闭广告拦截插件后刷新页面。';
+	$button = (isset($cfg_adblock_button) && trim($cfg_adblock_button)!=='') ? $cfg_adblock_button : '我已关闭';
+	$link = isset($cfg_adblock_link) ? trim($cfg_adblock_link) : '';
+	if($link!=='' && !preg_match('#^https?://[^\s]+$#i',$link)) $link = '';
+	$interval = isset($cfg_adblock_interval) ? intval($cfg_adblock_interval) : 24;
+	if($interval < 0) $interval = 0;
+	if($interval > 8760) $interval = 8760;
+	$delay = isset($cfg_adblock_delay) ? intval($cfg_adblock_delay) : 1500;
+	if($delay < 500) $delay = 500;
+	if($delay > 10000) $delay = 10000;
+	$result = array(
+		'enable' => $enable,
+		'mode' => $mode,
+		'title' => $title,
+		'notice' => $notice,
+		'button' => $button,
+		'link' => $link,
+		'interval' => $interval,
+		'delay' => $delay
+	);
 	return json_encode($result,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
 }
 ?>

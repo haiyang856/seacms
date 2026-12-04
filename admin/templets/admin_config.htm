@@ -47,14 +47,14 @@ $(function() {
 
 <div class="tab" id="tab">
 <div class="tab-nav j-tab-nav">
-<a href="javascript:;" class="current">模式路径设置</a>
-<a href="javascript:;">网站资料设置</a>
-<a href="javascript:;">采集工具设置</a>
-<a href="javascript:;">模板路径设置</a>
-<a href="javascript:;">会员交互设置</a>
-<a href="javascript:;">性能效率设置</a>
-<a href="javascript:;">备用线路设置</a>
-<a href="javascript:;">网站其它设置</a>
+<a href="javascript:;" class="current">模式路径</a>
+<a href="javascript:;">基本资料</a>
+<a href="javascript:;">采集设置</a>
+<a href="javascript:;">模板设置</a>
+<a href="javascript:;">会员交互</a>
+<a href="javascript:;">性能效率</a>
+<a href="javascript:;">备用线路</a>
+<a href="javascript:;">拦截检测</a>
     </div>
     <div class="content2">
 
@@ -358,7 +358,137 @@ $(function() {
           可加强网站的安全性</td>
       </tr>
       
-	  </table>
+	  
+      <tr class="thead">
+        <td colspan="2">网站其它设置</td>
+      </tr>
+      <tr>
+        <td>过滤关键词:</td>
+        <td><input type="text" name="edit___cfg_notallowstr" size="80" value="<?php echo htmlspecialchars($cfg_notallowstr, ENT_QUOTES);?>">
+          请以'|'分离，适用于留言/评论</td>
+      </tr>
+      <tr>
+        <td>禁止关键词:</td>
+        <td><input type="text" name="edit___cfg_banwords" size="80" value="<?php echo $cfg_banwords ;?>">
+          请以'|'分离，适用于留言/评论</td>
+      </tr>
+	  <tr>
+        <td>搜索过滤词:</td>
+        <td><input type="text" name="edit___cfg_notallowsstr" size="80" value="<?php echo $cfg_notallowsstr ;?>">
+          请以'|'分离，适用于视频及新闻搜索</td>
+      </tr>
+      <tr>
+        <td>热门关键字</td>
+        <td><input type="text" name="edit___cfg_sitekeywords" size="80" value="<?php echo htmlspecialchars($cfg_sitekeywords, ENT_QUOTES);?>">
+          请以'|'分离</td>
+      </tr>
+      <tr>
+        <td>视频地区</td>
+        <td><input type="text" name="publisharea" size="80" value="<?php 
+	$publisharea = array();
+	if(filesize($publishareatxt)>0)
+	{
+		$publisharea = file($publishareatxt);
+	}
+    $publisharea = implode('|',$publisharea);
+    echo htmlspecialchars($publisharea, ENT_QUOTES);
+    ?>">
+          请以'|'分离</td>
+      </tr>
+      <tr>
+        <td>视频年份</td>
+        <td><input type="text" name="publishyear" size="80" value="<?php 
+	$publishyear = array();
+	if(filesize($publishyeartxt)>0)
+	{
+		$publishyear = file($publishyeartxt);
+	}
+    $publishyear = implode('|',$publishyear);
+    echo htmlspecialchars($publishyear, ENT_QUOTES);
+    ?>">
+          请以'|'分离</td>
+      </tr>
+      <tr>
+        <td>视频语言</td>
+        <td><input type="text" name="publishyuyan" size="80" value="<?php 
+	$publishyuyan = array();
+	if(filesize($publishyuyantxt)>0)
+	{
+		$publishyuyan = file($publishyuyantxt);
+	}
+    $publishyuyan = implode('|',$publishyuyan);
+    echo htmlspecialchars($publishyuyan, ENT_QUOTES);
+    ?>">
+          请以'|'分离</td>
+      </tr>
+      <tr>
+
+      <tr>
+        <td>视频版本</td>
+        <td><input type="text" name="ver" size="80" value="<?php 
+	$ver = array();
+	if(filesize($vertxt)>0)
+	{
+		$ver = file($vertxt);
+	}
+    $ver = implode('|',$ver);
+    echo htmlspecialchars($ver, ENT_QUOTES);
+    ?>">
+          请以'|'分离</td>
+      </tr>
+      <tr>
+	  
+        <td width="110"   align="left" class="td_border">服务器所在时区:</td>
+        <td class="td_border"><select name="edit___cfg_cli_time">
+            <option value="-12" <?php if ($cfg_cli_time=='-12') echo "selected";?>>(标准时-12:00) 日界线西</option>
+            <option value="-11" <?php if ($cfg_cli_time=='-11') echo "selected";?>>(标准时-11:00) 中途岛、萨摩亚群岛</option>
+            <option value="-10" <?php if ($cfg_cli_time=='-10') echo "selected";?>>(标准时-10:00) 夏威夷</option>
+            <option value="-9" <?php if ($cfg_cli_time=='-9') echo "selected";?>>(标准时-9:00) 阿拉斯加</option>
+            <option value="-8" <?php if ($cfg_cli_time=='-8') echo "selected";?>>(标准时-8:00) 太平洋时间(美国和加拿大)</option>
+            <option value="-7" <?php if ($cfg_cli_time=='-7') echo "selected";?>>(标准时-7:00) 山地时间(美国和加拿大)</option>
+            <option value="-6" <?php if ($cfg_cli_time=='-6') echo "selected";?>>(标准时-6:00) 中部时间(美国和加拿大)、墨西哥城</option>
+            <option value="-5" <?php if ($cfg_cli_time=='-5') echo "selected";?>>(标准时-5:00) 东部时间(美国和加拿大)、波哥大</option>
+            <option value="-4" <?php if ($cfg_cli_time=='-4') echo "selected";?>>(标准时-4:00) 大西洋时间(加拿大)、加拉加斯</option>
+            <option value="-3.5" <?php if ($cfg_cli_time=='-3.5') echo "selected";?>>(标准时-3:30) 纽芬兰</option>
+            <option value="-3" <?php if ($cfg_cli_time=='-3') echo "selected";?>>(标准时-3:00) 巴西、布宜诺斯艾利斯、乔治敦</option>
+            <option value="-2" <?php if ($cfg_cli_time=='-2') echo "selected";?>>(标准时-2:00) 中大西洋</option>
+            <option value="-1" <?php if ($cfg_cli_time=='-1') echo "selected";?>>(标准时-1:00) 亚速尔群岛、佛得角群岛</option>
+            <option value="111" <?php if ($cfg_cli_time=='111') echo "selected";?>>(格林尼治标准时) 西欧时间、伦敦、卡萨布兰卡</option>
+            <option value="1" <?php if ($cfg_cli_time=='`') echo "selected";?>>(标准时+1:00) 中欧时间、安哥拉、利比亚</option>
+            <option value="2" <?php if ($cfg_cli_time=='2') echo "selected";?>>(标准时+2:00) 东欧时间、开罗,雅典</option>
+            <option value="3" <?php if ($cfg_cli_time=='3') echo "selected";?>>(标准时+3:00) 巴格达、科威特、莫斯科</option>
+            <option value="3.5" <?php if ($cfg_cli_time=='3.5') echo "selected";?>>(标准时+3:30) 德黑兰</option>
+            <option value="4" <?php if ($cfg_cli_time=='4') echo "selected";?>>(标准时+4:00) 阿布扎比、马斯喀特、巴库</option>
+            <option value="4.5" <?php if ($cfg_cli_time=='4.5') echo "selected";?>>(标准时+4:30) 喀布尔</option>
+            <option value="5" <?php if ($cfg_cli_time=='5') echo "selected";?>>(标准时+5:00) 叶卡捷琳堡、伊斯兰堡、卡拉奇</option>
+            <option value="5.5" <?php if ($cfg_cli_time=='5.5') echo "selected";?>>(标准时+5:30) 孟买、加尔各答、新德里</option>
+            <option value="6" <?php if ($cfg_cli_time=='6') echo "selected";?>>(标准时+6:00) 阿拉木图、 达卡、新亚伯利亚</option>
+            <option value="7" <?php if ($cfg_cli_time=='7') echo "selected";?>>(标准时+7:00) 曼谷、河内、雅加达</option>
+            <option value="8" <?php if ($cfg_cli_time=='8') echo "selected";?>>(北京时间) 北京、重庆、香港、新加坡</option>
+            <option value="9" <?php if ($cfg_cli_time=='9') echo "selected";?>>(标准时+9:00) 东京、汉城、大阪、雅库茨克</option>
+            <option value="9.5" <?php if ($cfg_cli_time=='9.5') echo "selected";?>>(标准时+9:30) 阿德莱德、达尔文</option>
+            <option value="10" <?php if ($cfg_cli_time=='10') echo "selected";?>>(标准时+10:00) 悉尼、关岛</option>
+            <option value="11" <?php if ($cfg_cli_time=='11') echo "selected";?>>(标准时+11:00) 马加丹、索罗门群岛</option>
+            <option value="12" <?php if ($cfg_cli_time=='12') echo "selected";?>>(标准时+12:00) 奥克兰、惠灵顿、堪察加半岛</option>
+          </select></td>
+      </tr>
+      <tr>
+        <td>统计代码:</td>
+        <td><textarea cols="90" rows="3" name="edit___cfg_sitevisitejs"><?php echo htmlspecialchars($cfg_sitevisitejs, ENT_QUOTES);?></textarea></td>
+      </tr>
+      <tr>
+        <td>站点描述:</td>
+        <td ><textarea cols="90" rows="3" name="edit___cfg_description"><?php echo htmlspecialchars($cfg_description, ENT_QUOTES);?></textarea></td>
+      </tr>
+      <tr>
+        <td   width="79">关键词:</td>
+        <td><textarea cols="90" rows="3" name="edit___cfg_site_notice"><?php echo htmlspecialchars($cfg_site_notice, ENT_QUOTES);?></textarea></td>
+      </tr>
+      <tr>
+        <td>网站版权信息</td>
+        <td><textarea cols="90" rows="3" name="edit___cfg_powerby"><?php echo htmlspecialchars($cfg_powerby, ENT_QUOTES);?></textarea></td>
+      </tr>
+</table>
 </div>
 	  
 	  
@@ -893,141 +1023,78 @@ $(function() {
       </tr>
 </table>
 </div>
-	  
-	  
-	  
-	  
-<div class="tab-con-item"><table class="tb">	  
+<div class="tab-con-item"><table class="tb">
       <tr class="thead">
-        <td colspan="2">网站其它设置</td>
+        <td colspan="2">拦截检测设置</td>
       </tr>
       <tr>
-        <td>过滤关键词:</td>
-        <td><input type="text" name="edit___cfg_notallowstr" size="80" value="<?php echo htmlspecialchars($cfg_notallowstr, ENT_QUOTES);?>">
-          请以'|'分离，适用于留言/评论</td>
+        <td>启用状态:</td>
+        <td class="td_border">
+          开启:<input type="radio" name="edit___cfg_adblock_enable" value="1" <?php if (isset($cfg_adblock_enable) && $cfg_adblock_enable=='1') echo "checked";?> class="radio" >
+          &nbsp;&nbsp;
+          关闭:<input type="radio" name="edit___cfg_adblock_enable" value="0" <?php if (!isset($cfg_adblock_enable) || $cfg_adblock_enable!='1') echo "checked";?> class="radio" >
+          &nbsp;&nbsp;开启后检测到访客启用了广告拦截插件时会弹出提示
+        </td>
       </tr>
       <tr>
-        <td>禁止关键词:</td>
-        <td><input type="text" name="edit___cfg_banwords" size="80" value="<?php echo $cfg_banwords ;?>">
-          请以'|'分离，适用于留言/评论</td>
-      </tr>
-	  <tr>
-        <td>搜索过滤词:</td>
-        <td><input type="text" name="edit___cfg_notallowsstr" size="80" value="<?php echo $cfg_notallowsstr ;?>">
-          请以'|'分离，适用于视频及新闻搜索</td>
-      </tr>
-      <tr>
-        <td>热门关键字</td>
-        <td><input type="text" name="edit___cfg_sitekeywords" size="80" value="<?php echo htmlspecialchars($cfg_sitekeywords, ENT_QUOTES);?>">
-          请以'|'分离</td>
+        <td>提示方式:</td>
+        <td class="td_border">
+          顶部横幅:<input type="radio" name="edit___cfg_adblock_mode" value="banner" <?php if (!isset($cfg_adblock_mode) || $cfg_adblock_mode=='banner') echo "checked";?> class="radio" >
+          &nbsp;&nbsp;
+          中间弹窗:<input type="radio" name="edit___cfg_adblock_mode" value="modal" <?php if (isset($cfg_adblock_mode) && $cfg_adblock_mode=='modal') echo "checked";?> class="radio" >
+          &nbsp;&nbsp;
+          JS alert:<input type="radio" name="edit___cfg_adblock_mode" value="alert" <?php if (isset($cfg_adblock_mode) && $cfg_adblock_mode=='alert') echo "checked";?> class="radio" >
+        </td>
       </tr>
       <tr>
-        <td>视频地区</td>
-        <td><input type="text" name="publisharea" size="80" value="<?php 
-	$publisharea = array();
-	if(filesize($publishareatxt)>0)
-	{
-		$publisharea = file($publishareatxt);
-	}
-    $publisharea = implode('|',$publisharea);
-    echo htmlspecialchars($publisharea, ENT_QUOTES);
-    ?>">
-          请以'|'分离</td>
+        <td>提示标题:</td>
+        <td><input type="text" name="edit___cfg_adblock_title" size="40" value="<?php echo htmlspecialchars(isset($cfg_adblock_title) ? $cfg_adblock_title : '检测到广告拦截插件', ENT_QUOTES);?>">
+          &nbsp;&nbsp;默认：检测到广告拦截插件</td>
       </tr>
       <tr>
-        <td>视频年份</td>
-        <td><input type="text" name="publishyear" size="80" value="<?php 
-	$publishyear = array();
-	if(filesize($publishyeartxt)>0)
-	{
-		$publishyear = file($publishyeartxt);
-	}
-    $publishyear = implode('|',$publishyear);
-    echo htmlspecialchars($publishyear, ENT_QUOTES);
-    ?>">
-          请以'|'分离</td>
+        <td>提示内容:</td>
+        <td><textarea cols="90" rows="3" name="edit___cfg_adblock_notice"><?php echo htmlspecialchars(isset($cfg_adblock_notice) ? $cfg_adblock_notice : '本站依赖广告维持运营，请关闭广告拦截插件后刷新页面。', ENT_QUOTES);?></textarea><br>
+          留空则使用默认提示内容，支持换行</td>
       </tr>
       <tr>
-        <td>视频语言</td>
-        <td><input type="text" name="publishyuyan" size="80" value="<?php 
-	$publishyuyan = array();
-	if(filesize($publishyuyantxt)>0)
-	{
-		$publishyuyan = file($publishyuyantxt);
-	}
-    $publishyuyan = implode('|',$publishyuyan);
-    echo htmlspecialchars($publishyuyan, ENT_QUOTES);
-    ?>">
-          请以'|'分离</td>
+        <td>按钮文字:</td>
+        <td><input type="text" name="edit___cfg_adblock_button" size="20" value="<?php echo htmlspecialchars(isset($cfg_adblock_button) ? $cfg_adblock_button : '我已关闭', ENT_QUOTES);?>">
+          &nbsp;&nbsp;顶部横幅与中间弹窗使用，默认：我已关闭</td>
       </tr>
       <tr>
-
-      <tr>
-        <td>视频版本</td>
-        <td><input type="text" name="ver" size="80" value="<?php 
-	$ver = array();
-	if(filesize($vertxt)>0)
-	{
-		$ver = file($vertxt);
-	}
-    $ver = implode('|',$ver);
-    echo htmlspecialchars($ver, ENT_QUOTES);
-    ?>">
-          请以'|'分离</td>
+        <td>帮助链接:</td>
+        <td><input type="text" name="edit___cfg_adblock_link" size="60" value="<?php echo htmlspecialchars(isset($cfg_adblock_link) ? $cfg_adblock_link : '', ENT_QUOTES);?>">
+          &nbsp;&nbsp;可选，填写后提示中显示“查看关闭方法”，仅支持 http/https</td>
       </tr>
       <tr>
-	  
-        <td width="110"   align="left" class="td_border">服务器所在时区:</td>
-        <td class="td_border"><select name="edit___cfg_cli_time">
-            <option value="-12" <?php if ($cfg_cli_time=='-12') echo "selected";?>>(标准时-12:00) 日界线西</option>
-            <option value="-11" <?php if ($cfg_cli_time=='-11') echo "selected";?>>(标准时-11:00) 中途岛、萨摩亚群岛</option>
-            <option value="-10" <?php if ($cfg_cli_time=='-10') echo "selected";?>>(标准时-10:00) 夏威夷</option>
-            <option value="-9" <?php if ($cfg_cli_time=='-9') echo "selected";?>>(标准时-9:00) 阿拉斯加</option>
-            <option value="-8" <?php if ($cfg_cli_time=='-8') echo "selected";?>>(标准时-8:00) 太平洋时间(美国和加拿大)</option>
-            <option value="-7" <?php if ($cfg_cli_time=='-7') echo "selected";?>>(标准时-7:00) 山地时间(美国和加拿大)</option>
-            <option value="-6" <?php if ($cfg_cli_time=='-6') echo "selected";?>>(标准时-6:00) 中部时间(美国和加拿大)、墨西哥城</option>
-            <option value="-5" <?php if ($cfg_cli_time=='-5') echo "selected";?>>(标准时-5:00) 东部时间(美国和加拿大)、波哥大</option>
-            <option value="-4" <?php if ($cfg_cli_time=='-4') echo "selected";?>>(标准时-4:00) 大西洋时间(加拿大)、加拉加斯</option>
-            <option value="-3.5" <?php if ($cfg_cli_time=='-3.5') echo "selected";?>>(标准时-3:30) 纽芬兰</option>
-            <option value="-3" <?php if ($cfg_cli_time=='-3') echo "selected";?>>(标准时-3:00) 巴西、布宜诺斯艾利斯、乔治敦</option>
-            <option value="-2" <?php if ($cfg_cli_time=='-2') echo "selected";?>>(标准时-2:00) 中大西洋</option>
-            <option value="-1" <?php if ($cfg_cli_time=='-1') echo "selected";?>>(标准时-1:00) 亚速尔群岛、佛得角群岛</option>
-            <option value="111" <?php if ($cfg_cli_time=='111') echo "selected";?>>(格林尼治标准时) 西欧时间、伦敦、卡萨布兰卡</option>
-            <option value="1" <?php if ($cfg_cli_time=='`') echo "selected";?>>(标准时+1:00) 中欧时间、安哥拉、利比亚</option>
-            <option value="2" <?php if ($cfg_cli_time=='2') echo "selected";?>>(标准时+2:00) 东欧时间、开罗,雅典</option>
-            <option value="3" <?php if ($cfg_cli_time=='3') echo "selected";?>>(标准时+3:00) 巴格达、科威特、莫斯科</option>
-            <option value="3.5" <?php if ($cfg_cli_time=='3.5') echo "selected";?>>(标准时+3:30) 德黑兰</option>
-            <option value="4" <?php if ($cfg_cli_time=='4') echo "selected";?>>(标准时+4:00) 阿布扎比、马斯喀特、巴库</option>
-            <option value="4.5" <?php if ($cfg_cli_time=='4.5') echo "selected";?>>(标准时+4:30) 喀布尔</option>
-            <option value="5" <?php if ($cfg_cli_time=='5') echo "selected";?>>(标准时+5:00) 叶卡捷琳堡、伊斯兰堡、卡拉奇</option>
-            <option value="5.5" <?php if ($cfg_cli_time=='5.5') echo "selected";?>>(标准时+5:30) 孟买、加尔各答、新德里</option>
-            <option value="6" <?php if ($cfg_cli_time=='6') echo "selected";?>>(标准时+6:00) 阿拉木图、 达卡、新亚伯利亚</option>
-            <option value="7" <?php if ($cfg_cli_time=='7') echo "selected";?>>(标准时+7:00) 曼谷、河内、雅加达</option>
-            <option value="8" <?php if ($cfg_cli_time=='8') echo "selected";?>>(北京时间) 北京、重庆、香港、新加坡</option>
-            <option value="9" <?php if ($cfg_cli_time=='9') echo "selected";?>>(标准时+9:00) 东京、汉城、大阪、雅库茨克</option>
-            <option value="9.5" <?php if ($cfg_cli_time=='9.5') echo "selected";?>>(标准时+9:30) 阿德莱德、达尔文</option>
-            <option value="10" <?php if ($cfg_cli_time=='10') echo "selected";?>>(标准时+10:00) 悉尼、关岛</option>
-            <option value="11" <?php if ($cfg_cli_time=='11') echo "selected";?>>(标准时+11:00) 马加丹、索罗门群岛</option>
-            <option value="12" <?php if ($cfg_cli_time=='12') echo "selected";?>>(标准时+12:00) 奥克兰、惠灵顿、堪察加半岛</option>
-          </select></td>
+        <td>重复提示间隔:</td>
+        <td class="td_border">
+          <input type="text" name="edit___cfg_adblock_interval" size="6" value="<?php echo isset($cfg_adblock_interval) ? intval($cfg_adblock_interval) : 24;?>"> 小时
+          &nbsp;&nbsp;0 表示每次访问都提示；默认 24 小时（24=1天，168=7天）
+        </td>
       </tr>
       <tr>
-        <td>统计代码:</td>
-        <td><textarea cols="90" rows="3" name="edit___cfg_sitevisitejs"><?php echo htmlspecialchars($cfg_sitevisitejs, ENT_QUOTES);?></textarea></td>
+        <td>检测延迟:</td>
+        <td class="td_border">
+          <input type="text" name="edit___cfg_adblock_delay" size="6" value="<?php echo isset($cfg_adblock_delay) ? intval($cfg_adblock_delay) : 1500;?>"> 毫秒
+          &nbsp;&nbsp;页面加载后延迟检测，范围 500-10000，默认 1500
+        </td>
       </tr>
       <tr>
-        <td>站点描述:</td>
-        <td ><textarea cols="90" rows="3" name="edit___cfg_description"><?php echo htmlspecialchars($cfg_description, ENT_QUOTES);?></textarea></td>
+        <td>检测说明:</td>
+        <td>
+          通过两个隐藏的诱饵元素判断访客是否启用了广告拦截插件，二次复检后才提示；<br>
+          站内 iframe 与搜索引擎爬虫不执行检测；弹窗关闭或提示展示后按“重复提示间隔”冷却。<br>
+          提示效果预览：<a href="../?sea_adblock_preview=1" target="_blank">打开前台预览</a>
+        </td>
       </tr>
-      <tr>
-        <td   width="79">关键词:</td>
-        <td><textarea cols="90" rows="3" name="edit___cfg_site_notice"><?php echo htmlspecialchars($cfg_site_notice, ENT_QUOTES);?></textarea></td>
-      </tr>
-      <tr>
-        <td>网站版权信息</td>
-        <td><textarea cols="90" rows="3" name="edit___cfg_powerby"><?php echo htmlspecialchars($cfg_powerby, ENT_QUOTES);?></textarea></td>
-      </tr></table>
+</table>
 </div>
+	  
+	  
+	  
+	  
+
     </div>	  
 	  
 </div>	  

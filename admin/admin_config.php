@@ -80,6 +80,55 @@ if($dopost=="save")
 		}
 		$cfgMerged['cfg_backup_line_list'] = implode("\r\n",$backupLineArr);
 	}
+	//拦截检测：规范化开关、提示方式、间隔与延迟（仅在提交了对应字段时处理，兼容部分提交）
+	if(isset($_POST['edit___cfg_adblock_enable']))
+	{
+		$cfgMerged['cfg_adblock_enable'] = (isset($cfgMerged['cfg_adblock_enable']) && $cfgMerged['cfg_adblock_enable']=='1') ? '1' : '0';
+	}
+	if(isset($_POST['edit___cfg_adblock_mode']))
+	{
+		$adblockMode = isset($cfgMerged['cfg_adblock_mode']) ? trim($cfgMerged['cfg_adblock_mode']) : 'banner';
+		if(!in_array($adblockMode,array('banner','modal','alert'),true)) $adblockMode = 'banner';
+		$cfgMerged['cfg_adblock_mode'] = $adblockMode;
+	}
+	if(isset($_POST['edit___cfg_adblock_title']))
+	{
+		$adblockTitle = isset($cfgMerged['cfg_adblock_title']) ? trim($cfgMerged['cfg_adblock_title']) : '';
+		if($adblockTitle==='') $adblockTitle = '检测到广告拦截插件';
+		$cfgMerged['cfg_adblock_title'] = cn_substr($adblockTitle,50);
+	}
+	if(isset($_POST['edit___cfg_adblock_notice']))
+	{
+		$adblockNotice = isset($cfgMerged['cfg_adblock_notice']) ? trim($cfgMerged['cfg_adblock_notice']) : '';
+		if($adblockNotice==='') $adblockNotice = '本站依赖广告维持运营，请关闭广告拦截插件后刷新页面。';
+		$cfgMerged['cfg_adblock_notice'] = cn_substr($adblockNotice,500);
+	}
+	if(isset($_POST['edit___cfg_adblock_button']))
+	{
+		$adblockButton = isset($cfgMerged['cfg_adblock_button']) ? trim($cfgMerged['cfg_adblock_button']) : '';
+		if($adblockButton==='') $adblockButton = '我已关闭';
+		$cfgMerged['cfg_adblock_button'] = cn_substr($adblockButton,20);
+	}
+	if(isset($_POST['edit___cfg_adblock_link']))
+	{
+		$adblockLink = isset($cfgMerged['cfg_adblock_link']) ? trim($cfgMerged['cfg_adblock_link']) : '';
+		if($adblockLink!=='' && !preg_match('#^https?://[^\s]+$#i',$adblockLink)) $adblockLink = '';
+		$cfgMerged['cfg_adblock_link'] = cn_substr($adblockLink,500);
+	}
+	if(isset($_POST['edit___cfg_adblock_interval']))
+	{
+		$adblockInterval = isset($cfgMerged['cfg_adblock_interval']) ? intval($cfgMerged['cfg_adblock_interval']) : 24;
+		if($adblockInterval < 0) $adblockInterval = 0;
+		if($adblockInterval > 8760) $adblockInterval = 8760;
+		$cfgMerged['cfg_adblock_interval'] = strval($adblockInterval);
+	}
+	if(isset($_POST['edit___cfg_adblock_delay']))
+	{
+		$adblockDelay = isset($cfgMerged['cfg_adblock_delay']) ? intval($cfgMerged['cfg_adblock_delay']) : 1500;
+		if($adblockDelay < 500) $adblockDelay = 500;
+		if($adblockDelay > 10000) $adblockDelay = 10000;
+		$cfgMerged['cfg_adblock_delay'] = strval($adblockDelay);
+	}
 	foreach($cfgMerged as $k=>$v)
 	{
 		${'edit___'.$k} = $v;

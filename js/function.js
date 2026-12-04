@@ -1287,3 +1287,293 @@ function base64decode(str) {
 		window.attachEvent('onload', function(){ setTimeout(boot, 600); });
 	}
 })();
+
+/* ---------- 防广告拦截提示 ---------- */
+(function(){
+	if(window.__seaAdblockGuardInit) return;
+	window.__seaAdblockGuardInit = true;
+	//仅顶层页面执行，避免站内 iframe 重复提示
+	try{ if(window.top !== window.self) return; }catch(e){ return; }
+
+	var STORAGE_KEY = 'sea_adblock_last_shown';
+
+	function storageGet(key){
+		try{ return localStorage.getItem(key); }catch(e){ return null; }
+	}
+	function storageSet(key,val){
+		try{ localStorage.setItem(key,val); }catch(e){}
+	}
+	function canShow(interval){
+		interval = parseInt(interval,10) || 0;
+		if(interval <= 0) return true;
+		var last = parseInt(storageGet(STORAGE_KEY),10) || 0;
+		return (new Date().getTime() - last) >= interval * 3600 * 1000;
+	}
+	function markShown(){
+		storageSet(STORAGE_KEY,String(new Date().getTime()));
+	}
+	function isBot(){
+		return /bot|spider|crawl|slurp|baiduspider|googlebot|bingbot|yandex/i.test(navigator.userAgent || '');
+	}
+
+	/* 诱饵元素检测：被广告拦截插件隐藏时尺寸为 0 */
+	function makeBait(tag,cls,w,h){
+		var el = document.createElement(tag);
+		el.className = cls;
+		el.style.cssText = 'position:absolute;left:-10000px;top:-10000px;width:'+w+'px;height:'+h+'px;pointer-events:none;';
+		if(tag === 'img'){
+			el.alt = '';
+			el.setAttribute('width',w);
+			el.setAttribute('height',h);
+			el.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+		}
+		document.body.appendChild(el);
+		return el;
+	}
+	function isBlocked(el){
+		if(!el || !el.parentNode) return true;
+		var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+		if(cs && (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0)) return true;
+		return el.offsetHeight === 0 && el.offsetWidth === 0;
+	}
+	function check(sp, cb){
+		if(!document.body){ cb(false); return; }
+		var div = makeBait('div','adsbox ad-banner ad-placement pub_300x250 pub_300x250m pub_728x90 text-ad textads',300,250);
+		var img = makeBait('img','ad-banner-img adsbox pub_728x90',320,50);
+		//网络层诱饵：广告拦截器按 /ads/ 路径规则拦截脚本时会触发 onerror
+		var scriptBlocked = false;
+		var scriptLoaded = false;
+		var bait = document.createElement('script');
+		bait.src = '/' + sp + 'js/ads/ads.js?t=' + new Date().getTime();
+		bait.onload = function(){ scriptLoaded = true; };
+		bait.onerror = function(){ scriptBlocked = true; };
+		(document.getElementsByTagName('head')[0] || document.body).appendChild(bait);
+
+		function domBlocked(){ return isBlocked(div) && isBlocked(img); }
+		function cleanup(){
+			if(div.parentNode) div.parentNode.removeChild(div);
+			if(img.parentNode) img.parentNode.removeChild(img);
+			if(bait.parentNode) bait.parentNode.removeChild(bait);
+		}
+		//广告拦截器的元素隐藏与脚本拦截都可能异步生效，需等待后测量
+		setTimeout(function(){
+			var first = domBlocked();
+			setTimeout(function(){
+				var second = domBlocked();
+				//脚本被拦截、或被替换为空脚本（未设置标记）均视为拦截
+				var netBlocked = scriptBlocked || (scriptLoaded && window.__seaAdsBaitLoaded !== true);
+				cleanup();
+				cb(netBlocked || (first && second));
+			},1200);
+		},600);
+	}
+
+	function iconEl(){
+		var span = document.createElement('span');
+		span.className = 'sea-adblock-icon';
+		span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>';
+		return span;
+	}
+	function removeNode(node){
+		if(node && node.parentNode) node.parentNode.removeChild(node);
+	}
+	function appendLink(parent,url,cls){
+		if(!url) return;
+		var a = document.createElement('a');
+		a.className = cls || '';
+		a.href = url;
+		a.target = '_blank';
+		a.rel = 'noopener noreferrer';
+		a.textContent = '查看关闭方法';
+		parent.appendChild(a);
+	}
+
+	function injectStyle(){
+		if(document.getElementById('seaAdblockStyle')) return;
+		var style = document.createElement('style');
+		style.id = 'seaAdblockStyle';
+		style.innerHTML = ''
+		+ '.sea-adblock-banner{position:fixed;left:0;top:0;right:0;z-index:2147483601;background:linear-gradient(135deg,#1e293b,#334155);color:#fff;box-shadow:0 8px 24px rgba(15,23,42,.35);animation:seaAdblockSlide .25s ease-out;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;}'
+		+ '@keyframes seaAdblockSlide{from{transform:translateY(-100%);}to{transform:translateY(0);}}'
+		+ '.sea-adblock-banner-inner{position:relative;max-width:1100px;margin:0 auto;padding:12px 44px 12px 16px;display:flex;align-items:center;gap:12px;}'
+		+ '.sea-adblock-icon{display:flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;color:#fbbf24;}'
+		+ '.sea-adblock-icon svg{display:block;width:22px;height:22px;}'
+		+ '.sea-adblock-text{flex:1;min-width:0;font-size:13px;line-height:1.6;word-break:break-word;}'
+		+ '.sea-adblock-text strong{display:block;margin-bottom:2px;font-size:14px;font-weight:600;}'
+		+ '.sea-adblock-text a{display:inline-block;margin-top:4px;color:#fbbf24;text-decoration:underline;font-size:12px;}'
+		+ '.sea-adblock-act{flex:none;border:0;border-radius:8px;background:#fbbf24;color:#78350f;font-size:13px;font-weight:600;padding:8px 14px;cursor:pointer;white-space:nowrap;}'
+		+ '.sea-adblock-act:hover{opacity:.92;}'
+		+ '.sea-adblock-close{position:absolute;right:6px;top:6px;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#cbd5e1;font-size:20px;line-height:1;cursor:pointer;padding:0;}'
+		+ '.sea-adblock-close:hover{background:rgba(255,255,255,.12);}'
+		+ '.sea-adblock-overlay{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(15,23,42,.55);z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}'
+		+ '.sea-adblock-panel{width:100%;max-width:420px;max-height:80vh;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(15,23,42,.35);display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;}'
+		+ '.sea-adblock-head{display:flex;align-items:center;gap:8px;padding:14px 16px;background:linear-gradient(135deg,#dc2626,#f97316);color:#fff;font-size:16px;font-weight:600;flex:none;}'
+		+ '.sea-adblock-head .sea-adblock-icon{color:#fff;}'
+		+ '.sea-adblock-body{padding:16px;font-size:14px;line-height:1.8;color:#475569;word-break:break-word;white-space:pre-wrap;overflow-y:auto;}'
+		+ '.sea-adblock-body a{display:inline-block;margin-top:8px;color:#dc2626;text-decoration:underline;font-size:13px;}'
+		+ '.sea-adblock-foot{padding:0 16px 16px;display:flex;gap:10px;flex:none;}'
+		+ '.sea-adblock-primary{flex:1;border:0;border-radius:10px;padding:11px 0;background:linear-gradient(135deg,#dc2626,#f97316);color:#fff;font-size:14px;font-weight:600;cursor:pointer;}'
+		+ '.sea-adblock-primary:hover{opacity:.92;}'
+		+ '.sea-adblock-ghost{flex:none;border:1px solid #e2e8f0;border-radius:10px;background:#fff;color:#64748b;font-size:13px;padding:0 14px;cursor:pointer;}'
+		+ '@media (max-width:767px){.sea-adblock-banner-inner{padding:10px 38px 10px 12px;gap:8px;}.sea-adblock-text{font-size:12px;}.sea-adblock-text strong{font-size:13px;}.sea-adblock-act{padding:7px 10px;font-size:12px;}}';
+		(document.getElementsByTagName('head')[0] || document.body).appendChild(style);
+	}
+
+	function renderBanner(data){
+		if(document.getElementById('seaAdblockBanner')) return;
+		injectStyle();
+		var bar = document.createElement('div');
+		bar.id = 'seaAdblockBanner';
+		bar.className = 'sea-adblock-banner';
+		bar.setAttribute('role','alert');
+
+		var inner = document.createElement('div');
+		inner.className = 'sea-adblock-banner-inner';
+		inner.appendChild(iconEl());
+
+		var text = document.createElement('div');
+		text.className = 'sea-adblock-text';
+		var title = document.createElement('strong');
+		title.textContent = data.title;
+		text.appendChild(title);
+		if(data.notice){
+			var notice = document.createElement('span');
+			notice.textContent = data.notice;
+			text.appendChild(notice);
+		}
+		appendLink(text,data.link,'');
+		inner.appendChild(text);
+
+		var act = document.createElement('button');
+		act.type = 'button';
+		act.className = 'sea-adblock-act';
+		act.textContent = data.button || '我已关闭';
+		act.onclick = function(){ location.reload(); };
+		inner.appendChild(act);
+
+		var close = document.createElement('button');
+		close.type = 'button';
+		close.className = 'sea-adblock-close';
+		close.setAttribute('aria-label','关闭提示');
+		close.innerHTML = '&times;';
+		close.onclick = function(){ removeNode(bar); };
+		inner.appendChild(close);
+
+		bar.appendChild(inner);
+		document.body.appendChild(bar);
+	}
+
+	function renderModal(data){
+		if(document.getElementById('seaAdblockOverlay')) return;
+		injectStyle();
+		var overlay = document.createElement('div');
+		overlay.id = 'seaAdblockOverlay';
+		overlay.className = 'sea-adblock-overlay';
+
+		var panel = document.createElement('div');
+		panel.className = 'sea-adblock-panel';
+		panel.setAttribute('role','dialog');
+		panel.setAttribute('aria-label',data.title);
+
+		var head = document.createElement('div');
+		head.className = 'sea-adblock-head';
+		head.appendChild(iconEl());
+		var title = document.createElement('span');
+		title.textContent = data.title;
+		head.appendChild(title);
+
+		var body = document.createElement('div');
+		body.className = 'sea-adblock-body';
+		body.textContent = data.notice;
+		appendLink(body,data.link,'');
+
+		var foot = document.createElement('div');
+		foot.className = 'sea-adblock-foot';
+		var primary = document.createElement('button');
+		primary.type = 'button';
+		primary.className = 'sea-adblock-primary';
+		primary.textContent = data.button || '我已关闭';
+		primary.onclick = function(){ location.reload(); };
+		var ghost = document.createElement('button');
+		ghost.type = 'button';
+		ghost.className = 'sea-adblock-ghost';
+		ghost.textContent = '先关闭提示';
+		ghost.onclick = hide;
+		foot.appendChild(primary);
+		foot.appendChild(ghost);
+
+		panel.appendChild(head);
+		panel.appendChild(body);
+		panel.appendChild(foot);
+		overlay.appendChild(panel);
+
+		function hide(){
+			removeNode(overlay);
+			if(document.removeEventListener) document.removeEventListener('keydown', onKey, false);
+		}
+		function onKey(e){
+			e = e || window.event;
+			if(e.keyCode === 27) hide();
+		}
+		overlay.onclick = function(e){
+			e = e || window.event;
+			if(e.target === overlay) hide();
+		};
+		if(document.addEventListener) document.addEventListener('keydown', onKey, false);
+
+		document.body.appendChild(overlay);
+	}
+
+	function showAlert(data){
+		var msg = data.title || '';
+		if(data.notice) msg += '\n\n' + data.notice;
+		if(data.link) msg += '\n' + data.link;
+		try{ window.alert(msg); }catch(e){}
+	}
+
+	function show(data){
+		var mode = data.mode;
+		if(mode === 'alert'){
+			markShown();
+			showAlert(data);
+			return;
+		}
+		if(mode === 'modal') renderModal(data);
+		else renderBanner(data);
+		markShown();
+	}
+
+	function boot(){
+		var sp = (typeof sitePath !== 'undefined' && sitePath) ? sitePath : '';
+		//?sea_adblock_preview=1 可直接预览提示效果，跳过拦截检测与频率限制
+		var preview = /[?&]sea_adblock_preview=1(?:&|$)/.test(location.search || '');
+		var xhr = null;
+		try{ xhr = new XMLHttpRequest(); }catch(e){ return; }
+		xhr.open('GET','/' + sp + 'include/ajax.php?action=adblockconfig&t=' + new Date().getTime(),true);
+		xhr.onreadystatechange = function(){
+			if(xhr.readyState !== 4) return;
+			if(xhr.status && (xhr.status < 200 || xhr.status >= 300)) return;
+			var data = null;
+			try{ data = JSON.parse(xhr.responseText); }catch(e){ return; }
+			if(!data) return;
+			if(preview){ show(data); return; }
+			if(Number(data.enable) !== 1) return;
+			if(isBot()) return;
+			if(!canShow(data.interval)) return;
+			var delay = parseInt(data.delay,10);
+			if(isNaN(delay)) delay = 1500;
+			setTimeout(function(){
+				check(sp, function(hit){ if(hit) show(data); });
+			},delay);
+		};
+		xhr.send(null);
+	}
+
+	if(document.readyState === 'complete' || document.readyState === 'interactive'){
+		setTimeout(boot, 600);
+	}else if(document.addEventListener){
+		document.addEventListener('DOMContentLoaded', function(){ setTimeout(boot, 600); }, false);
+	}else if(window.attachEvent){
+		window.attachEvent('onload', function(){ setTimeout(boot, 600); });
+	}
+})();
