@@ -1243,7 +1243,7 @@ function base64decode(str) {
 		var okBtn = document.createElement('button');
 		okBtn.type = 'button';
 		okBtn.className = 'sea-backup-ok';
-		okBtn.textContent = '我知道了';
+		okBtn.textContent = data.button || '我知道了';
 		okBtn.onclick = hide;
 		foot.appendChild(okBtn);
 		panel.appendChild(foot);
@@ -1548,8 +1548,6 @@ function base64decode(str) {
 
 	function boot(){
 		var sp = (typeof sitePath !== 'undefined' && sitePath) ? sitePath : '';
-		//?sea_adblock_preview=1 可直接预览提示效果，跳过拦截检测与频率限制
-		var preview = /[?&]sea_adblock_preview=1(?:&|$)/.test(location.search || '');
 		var xhr = null;
 		try{ xhr = new XMLHttpRequest(); }catch(e){ return; }
 		xhr.open('GET','/' + sp + 'include/ajax.php?action=adblockconfig&t=' + new Date().getTime(),true);
@@ -1559,7 +1557,6 @@ function base64decode(str) {
 			var data = null;
 			try{ data = JSON.parse(xhr.responseText); }catch(e){ return; }
 			if(!data) return;
-			if(preview){ show(data); return; }
 			if(Number(data.enable) !== 1) return;
 			if(isBot()) return;
 			if(!canShow(data.interval)) return;
