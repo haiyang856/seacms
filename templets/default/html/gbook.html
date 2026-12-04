@@ -48,7 +48,7 @@
 										<div class="mt-gbook-form__actions">
 											{if:{gbook:captcha}==1}
 											<div class="mt-gbook-form__code">
-												<img id="vdimgck" src="/{seacms:sitepath}include/vdimgck.php" alt="点击更换验证码" onClick="this.src='/{seacms:sitepath}include/vdimgck.php?get='+new Date()"/>
+												<img loading="lazy" id="vdimgck" src="/{seacms:sitepath}include/vdimgck.php" alt="点击更换验证码" onClick="this.src='/{seacms:sitepath}include/vdimgck.php?get='+new Date()"/>
 												<input name="validate" type="text" placeholder="验证码" class="mt-gbook-form__code-input" id="vdcode" maxlength="6" tabindex="3"/>
 											</div>
 											{end if}
@@ -74,7 +74,7 @@
 									{seacms:gbooklist page=1 pagesize={gbook:pagesize} order=id}
 									<li class="mt-gbook-item">
 										<div class="mt-gbook-item__avatar">
-											<img src="[gbooklist:avatar]" alt="[gbooklist:nickname]">
+											<img loading="lazy" src="[gbooklist:avatar]" alt="[gbooklist:nickname]">
 										</div>
 										<div class="mt-gbook-item__main">
 											<div class="mt-gbook-item__head">

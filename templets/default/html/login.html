@@ -18,7 +18,7 @@
 						<div class="myui-panel-box clearfix">
 							<div class="myui-panel_bd">
 								<div class="head text-center">
-									<a href="/"><img class="img-responsive" src="images/img/logo_s.png" alt="{seacms:sitename}" style="max-width:64px;margin-bottom:12px;" /></a>
+									<a href="/"><img loading="lazy" class="img-responsive" src="images/img/logo_s.png" alt="{seacms:sitename}" style="max-width:64px;margin-bottom:12px;" /></a>
 									<h5>登录账号</h5>
 									<p class="text-muted font-12 margin-0">登录后即可收藏、评论与同步观看记录</p>
 								</div>
@@ -28,7 +28,7 @@
 										<li><input type="password" name="pwd" id="pwd" autocomplete="current-password" class="form-control" placeholder="密码" /></li>
 										{if:{login:captcha}==1}
 										<li>
-											<img id="vdimgck" src="../include/vdimgck.php" alt="看不清？点击更换" class="pull-right" style="width:120px;height:40px;cursor:pointer;" onClick="this.src='../include/vdimgck.php?'+Math.random()" />
+											<img loading="lazy" id="vdimgck" src="../include/vdimgck.php" alt="看不清？点击更换" class="pull-right" style="width:120px;height:40px;cursor:pointer;" onClick="this.src='../include/vdimgck.php?'+Math.random()" />
 											<input name="validate" id="vdcode" type="text" maxlength="6" placeholder="验证码" style="width:calc(100% - 136px);text-transform:uppercase;" class="form-control" />
 										</li>
 										{end if}
