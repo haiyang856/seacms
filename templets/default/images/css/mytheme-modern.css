@@ -389,6 +389,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 	background:var(--mt-brand-soft);
 	color:var(--mt-brand);
 }
+.myui-header__search li.search-select .dropdown-box .item p.ai{
+	color:var(--mt-brand);
+	font-weight:600;
+}
 
 .myui-header__search li.search-box{
 	position:relative;

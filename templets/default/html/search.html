@@ -10,10 +10,17 @@
 		{seacms:top}
 		<div class="container">
 			<div class="row">
-				<div class="myui-panel myui-panel-bg clearfix">
+				<div id="aiZeroTip" class="myui-panel myui-panel-bg clearfix" style="display:none;margin-bottom:15px;">
+						<div class="myui-panel-box clearfix" style="padding:18px;">
+							<p style="margin:0 0 10px;">没有找到相关影片？让 AI 帮你换个方向找片。</p>
+							<a id="aiZeroLink" class="btn btn-sm btn-warm" href="/ai_search.php">让 AI 帮你找片</a>
+						</div>
+					</div>
+					<div class="myui-panel myui-panel-bg clearfix">
 					<div class="myui-panel-box clearfix">
 						<div class="myui-panel_hd">
 							<div class="myui-panel__head active bottom-line clearfix">
+								<a class="btn btn-sm btn-default pull-right" id="aiSearchEntry" href="/ai_search.php">AI 智能找片</a>
 								<h3 class="title">关键词 <span class="text-red">{seacms:searchword}</span> 的搜索结果</h3>
 							</div>
 						</div>
@@ -59,6 +66,21 @@
 				</ul>
 			</div>
 		</div>
+		<script type="text/javascript">
+		(function(){
+			var word = '';
+			try{ word = new URLSearchParams(window.location.search).get('searchword') || ''; }catch(e){}
+			var entry = document.getElementById('aiSearchEntry');
+			if(entry && word) entry.href = '/ai_search.php?searchword=' + encodeURIComponent(word);
+			var list = document.getElementById('searchList');
+			if(!list) return;
+			if(list.querySelectorAll('li').length > 0) return;
+			var tip = document.getElementById('aiZeroTip');
+			var link = document.getElementById('aiZeroLink');
+			if(link) link.href = '/ai_search.php' + (word ? '?searchword=' + encodeURIComponent(word) : '');
+			if(tip) tip.style.display = 'block';
+		})();
+		</script>
 		{seacms:foot}
 	</body>
 </html>

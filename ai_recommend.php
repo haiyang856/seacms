@@ -6,12 +6,14 @@
  *   POST ?action=chat          访客对话请求推荐
  *        message  访客输入
  *        history  最近对话 JSON（可选）
+ *        source   独立搜索页传 page（只校验总开关 + 独立搜索开关）
  */
 error_reporting(0);
 @header('Content-Type: application/json; charset=utf-8');
 @header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
 require_once(__DIR__.'/include/gpc.filter.php');
+require_once(__DIR__.'/include/ai_recommend_config.php');
 
 function ai_rec_out($arr)
 {
@@ -39,28 +41,6 @@ function ai_rec_same_origin()
     if($srcPort !== null && $hostPort !== null && intval($srcPort) !== intval($hostPort)) return false;
 
     return true;
-}
-
-/** 轻量读取 AI 配置，供 status 使用（不连接数据库） */
-function ai_rec_config()
-{
-    $file = __DIR__.'/data/admin/ai.php';
-    if(!file_exists($file)) $file = __DIR__.'/data/admin/deepseek.php';
-    if(!file_exists($file)) return array('open'=>'off', 'recommend'=>'off', 'api_key'=>'');
-
-    $ai_open = 'off';
-    $ai_recommend = 'off';
-    $ai_api_key = '';
-    $deepseek_open = '';
-    include $file;
-
-    if($ai_open !== 'on' && $deepseek_open === 'on') $ai_open = 'on';
-
-    return array(
-        'open'      => $ai_open,
-        'recommend' => $ai_recommend,
-        'api_key'   => $ai_api_key,
-    );
 }
 
 /** 从访客输入中提取检索关键词 */
@@ -331,8 +311,9 @@ if($action === 'status')
 {
     $c = ai_rec_config();
     ai_rec_out(array(
-        'ok'      => true,
-        'enabled' => ($c['open'] === 'on' && $c['recommend'] === 'on' && $c['api_key'] !== ''),
+        'ok'             => true,
+        'enabled'        => $c['enabled'],
+        'search_enabled' => $c['search_enabled'],
     ));
 }
 
@@ -352,7 +333,17 @@ if($action === 'chat' || $action === 'hot')
 
 // ===== 功能开关校验 =====
 $c = ai_rec_config();
-if($c['open'] !== 'on' || $c['recommend'] !== 'on' || $c['api_key'] === '')
+$isPageChat = ($action === 'chat' && isset($_POST['source']) && $_POST['source'] === 'page');
+
+if($isPageChat)
+{
+    // 独立 AI 搜索页：只判断 AI 总开关 + AI 独立搜索开关
+    if($c['open'] !== 'on' || $c['search_page'] !== 'on')
+    {
+        ai_rec_out(array('ok'=>false, 'error'=>'AI 搜索未开启'));
+    }
+}
+elseif($c['open'] !== 'on' || $c['recommend'] !== 'on' || $c['api_key'] === '')
 {
     ai_rec_out(array('ok'=>false, 'error'=>'AI 影片推荐功能未开启'));
 }

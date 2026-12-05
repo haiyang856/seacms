@@ -51,6 +51,7 @@ function deepseek_load_config()
         'temperature'     => '0.7',
         'ai_search_correct' => 'off',
         'ai_recommend'    => 'off',
+        'ai_search_page'  => 'off',
         'tmdb_key'        => '',
         'input_censor'    => 'off',
         'censor_secret'   => '',
@@ -72,7 +73,7 @@ function deepseek_load_config()
     );
 
     // 1) 先尝试新变量名（config.php 已 extract）
-    global $ai_open, $ai_provider, $ai_api_url, $ai_api_key, $ai_model, $ai_temperature, $ai_search_correct, $ai_recommend, $ai_tmdb_key, $ai_input_censor, $ai_censor_secret;
+    global $ai_open, $ai_provider, $ai_api_url, $ai_api_key, $ai_model, $ai_temperature, $ai_search_correct, $ai_recommend, $ai_search_page, $ai_tmdb_key, $ai_input_censor, $ai_censor_secret;
     global $ai_limit_daily, $ai_limit_minute, $ai_usage_date, $ai_usage_day, $ai_usage_minute_key, $ai_usage_minute;
     global $ai_providers;
     if(isset($ai_open))            $cfg['open']            = $ai_open;
@@ -84,6 +85,7 @@ function deepseek_load_config()
     if(isset($ai_temperature))     $cfg['temperature']     = $ai_temperature;
     if(isset($ai_search_correct))  $cfg['ai_search_correct'] = $ai_search_correct;
     if(isset($ai_recommend))       $cfg['ai_recommend']    = $ai_recommend;
+    if(isset($ai_search_page))     $cfg['ai_search_page']   = $ai_search_page;
     if(isset($ai_tmdb_key))        $cfg['tmdb_key']        = $ai_tmdb_key;
     if(isset($ai_input_censor))    $cfg['input_censor']    = $ai_input_censor;
     if(isset($ai_censor_secret))   $cfg['censor_secret']   = $ai_censor_secret;
@@ -130,6 +132,7 @@ function deepseek_load_config()
         if(isset($ai_temperature))     $cfg['temperature']     = $ai_temperature;
         if(isset($ai_search_correct))  $cfg['ai_search_correct'] = $ai_search_correct;
         if(isset($ai_recommend))       $cfg['ai_recommend']    = $ai_recommend;
+        if(isset($ai_search_page))     $cfg['ai_search_page']   = $ai_search_page;
         if(isset($ai_tmdb_key))        $cfg['tmdb_key']        = $ai_tmdb_key;
         if(isset($ai_input_censor))    $cfg['input_censor']    = $ai_input_censor;
         if(isset($ai_censor_secret))   $cfg['censor_secret']   = $ai_censor_secret;
@@ -269,7 +272,7 @@ function deepseek_ai_read_vars($path)
 
     $keys = array(
         'ai_open', 'ai_provider', 'ai_providers', 'ai_api_url', 'ai_api_key', 'ai_model', 'ai_temperature',
-        'ai_search_correct', 'ai_recommend', 'ai_tmdb_key', 'ai_input_censor', 'ai_censor_secret',
+        'ai_search_correct', 'ai_recommend', 'ai_search_page', 'ai_tmdb_key', 'ai_input_censor', 'ai_censor_secret',
         'ai_limit_daily', 'ai_limit_minute',
         'ai_usage_date', 'ai_usage_day', 'ai_usage_minute_key', 'ai_usage_minute',
     );
@@ -287,7 +290,7 @@ function deepseek_ai_write_vars($path, $vars)
 {
     $order = array(
         'ai_open', 'ai_provider', 'ai_providers', 'ai_api_url', 'ai_api_key', 'ai_model', 'ai_temperature',
-        'ai_search_correct', 'ai_recommend', 'ai_tmdb_key', 'ai_input_censor', 'ai_censor_secret',
+        'ai_search_correct', 'ai_recommend', 'ai_search_page', 'ai_tmdb_key', 'ai_input_censor', 'ai_censor_secret',
         'ai_limit_daily', 'ai_limit_minute',
         'ai_usage_date', 'ai_usage_day', 'ai_usage_minute_key', 'ai_usage_minute',
     );

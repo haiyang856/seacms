@@ -1401,6 +1401,7 @@ if($action=="set")
 	$ai_model           = isset($_POST['ai_model'])   && is_string($_POST['ai_model'])        ? trim($_POST['ai_model'])     : '';
 	$ai_temperature     = isset($_POST['ai_temperature']) && is_string($_POST['ai_temperature']) ? trim($_POST['ai_temperature']) : '';
 	$ai_search_correct  = isset($_POST['ai_search_correct'])  ? $_POST['ai_search_correct']  : 'off';
+	$ai_search_page     = isset($_POST['ai_search_page'])     ? $_POST['ai_search_page']     : 'off';
 	$ai_recommend       = isset($_POST['ai_recommend'])       ? $_POST['ai_recommend']       : 'off';
 	$ai_tmdb_key        = isset($_POST['ai_tmdb_key'])        ? trim($_POST['ai_tmdb_key'])  : '';
 	$ai_input_censor    = isset($_POST['ai_input_censor'])    ? $_POST['ai_input_censor']    : 'off';
@@ -1502,6 +1503,7 @@ if($action=="set")
 	$__vars['ai_model']          = $ai_model;
 	$__vars['ai_temperature']    = $ai_temperature;
 	$__vars['ai_search_correct'] = $ai_search_correct;
+	$__vars['ai_search_page']    = $ai_search_page;
 	$__vars['ai_recommend']      = $ai_recommend;
 	$__vars['ai_tmdb_key']       = $ai_tmdb_key;
 	$__vars['ai_input_censor']   = $ai_input_censor;
@@ -1534,6 +1536,7 @@ $ai_api_key        = "";
 $ai_model          = "deepseek-v4-flash";
 $ai_temperature    = "0.7";
 $ai_search_correct = "off";
+$ai_search_page    = "off";
 $ai_recommend      = "off";
 $ai_tmdb_key       = "";
 $ai_input_censor   = "off";
@@ -1561,6 +1564,7 @@ if(file_exists($__cfg_file))
 	$__cfg['ai_model']          = isset($ai_model)          ? $ai_model          : 'deepseek-v4-flash';
 	$__cfg['ai_temperature']    = isset($ai_temperature)    ? $ai_temperature    : '0.7';
 	$__cfg['ai_search_correct'] = isset($ai_search_correct) ? $ai_search_correct : 'off';
+	$__cfg['ai_search_page']    = isset($ai_search_page)    ? $ai_search_page    : 'off';
 	$__cfg['ai_recommend']      = isset($ai_recommend)      ? $ai_recommend      : 'off';
 	$__cfg['ai_tmdb_key']       = isset($ai_tmdb_key)       ? $ai_tmdb_key       : '';
 	$__cfg['ai_input_censor']   = isset($ai_input_censor)   ? $ai_input_censor   : 'off';
@@ -1846,6 +1850,14 @@ table.ai-table td b{color:#33413f;}
 			<label class="ai-radio"><input type="radio" name="ai_search_correct" value="off" <?php if($ai_search_correct=='off') echo 'checked';?>> 关闭</label>
 			<label class="ai-radio"><input type="radio" name="ai_search_correct" value="on" <?php if($ai_search_correct=='on') echo 'checked';?>> 开启</label>
 			<span class="ai-hint">前台搜索时自动纠正错别字，如“流量地球” → “流浪地球”</span>
+		</div>
+	</div>
+	<div class="ai-field">
+		<label>AI 独立搜索</label>
+		<div class="ai-ctrl">
+			<label class="ai-radio"><input type="radio" name="ai_search_page" value="off" <?php if($ai_search_page=='off') echo 'checked';?>> 关闭</label>
+			<label class="ai-radio"><input type="radio" name="ai_search_page" value="on" <?php if($ai_search_page=='on') echo 'checked';?>> 开启</label>
+			<span class="ai-hint">开启后，前台搜索框选择「AI 搜索」会进入独立 AI 搜索页；需同时开启「功能开关」。关闭任一开关时，页面提示「AI 搜索未开启」。</span>
 		</div>
 	</div>
 </div>

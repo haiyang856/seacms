@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<title>AI 智能找片 - {seacms:sitename}</title>
+	<meta name="keywords" content="AI 搜索,AI 影片推荐,{seacms:sitename}" />
+	<meta name="description" content="描述你想看的内容，AI 从站内为你挑选影片。" />
+	<meta name="robots" content="noindex,nofollow" />
+	<script>window.seaAiRecommendLoaded = true;</script>
+{seacms:load include.html}
+	<link rel="stylesheet" href="images/css/ai-search.css?v=1.1" type="text/css" />
+</head>
+<body class="aip-body">
+	{seacms:top}
+
+	<main class="aip-page" id="aiSearchApp" data-enabled="{seacms:aisearch_enabled}" data-word="{seacms:aisearchword}">
+		<div class="container">
+			<div class="aip-layout">
+				<section class="aip-chat-shell">
+					<div class="aip-chat-head">
+						<div>
+							<strong>AI 推荐对话</strong>
+							<span>根据站内片库实时推荐</span>
+						</div>
+						<div class="aip-chat-actions">
+							<button type="button" id="aipRegenerate">换一批</button>
+							<button type="button" id="aipClear">清空</button>
+						</div>
+					</div>
+
+					<div class="aip-thread" id="aipThread" aria-live="polite"></div>
+
+					<div class="aip-composer">
+						<textarea id="aipInput" rows="1" placeholder="继续追问，例如：有没有更轻松一点的？"></textarea>
+						<button type="button" id="aipSend">发送</button>
+					</div>
+					<div class="aip-foot">内容由 AI 生成，仅供参考</div>
+				</section>
+
+				<aside class="aip-side">
+					<section class="aip-side-card">
+						<h2>热门推荐</h2>
+						<div class="aip-hot" id="aipHotList"><span class="aip-side-empty">加载中…</span></div>
+					</section>
+					<section class="aip-side-card">
+						<h2>最近搜索</h2>
+						<div class="aip-recent" id="aipRecentList"><span class="aip-side-empty">暂无记录</span></div>
+					</section>
+					<section class="aip-side-card">
+						<h2>试试这样问</h2>
+						<div class="aip-examples">
+							<button type="button" data-q="推荐几部高分悬疑剧">高分悬疑剧</button>
+							<button type="button" data-q="适合周末放松的喜剧电影">周末放松喜剧</button>
+							<button type="button" data-q="类似《流浪地球》的电影">类似《流浪地球》</button>
+							<button type="button" data-q="有没有适合全家一起看的电影">全家一起看</button>
+						</div>
+					</section>
+				</aside>
+			</div>
+
+			<section class="aip-disabled-shell">
+				<div class="aip-disabled-card">
+					<h2>AI 搜索未开启</h2>
+					<p>后台尚未同时开启「功能开关」和「AI 独立搜索」。</p>
+					<div class="aip-disabled-actions">
+						<a class="aip-btn-primary" href="/search.php?searchword={seacms:aisearch_urlword}">返回普通搜索</a>
+						<a class="aip-btn-ghost" href="{seacms:indexlink}">返回首页</a>
+					</div>
+				</div>
+			</section>
+
+			<noscript>
+				<div class="aip-disabled-card" style="margin-top:20px;">
+					<h2>需要开启 JavaScript</h2>
+					<p>AI 对话需要 JavaScript 支持。你可以先使用站内搜索。</p>
+					<div class="aip-disabled-actions">
+						<a class="aip-btn-primary" href="/search.php?searchword={seacms:aisearch_urlword}">去普通搜索</a>
+					</div>
+				</div>
+			</noscript>
+		</div>
+	</main>
+
+	{seacms:foot}
+	<script type="text/javascript" src="images/js/ai-search.js?v=1.0"></script>
+</body>
+</html>
