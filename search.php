@@ -379,7 +379,7 @@ function checkSearchTimes($searchtime)
 	global $cfg_search_time;
 	if(GetCookie("ssea2_search")=="ok")
 	{
-		ShowMsg('搜索限制为'.$searchtime.'秒一次','index.php','0',$cfg_search_time);
+		ShowMsg('搜索限制为'.$searchtime.'秒一次','index.php','0',$cfg_search_time*1000);
 		//PutCookie("ssea2_search","ok",$searchtime);
 		exit;
 	}else{

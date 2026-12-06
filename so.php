@@ -135,7 +135,7 @@ function checkSearchTimes($searchtime)
 {
 	if(GetCookie("ssea2_search")=="ok")
 	{
-		ShowMsg('搜索限制为'.$searchtime.'秒一次','-1','0');
+		ShowMsg('搜索限制为'.$searchtime.'秒一次','-1','0',$searchtime*1000);
 		//PutCookie("ssea2_search","ok",$searchtime);
 		exit;
 	}else{

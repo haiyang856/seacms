@@ -15,7 +15,7 @@ $tag = addslashes(cn_substr($tag,20));
 $tag = RemoveXSS($tag);
 if($tag=='')
 {
-	ShowMsg('标签不能为空！','-1','0',$cfg_search_time);
+	ShowMsg('标签不能为空！','-1','0',$cfg_search_time*1000);
 	exit();
 }
 
@@ -98,7 +98,7 @@ function checkSearchTimes($searchtime)
 	global $cfg_search_time;
 	if(GetCookie("ssea2_tag")=="ok")
 	{
-		ShowMsg('搜索限制为'.$searchtime.'秒一次','-1','0',$cfg_search_time);
+		ShowMsg('搜索限制为'.$searchtime.'秒一次','-1','0',$cfg_search_time*1000);
 		exit;
 	}else{
 		PutCookie("ssea2_tag","ok",$searchtime);
