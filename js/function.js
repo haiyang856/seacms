@@ -1744,3 +1744,138 @@ function base64decode(str) {
 		window.attachEvent('onload', function(){ setTimeout(boot, 600); });
 	}
 })();
+
+/* ---------- 网站前台 PWA 安装提示 ---------- */
+(function () {
+	var DISMISS_KEY = 'sea_site_pwa_dismiss';
+
+	function readTime(key) {
+		try {
+			return Number(localStorage.getItem(key) || 0);
+		} catch (err) {
+			return 0;
+		}
+	}
+
+	function writeTime(key) {
+		try {
+			localStorage.setItem(key, String(Date.now()));
+		} catch (err) {
+			/* 忽略存储异常 */
+		}
+	}
+
+	function isDismissed(gapHours) {
+		if (gapHours <= 0) return false;
+		var last = readTime(DISMISS_KEY);
+		return last > 0 && Date.now() - last < gapHours * 60 * 60 * 1000;
+	}
+
+	function isStandalone() {
+		return (
+			(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+			window.navigator.standalone === true
+		);
+	}
+
+	function isNativeApp() {
+		if (window.Capacitor && ((typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) || window.Capacitor.isNative === true)) return true;
+		if (window.cordova || window.ReactNativeWebView) return true;
+		return /SeaApp/i.test(navigator.userAgent || '');
+	}
+
+	function isMobile() {
+		return /iphone|ipad|ipod|android|mobile/i.test(navigator.userAgent);
+	}
+
+	function resolveUrl(path) {
+		if (!path) return '';
+		if (/^(https?:)?\/\//i.test(path)) return path;
+		if (path.charAt(0) === '/') return path;
+		return '/' + path.replace(/^\.\//, '');
+	}
+
+	function show(app) {
+		if (!document.body || document.getElementById('sea-pwa-tip')) return;
+		var ua = navigator.userAgent;
+		var isIOS = /iphone|ipad|ipod/i.test(ua);
+		var isSafari = /safari/i.test(ua) && !/crios|fxios|edgios/i.test(ua);
+		var tips = isIOS
+			? (isSafari ? '点击进入 APP，再用 Safari 分享「添加到主屏幕」' : '点击进入 APP，再用浏览器菜单「添加到主屏幕」')
+			: '点击进入 APP，再用浏览器菜单「添加到主屏幕」';
+		var target = app.url ? resolveUrl(app.url) : '/app/';
+
+		var box = document.createElement('div');
+		box.id = 'sea-pwa-tip';
+		box.setAttribute('role', 'dialog');
+		box.setAttribute('aria-label', '安装应用');
+		box.style.cursor = 'pointer';
+		box.innerHTML =
+			'<img class="sea-pwa-tip__icon" alt="" src="' + resolveUrl(app.icon || '/app/icons/icon-192.png') + '">' +
+			'<div class="sea-pwa-tip__text">' +
+			'<strong></strong><span></span>' +
+			'</div>' +
+			'<button type="button" class="sea-pwa-tip__close" aria-label="关闭安装提示">×</button>';
+		box.querySelector('strong').textContent = '安装' + (app.name || '影视大全');
+		box.querySelector('span').textContent = tips;
+
+		var style = document.createElement('style');
+		style.textContent =
+			'#sea-pwa-tip{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);' +
+			'z-index:9999;display:flex;align-items:center;gap:10px;width:calc(100% - 28px);max-width:440px;padding:12px 38px 12px 14px;' +
+			'background:rgba(20,22,28,.94);color:#fff;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.32);' +
+			'backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:seaPwaIn .28s ease;}' +
+			'#sea-pwa-tip .sea-pwa-tip__icon{width:42px;height:42px;border-radius:11px;flex-shrink:0;object-fit:cover;background:rgba(255,255,255,.12);}' +
+			'#sea-pwa-tip .sea-pwa-tip__text{display:flex;flex-direction:column;gap:3px;min-width:0;}' +
+			'#sea-pwa-tip .sea-pwa-tip__text strong{font-size:14px;font-weight:700;line-height:20px;}' +
+			'#sea-pwa-tip .sea-pwa-tip__text span{font-size:11.5px;line-height:17px;color:rgba(255,255,255,.72);}' +
+			'#sea-pwa-tip .sea-pwa-tip__close{position:absolute;top:7px;right:7px;width:26px;height:26px;border:0;border-radius:50%;' +
+			'background:rgba(255,255,255,.12);color:#fff;font-size:18px;line-height:24px;padding:0;cursor:pointer;}' +
+			'@keyframes seaPwaIn{from{opacity:0;transform:translate(-50%,12px);}to{opacity:1;transform:translate(-50%,0);}}' +
+			'@media (min-width:768px){#sea-pwa-tip{display:none;}}';
+		document.head.appendChild(style);
+
+		box.addEventListener('click', function (e) {
+			if (e.target && e.target.closest && e.target.closest('.sea-pwa-tip__close')) return;
+			location.href = target;
+		});
+		box.querySelector('.sea-pwa-tip__close').addEventListener('click', function (e) {
+			if (e.stopPropagation) e.stopPropagation();
+			writeTime(DISMISS_KEY);
+			if (box.parentNode) box.parentNode.removeChild(box);
+		});
+		document.body.appendChild(box);
+	}
+
+	function boot() {
+		if (isNativeApp() || isStandalone() || !isMobile()) return;
+		var base = location.origin || '';
+		if (typeof sitePath !== 'undefined' && sitePath) {
+			base += '/' + String(sitePath).replace(/^\/+|\/+$/g, '');
+		}
+		if (!base && typeof siteUrl !== 'undefined' && siteUrl) {
+			base = String(siteUrl);
+		}
+		base = base.replace(/\/+$/, '');
+		var url = (base || '') + '/include/json.php?ac=appconfig';
+		if (window.fetch) {
+			fetch(url, { credentials: 'omit' })
+				.then(function (res) { return res.json(); })
+				.then(function (json) {
+					var app = json && json.code === 200 ? json.data : null;
+					if (!app || app.enabled === false || !app.pwa_site) return;
+					var gapHours = Number(app.pwa_gap);
+					if (isNaN(gapHours)) gapHours = 168;
+					if (isDismissed(gapHours)) return;
+					show(app);
+				})
+				.catch(function () { /* 忽略网络异常 */ });
+		}
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', boot);
+	} else {
+		boot();
+	}
+})();
