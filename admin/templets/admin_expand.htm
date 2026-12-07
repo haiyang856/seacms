@@ -79,7 +79,7 @@ function onUploadBack(fn){
     }
     ?>
 	
-	<tr class="thead"><td><input type="checkbox" class="checkbox" id="chkall" onClick="checkAll(this.checked,'input','e_id[]')"/>全选</td><td colspan="5"><input type="submit" name="submit" value="修改选中项" class="btn" /></td></tr>
+	<tr class="thead"><td style="white-space:nowrap;"><label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" class="checkbox" id="chkall" style="margin:0;" onClick="checkAll(this.checked,'input','e_id[]')" />全选</label></td><td colspan="5"><input type="submit" name="submit" value="修改选中项" class="btn" /></td></tr>
 </form>
 <form id="form3" name="form3" method="post" action="?action=addside">
 	<tr>
@@ -99,7 +99,7 @@ function onUploadBack(fn){
 说明：<br>
 * 生成数据格式为xml文件，可以直接调用 /pic/slide/slide.xml文件使用。<br>
 * 图片文件保存位置为 /pic/slide/ 文件夹。<br>
-* 可使用{seacms:slide width=99 height=99}标签调用幻灯片，但该标签基于老旧的flash技术，已不被现代浏览器支持，保留该标签仅用于旧模板兼容。
+* 可使用{seacms:slide width=99 height=99}标签调用幻灯片。
 </div><br><br></div>
 <iframe frameborder="0" scrolling="no" height="0" width="0" name="hiddensubmit" id="hiddensubmit" src="about:blank"></iframe>
 <script type="text/JavaScript">if(parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;扩展&nbsp;&raquo;&nbsp;扩展模块';</script>

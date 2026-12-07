@@ -463,8 +463,175 @@ function openWin(url,w,h,left,top,resize){
 }
 
 function loadSlide(w,h){
-	var type=1   //type=0不显示幻灯片右侧列表；type=1显示幻灯片右侧列表
-	document.write('<object classid="clsid:D27CDB6E-AE6D-11cf-96B8-444553540000" codebase="//download.macromedia.com/pub/shockwave/cabs/flash/swflash.cab#version=9,0,28,0" width="'+w+'" height="'+h+'"><param name="movie" value="/'+sitePath+'pic/slide/slide.swf" /><param name="quality" value="high"><param   name="wmode"   value="transparent"><param name="allowscriptaccess" value="always"><param name="allowfullscreen" value="true"><param name="flashvars" value="type='+type+'&domain=/'+sitePath+'pic/slide/"><embed src="/'+sitePath+'pic/slide/slide.swf" flashvars="type='+type+'&domain=/'+sitePath+'pic/slide/" quality="high" pluginspage="//www.adobe.com/shockwave/download/download.cgi?P1_Prod_Version=ShockwaveFlash" type="application/x-shockwave-flash" allowfullscreen="true" width="'+w+'" height="'+h+'"></embed></object>');
+	w = parseInt(w,10) || 400;
+	h = parseInt(h,10) || 280;
+	if (typeof loadSlide.seq === 'undefined') loadSlide.seq = 0;
+	if (!loadSlide.cssDone) {
+		loadSlide.cssDone = true;
+		document.write('<style type="text/css">'
+			+ '.scsld{position:relative;overflow:hidden;background:#000;-webkit-user-select:none;user-select:none}'
+			+ '.scsld-stage{position:relative;overflow:hidden}'
+			+ '.scsld-item{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;transition:opacity .6s ease}'
+			+ '.scsld-item.on{opacity:1;z-index:2}'
+			+ '.scsld-item img{display:block;width:100%;height:100%;object-fit:cover;border:0}'
+			+ '.scsld-cap{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 10px;line-height:1.5;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.65))}'
+			+ '.scsld-cap b{display:block;font-size:15px;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+			+ '.scsld-cap em{display:block;font-style:normal;font-size:12px;color:#e0e0e0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+			+ '.scsld-arrow{position:absolute;top:50%;margin-top:-18px;width:30px;height:36px;line-height:34px;text-align:center;font-size:24px;color:#fff;background:rgba(0,0,0,.3);border-radius:3px;z-index:3;cursor:pointer;opacity:0;transition:opacity .25s}'
+			+ '.scsld:hover .scsld-arrow{opacity:1}'
+			+ '.scsld-arrow:hover{background:rgba(0,0,0,.6)}'
+			+ '.scsld-prev{left:8px}.scsld-next{right:8px}'
+			+ '.scsld-dots{position:absolute;right:12px;bottom:10px;z-index:3}'
+			+ '.scsld-dot{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:rgba(255,255,255,.5);cursor:pointer}'
+			+ '.scsld-dot.on{background:#fff}'
+			+ '</style>');
+	}
+	var uid = 'scsld' + (++loadSlide.seq);
+	document.write(
+		'<div class="scsld" id="' + uid + '" style="width:' + w + 'px;height:' + h + 'px">'
+		+ '<div class="scsld-stage" style="width:' + w + 'px;height:' + h + 'px">'
+		+ '<span class="scsld-arrow scsld-prev">&#8249;</span>'
+		+ '<span class="scsld-arrow scsld-next">&#8250;</span>'
+		+ '<div class="scsld-dots"></div>'
+		+ '</div>'
+		+ '</div>'
+	);
+	(function () {
+		var box = document.getElementById(uid);
+		if (!box || typeof XMLHttpRequest === 'undefined') return;
+		box.style.display = 'none';
+
+		/* 站点路径，兼容根目录与子目录部署 */
+		var base = '/';
+		var p = (typeof sitePath === 'string') ? sitePath : '';
+		if (p && p !== '/') {
+			base = (p.charAt(0) === '/' ? '' : '/') + p;
+			if (base.charAt(base.length - 1) !== '/') base += '/';
+		}
+
+		var stage = box.querySelector('.scsld-stage');
+		var dotsBox = box.querySelector('.scsld-dots');
+		var prev = box.querySelector('.scsld-prev');
+		var next = box.querySelector('.scsld-next');
+		if (!stage) return;
+
+		var xhr = new XMLHttpRequest();
+		xhr.open('GET', base + 'pic/slide/slide.xml?_=' + (new Date()).getTime(), true);
+		xhr.onreadystatechange = function () {
+			if (xhr.readyState !== 4) return;
+			if (xhr.status !== 0 && (xhr.status < 200 || xhr.status >= 400)) return;
+			var doc = xhr.responseXML;
+			if (!doc) {
+				try { doc = (new DOMParser()).parseFromString(xhr.responseText, 'text/xml'); } catch (e) { doc = null; }
+			}
+			if (!doc) return;
+			var nodes = doc.getElementsByTagName('item');
+			if (!nodes || !nodes.length) return;
+
+			var items = [];
+			for (var i = 0; i < nodes.length; i++) {
+				var n = nodes[i];
+				var url = n.getAttribute('item_url') || '';
+				if (!url) continue;
+				items.push({
+					url: url,
+					link: n.getAttribute('link') || '',
+					title: n.getAttribute('title') || '',
+					desc: n.getAttribute('desc') || ''
+				});
+			}
+			if (!items.length) return;
+
+			/* 预加载并过滤不存在的图片 */
+			var ready = [], left = items.length;
+			for (var k = 0; k < items.length; k++) {
+				(function (it, idx) {
+					var im = new Image();
+					im.onload = function () {
+						ready[idx] = { it: it, src: im.src };
+						if (--left === 0) build();
+					};
+					im.onerror = function () { if (--left === 0) build(); };
+					im.src = base + 'pic/slide/' + encodeURI(it.url);
+				})(items[k], k);
+			}
+
+			function build() {
+				var list = [];
+				for (var i = 0; i < ready.length; i++) if (ready[i]) list.push(ready[i]);
+				if (!list.length) return;
+
+				var total = list.length;
+				var cur = 0;
+				var timer = null;
+				var slides = [], dotEls = [];
+
+				for (var i = 0; i < total; i++) {
+					var it = list[i].it;
+					var linkable = it.link && it.link !== '#' && it.link.indexOf('javascript:') !== 0;
+
+					var el = document.createElement('div');
+					el.className = 'scsld-item';
+					if (linkable) el.style.cursor = 'pointer';
+					var img = document.createElement('img');
+					img.src = list[i].src;
+					img.alt = it.title;
+					el.appendChild(img);
+					if (it.title || it.desc) {
+						var cap = document.createElement('div');
+						cap.className = 'scsld-cap';
+						if (it.title) {
+							var b = document.createElement('b');
+							b.textContent = it.title;
+							cap.appendChild(b);
+						}
+						if (it.desc) {
+							var em = document.createElement('em');
+							em.textContent = it.desc;
+							cap.appendChild(em);
+						}
+						el.appendChild(cap);
+					}
+					el.onclick = (function (link) {
+						return function () { if (link) window.location.href = link; };
+					})(linkable ? it.link : '');
+					stage.appendChild(el);
+					slides.push(el);
+
+					var dot = document.createElement('span');
+					dot.className = 'scsld-dot';
+					dot.onclick = (function (n) { return function () { go(n); }; })(i);
+					dotsBox.appendChild(dot);
+					dotEls.push(dot);
+				}
+
+				function go(n) {
+					n = (n + total) % total;
+					cur = n;
+					for (var i = 0; i < total; i++) {
+						slides[i].className = 'scsld-item' + (i === n ? ' on' : '');
+						if (dotEls[i]) dotEls[i].className = 'scsld-dot' + (i === n ? ' on' : '');
+					}
+				}
+				function auto() {
+					if (timer) clearInterval(timer);
+					timer = null;
+					if (total > 1) timer = setInterval(function () { go(cur + 1); }, 5000);
+				}
+
+				if (prev) { prev.style.display = total > 1 ? 'block' : 'none'; prev.onclick = function () { go(cur - 1); }; }
+				if (next) { next.style.display = total > 1 ? 'block' : 'none'; next.onclick = function () { go(cur + 1); }; }
+				if (dotsBox) dotsBox.style.display = total > 1 ? 'block' : 'none';
+				box.onmouseenter = function () { if (timer) { clearInterval(timer); timer = null; } };
+				box.onmouseleave = auto;
+
+				box.style.display = 'block';
+				go(0);
+				auto();
+			}
+		};
+		xhr.send(null);
+	})();
 }
 
 function stringReplaceAll(str,findstr,replacestr){var raRegExp = new RegExp(findstr,"g");return str.replace(raRegExp,replacestr);}
