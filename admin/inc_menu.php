@@ -33,9 +33,10 @@ $menu=array (
 		2=>"<a target='I2' href='admin_update.php'>在线升级</a>",
 		3=>"<a target='I2' href='admin_info.php'>数据统计</a>",	
 		4=>"<a target='I2' href='admin_searchwords.php'>搜索统计</a>",	
-		5=>"<a target='I2' href='admin_menu.php'>快捷菜单</a>",	
+		5=>"<a target='I2' href='admin_app.php' data-icon='app' data-icon-color='#ef5350'>APP配置</a>",
+		6=>"<a target='I2' href='admin_menu.php'>快捷菜单</a>",	
 		
-		6=>"",
+		7=>"",
 	),
 	'content'=>array (
 		'link'=>"admin_video.php?action=else",
@@ -183,7 +184,7 @@ $menu=array (
 		9=>"<a target='I2' href='admin_playerdown.php?action=boardsource'>下载来源管理</a>",
 		10=>"",
 		11=>"<a target='I2' href='admin_manager.php'>系统账号管理</a>",
-		12=>"<a target='I2' href='admin_sso.php'><svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' style='flex-shrink:0;'><path d='M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.7 5.23'/><path d='M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 0 0 7.07 7.07l1.41-1.41'/></svg>SSO三方登录</a>",
+		12=>"<a target='I2' href='admin_sso.php' data-icon='link'>SSO三方登录</a>",
 		13=>"<a target='I2' href='admin_isapi.php'>资源库API设置</a>",
 		14=>"<a target='I2' href='admin_ip.php'>后台IP安全设置</a>",
 		15=>"<a target='I2' href='admin_weixin.php'>微信公众号设置</a>",
