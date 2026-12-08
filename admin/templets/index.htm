@@ -1964,7 +1964,7 @@ function beautifyMenuItems() {
       // 获取URL和标题
       var url = link.getAttribute('href');
       if(url && url !== '#' && url !== 'javascript:void(0);' && url !== 'javascript:;') {
-        var title = link.querySelector('span') ? link.querySelector('span').textContent.trim() : link.textContent.trim();
+        var title = link.textContent.trim();
 
         // 尝试添加标签
         var result = addTab(url, title);
