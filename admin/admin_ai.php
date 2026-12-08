@@ -330,70 +330,11 @@ if($action=="batch_reset")
 	exit;
 }
 
-// ====== 演职人员 AI 填充：从视频数据同步演员/导演（去重后写入 sea_credits） ======
-function credits_sync_from_data()
-{
-	global $dsql;
-
-	$names = array(1=>array(), 2=>array());
-	$dsql->SetQuery("SELECT v_actor,v_director FROM sea_data WHERE v_recycled=0 AND (v_actor<>'' OR v_director<>'')");
-	$dsql->Execute("csa");
-	while($row = $dsql->GetArray("csa"))
-	{
-		foreach(array('v_actor'=>1, 'v_director'=>2) as $field=>$tp)
-		{
-			$val = isset($row[$field]) ? trim($row[$field]) : '';
-			if($val === '') continue;
-			$val = str_replace(array('，','、','/','|','；',';'), ',', $val);
-			foreach(explode(',', $val) as $one)
-			{
-				$one = preg_replace('/\s+/u', ' ', trim($one));
-				$one = mb_substr($one, 0, 50, 'UTF-8');
-				if($one === '') continue;
-				if(in_array($one, array('演员','导演'), true)) continue;
-				if(deepseek_is_placeholder($one, 40)) continue;
-				$names[$tp][$one] = 1;
-			}
-		}
-	}
-
-	$exists = array(1=>array(), 2=>array());
-	$dsql->SetQuery("SELECT name,type FROM sea_credits");
-	$dsql->Execute("cse");
-	while($row = $dsql->GetArray("cse"))
-	{
-		$tp = intval($row['type']);
-		if(isset($exists[$tp])) $exists[$tp][trim($row['name'])] = 1;
-	}
-
-	$inserted = 0;
-	$now = time();
-	foreach($names as $tp=>$set)
-	{
-		foreach(array_keys($set) as $nm)
-		{
-			if(isset($exists[$tp][$nm])) continue;
-			$nmSql = $dsql->realescape($nm);
-			$dsql->ExecuteNoneQuery("INSERT IGNORE INTO sea_credits (name,uniqname,ename,type,sex,area,birthday,pic,intro,ischeck,addtime) "
-				."VALUES ('{$nmSql}','{$nmSql}','',{$tp},0,'','','','',1,{$now})");
-			$exists[$tp][$nm] = 1;
-			$inserted++;
-		}
-	}
-
-	return array(
-		'actor'    => count($names[1]),
-		'director' => count($names[2]),
-		'inserted' => $inserted,
-	);
-}
-
 // ====== 演职人员 AI 填充：统计 ======
 if($action=="credits_ai_stats")
 {
 	header('Content-Type: application/json; charset=utf-8');
 	ai_credits_fill_ensure_schema();
-	$sync = credits_sync_from_data();
 	$stats = array(
 		'1' => array('total'=>0, 'filled'=>0, 'pending'=>0),
 		'2' => array('total'=>0, 'filled'=>0, 'pending'=>0),
@@ -427,7 +368,6 @@ if($action=="credits_ai_stats")
 		'ok'         => true,
 		'aiReady'    => ($cfg['open'] === 'on' && !empty(deepseek_ai_active_providers($cfg))),
 		'data'       => $stats,
-		'sync'       => $sync,
 		'picPending' => intval($__picRow['c']),
 	), JSON_UNESCAPED_UNICODE);
 	exit;
@@ -1662,8 +1602,7 @@ $censorBad     = $__censor['bad'];
 $aiCfg = deepseek_load_config();
 $aiReady = ($aiCfg['open'] === 'on' && !empty(deepseek_ai_active_providers($aiCfg)));
 
-// 演职人员 AI 填充统计（先同步视频中的演员/导演）
-$creditsSync = credits_sync_from_data();
+// 演职人员 AI 填充统计
 ai_credits_fill_ensure_schema();
 $creditsStats = array(
 	'1' => array('label'=>'演员', 'total'=>0, 'filled'=>0, 'pending'=>0),
@@ -1742,7 +1681,6 @@ body input.btn.ai-btn-teal:hover{background:#115e59;border-color:#134e4a;color:#
 .ai-count-red{color:#dc2626;font-weight:700;}
 .ai-count-green{color:#16a34a;font-weight:700;}
 .ai-alert{margin-top:12px;border:1px solid #f5c2c7;background:#fde8ea;color:#9d1c24;padding:9px 12px;border-radius:5px;font-size:13px;}
-.ai-sync-note{margin-top:10px;font-size:12px;color:#16a34a;}
 table.ai-table{margin-top:14px;}
 table.ai-table td{height:34px;padding:8px 10px;}
 table.ai-table td b{color:#33413f;}
@@ -1980,11 +1918,7 @@ table.ai-table td b{color:#33413f;}
 <!-- AI 批量填充演职人员资料 -->
 <div class="ai-card">
 	<div class="ai-card-head"><span class="ai-card-icon">🧑‍🎤</span><span class="ai-card-title">AI 批量填充演职人员资料</span></div>
-	<div class="ai-card-desc">系统自动从视频的演员/导演字段提取姓名，去重后写入演职人员表；再按姓名调用 AI 补全英文名、性别、地区、生日与 300 字左右人物简介，只覆盖 AI 返回非空字段；处理过的人员会记录标记，下次运行自动跳过，头像不处理。
-	<?php if(intval($creditsSync['inserted']) > 0){ ?>
-	<div class="ai-sync-note">本次已从视频数据同步新增 <b><?php echo intval($creditsSync['inserted']);?></b> 位演职人员（演员 <?php echo intval($creditsSync['actor']);?> 人 / 导演 <?php echo intval($creditsSync['director']);?> 人，已去重）。</div>
-	<?php } ?>
-	</div>
+	<div class="ai-card-desc">按姓名调用 AI 补全英文名、性别、地区、生日与 300 字左右人物简介，只覆盖 AI 返回非空字段；处理过的人员会记录标记，下次运行自动跳过，头像不处理。</div>
 	<?php if(!$aiReady){ ?>
 	<div class="ai-alert">AI 接口未开启或没有可用接口（需已启用且填好 Key），无法执行填充，请先在上方完成配置。</div>
 	<?php } ?>
