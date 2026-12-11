@@ -104,6 +104,59 @@ if ($status === '9') {
     $where .= ' AND status=' . intval($status);
 }
 
+if (isset($_GET['export'])) {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    $exportTime = date('YmdHis');
+    $filename = '充值记录_' . $exportTime . '.csv';
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="pay_logs_' . $exportTime . '.csv"; filename*=UTF-8\'\'' . rawurlencode($filename));
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('Pragma: no-cache');
+
+    $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, array('ID', '订单号', '交易号', '用户', 'UID', '类型', '渠道', '金额', '币种', '积分', '状态', '下单时间', '到账时间', '备注'), ',', '"', '');
+
+    $dsql->SetQuery("SELECT * FROM sea_paylog WHERE {$where} ORDER BY id DESC");
+    $dsql->Execute('paylog_export');
+    while ($row = $dsql->GetArray('paylog_export')) {
+        $safeTextFields = array();
+        $textFields = array(
+            (string)$row['orderno'],
+            (string)$row['trade_no'],
+            (string)$row['uname'],
+            (string)$row['remark'],
+        );
+        foreach ($textFields as $text) {
+            if ($text !== '' && strpos('=+-@', $text[0]) !== false) {
+                $text = "'" . $text;
+            }
+            $safeTextFields[] = $text;
+        }
+        fputcsv($out, array(
+            intval($row['id']),
+            "\t" . $safeTextFields[0],
+            "\t" . $safeTextFields[1],
+            $safeTextFields[2],
+            intval($row['uid']),
+            netpay_rtype_name($row['rtype']),
+            netpay_channel_name($row['channel']),
+            number_format(floatval($row['amount']), 2, '.', ''),
+            strtoupper((string)$row['currency']),
+            intval($row['points']),
+            netpay_status_name($row['status']),
+            intval($row['addtime']) > 0 ? date('Y-m-d H:i:s', intval($row['addtime'])) : '',
+            intval($row['paytime']) > 0 ? date('Y-m-d H:i:s', intval($row['paytime'])) : '',
+            $safeTextFields[3],
+        ), ',', '"', '');
+        unset($safeTextFields);
+    }
+    fclose($out);
+    exit;
+}
+
 $overall = netpay_summary(0);
 
 $numPerPage = 20;

@@ -43,6 +43,15 @@
 .paylog-filter{background:#fafbfc;border:1px solid #eef1f4;border-radius:6px;padding:10px 12px;margin:10px 0;}
 .paylog-filter input,.paylog-filter select{height:28px;line-height:28px;padding:0 6px;border:1px solid #d5dbe1;border-radius:3px;font-size:12px;}
 .paylog-filter input[type=text]{width:150px;}
+.paylog-filter input.paylog-action-btn{
+  --btn-bg:#FFFFFF;
+  --btn-bg-h:#F2F4F7;
+  --btn-bg-a:#EAECF0;
+  --btn-fg:#344054;
+  --btn-bd:#D0D5DD;
+  --btn-bd-h:#D0D5DD;
+  height:28px;
+}
 .paylog-filter input.paylog-uname{width:75px;}
 .paylog-filter input.paylog-date{width:100px;}
 .paylog-empty{text-align:center;color:#8c8c8c;padding:28px 0;}
@@ -99,7 +108,7 @@
         <tr>
           <td colspan="11" class="td_border">
             <form action="admin_paylog.php" method="get" class="paylog-filter">
-              充值类型：
+              类型：
               <select name="rtype">
                 <option value="0"<?php echo $rtype === 0 ? ' selected' : ''; ?>>全部</option>
                 <option value="1"<?php echo $rtype === 1 ? ' selected' : ''; ?>>充值卡充值</option>
@@ -136,7 +145,8 @@
               &nbsp;时间：<input type="text" name="startdate" class="paylog-date" value="<?php echo netpay_html($startdate); ?>" placeholder="2026-01-01" />
               - <input type="text" name="enddate" class="paylog-date" value="<?php echo netpay_html($enddate); ?>" placeholder="2026-12-31" />
               <input type="submit" value="筛 选" class="btn" />
-              <input type="button" value="重 置" class="btn" onclick="location.href='admin_paylog.php';" />
+              <input type="button" value="重 置" class="btn paylog-action-btn" onclick="location.href='admin_paylog.php';" />
+              <input type="button" id="paylogExportBtn" value="导出Excel" class="btn paylog-action-btn" data-total="<?php echo intval($TotalResult); ?>" />
             </form>
           </td>
         </tr>
@@ -220,6 +230,24 @@
 (function(){
     var CSRF = <?php echo json_encode(admin_csrf_token()); ?>;
     var pop = null;
+
+    var exportBtn = document.getElementById('paylogExportBtn');
+    if (exportBtn) {
+        exportBtn.onclick = function () {
+            var total = parseInt(exportBtn.getAttribute('data-total'), 10) || 0;
+            if (!window.confirm('确认导出当前筛选结果（共 ' + total + ' 条）？')) {
+                return;
+            }
+            var form = exportBtn.form;
+            var input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'export';
+            input.value = '1';
+            form.appendChild(input);
+            form.submit();
+            input.parentNode.removeChild(input);
+        };
+    }
 
     function closePop(){
         if (pop && pop.parentNode) { pop.parentNode.removeChild(pop); }
