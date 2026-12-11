@@ -1529,7 +1529,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 	color:var(--mt-brand);
 	background:var(--mt-brand-soft);
 }
-.myui-content__list li a.active{
+.myui-content__list li a.active,
+.myui-content__list li.playon > a,
+.myui-content__list li > a.playon{
 	background:linear-gradient(135deg,var(--mt-brand),var(--mt-brand-2));
 	border-color:transparent;
 	color:#fff;
@@ -1541,12 +1543,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 
 /* 收费集数：暖色底 + 角标（收费集由程序输出 li.playvip） */
 .myui-content__list li.playvip a{position:relative;}
-.myui-content__list li.playvip a:not(.active){
+.myui-content__list li.playvip:not(.playon) a:not(.active):not(.playon){
 	color:#a2620a;
 	background:#fff7e8;
 	border-color:#ffe0b8;
 }
-.myui-content__list li.playvip a:not(.active):hover{
+.myui-content__list li.playvip:not(.playon) a:not(.active):not(.playon):hover{
 	color:#8a4f00;
 	background:#ffefd6;
 	border-color:#ffcf94;
@@ -1566,17 +1568,17 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 }
 
 /* 播放页右侧选集：深色面板上的按钮改为半透明浅色，避免整片发白 */
-#player-sidebar .myui-content__list li a:not(.active){
+#player-sidebar .myui-content__list li:not(.playon) a:not(.active):not(.playon){
 	background-color:rgba(255,255,255,.08);
 	border-color:rgba(255,255,255,.14);
 	color:rgba(255,255,255,.78);
 }
-#player-sidebar .myui-content__list li a:not(.active):hover{
+#player-sidebar .myui-content__list li:not(.playon) a:not(.active):not(.playon):hover{
 	background-color:rgba(255,255,255,.16);
 	border-color:rgba(255,180,80,.55);
 	color:#fff;
 }
-#player-sidebar .myui-content__list li.playvip a:not(.active){
+#player-sidebar .myui-content__list li.playvip:not(.playon) a:not(.active):not(.playon){
 	background-color:rgba(255,170,60,.14);
 	border-color:rgba(255,170,60,.35);
 	color:#ffb74d;
