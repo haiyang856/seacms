@@ -37,23 +37,9 @@ form{float:left;}
         $cckno = 0;
     }
 	
-	$w=" where id <> '' ";
-    $numPerPage=30;
+	$numPerPage=30;
     $page = isset($page) ? intval($page) : 1;
     if($page==0) $page=1;
-    
-    if ($cstatus=="1") 
-	{$w.=" and status=1";}
-	elseif($cstatus=="0")
-	{$w.=" and status=0";}
-	else
-	{$w.='';}
-	
-	if (!empty($climit) AND $climit != "all") 
-	{$w.=" and climit=$climit";}
-	else
-	{$w.='';}
-	if (!empty($ckey)) {$w.=" and ckey like '%".addslashes($ckey)."%'";}
 
 	
 	//计算有多少条数据
@@ -166,7 +152,17 @@ $copy.=$row->ckey."\n"
 			  &nbsp;&nbsp;
 			  <input type="button" value="显示复制面板" class="rb1" onclick="document.getElementById('copy').style.display = 'block'";>
 			  &nbsp;
-			  <input type="button" value="关闭复制面板" class="rb1" onclick="document.getElementById('copy').style.display = 'none'";>
+			  <input type="button" value="关闭复制面板" class="rb1" onclick="document.getElementById('copy').style.display = 'none'">
+			  &nbsp;
+			  <?php
+			  $exportParams = array('export' => 1);
+			  if ($cstatus !== '') $exportParams['cstatus'] = $cstatus;
+			  if ($climit !== '') $exportParams['climit'] = $climit;
+			  if ($ckey !== '') $exportParams['ckey'] = $ckey;
+			  $exportUrl = 'admin_pay.php?' . http_build_query($exportParams);
+			  ?>
+			  <input type="button" value="导出为Excel" class="rb1" data-href="<?php echo htmlspecialchars($exportUrl, ENT_QUOTES, 'UTF-8'); ?>" onclick="if(confirm('确认导出当前筛选结果（共 <?php echo intval($TotalResult); ?> 条）？')){window.location.href=this.getAttribute('data-href');}">
+			  &nbsp;
 			  * 如果需要复制充值卡卡号，请点击显示复制面板
 			</td>
           </tr>

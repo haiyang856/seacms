@@ -18,6 +18,57 @@ if ($climit !== '' && $climit !== 'all' && !ctype_digit($climit)) {
     $climit = '';
 }
 
+// 列表与导出共用同一组筛选条件
+$w = " WHERE 1=1";
+if ($cstatus === '1' || $cstatus === '0') {
+    $w .= " AND status={$cstatus}";
+}
+if ($climit !== '' && $climit !== 'all') {
+    $climit = intval($climit);
+    $w .= " AND climit={$climit}";
+}
+if ($ckey !== '') {
+    $ckeyEsc = addslashes($ckey);
+    $w .= " AND ckey LIKE '%{$ckeyEsc}%'";
+}
+
+if (isset($_GET['export'])) {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    $exportTime = date('YmdHis');
+    $filename = '充值卡列表_' . $exportTime . '.csv';
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="pay_cards_' . $exportTime . '.csv"; filename*=UTF-8\'\'' . rawurlencode($filename));
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('Pragma: no-cache');
+
+    $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, array('ID', '卡号', '额度', '生成时间', '充值时间', '用户', '状态'), ',', '"', '');
+
+    $dsql->SetQuery("SELECT id,ckey,climit,maketime,usetime,uname,status FROM sea_cck{$w} ORDER BY id DESC");
+    $dsql->Execute('pay_card_export');
+    while ($row = $dsql->GetArray('pay_card_export')) {
+        $uname = (string)$row['uname'];
+        // 避免会员名以公式字符开头时被 Excel 当作公式执行
+        if ($uname !== '' && strpos('=+-@', $uname[0]) !== false) {
+            $uname = "'" . $uname;
+        }
+        fputcsv($out, array(
+            intval($row['id']),
+            (string)$row['ckey'],
+            intval($row['climit']),
+            (string)$row['maketime'],
+            (string)$row['usetime'],
+            $uname,
+            (string)$row['status'] === '0' ? '未使用' : '已使用'
+        ), ',', '"', '');
+    }
+    fclose($out);
+    exit;
+}
+
 if ($action === 'add') {
     admin_csrf_check();
     $num = isset($_POST['num']) ? intval($_POST['num']) : 0;
