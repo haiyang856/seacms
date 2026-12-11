@@ -8,6 +8,8 @@ data/admin_b6bb18df98cb73f0c8069797.php
 data/mysqli_error_trace.inc
 data/admin/ip.php
 data/admin/ai.php
+data/admin/ai.php.lock
+data/admin/ver_check.json
 data/admin/weixin.php
 data/admin/isapi.txt
 data/admin/adminvcode.txt
@@ -30,6 +32,11 @@ Thumbs.db
 # 开发/工具产物
 .workbuddy/
 .trae-html-share-packages/
+node_modules/
+
+# TV 扫码配对运行时数据（保留访问防护与入口文件）
+app/tv/data/remote/*.php
+!app/tv/data/remote/index.php
 
 # 后台入口生成的路径文件
 data/admin_*.php
@@ -37,5 +44,5 @@ data/admin_*.php
 # 本地后台目录（生产环境使用 zzz，仓库统一为 admin）
 /zzz/
 
-# 本地上传排除目录
+# 本地帮助文档，不上传仓库
 /0website/

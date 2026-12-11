@@ -1,0 +1,5 @@
+node_modules/
+dist/
+../assets/.mobile-build/
+*.log
+.DS_Store

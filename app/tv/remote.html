@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0c0f">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>手机输入 · 幕境 TV</title>
+  <style>
+    :root { color-scheme: dark; --accent:#e8b66f; --text:#f1f0ed; --muted:#92959e; --line:rgba(255,255,255,.1); --surface:#17191f; }
+    * { box-sizing:border-box; }
+    [hidden] { display:none !important; }
+    body { margin:0; min-height:100dvh; background:radial-gradient(circle at 50% -20%,#302719 0,#0b0c0f 46%); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+    main { width:min(560px,100%); margin:0 auto; padding:max(30px,env(safe-area-inset-top)) 20px max(30px,env(safe-area-inset-bottom)); }
+    .brand { display:flex; align-items:center; gap:12px; color:var(--accent); font-size:13px; letter-spacing:.12em; }
+    .brand-mark { width:38px; height:38px; display:grid; place-items:center; border:1px solid rgba(232,182,111,.3); border-radius:12px; background:rgba(232,182,111,.08); }
+    h1 { margin:28px 0 9px; font-size:29px; letter-spacing:-.04em; }
+    .intro { margin:0; color:var(--muted); font-size:14px; line-height:1.8; }
+    .status { display:inline-flex; align-items:center; gap:8px; margin-top:18px; padding:8px 12px; border:1px solid var(--line); border-radius:100px; color:#b9bbc1; background:rgba(255,255,255,.035); font-size:12px; }
+    .status i { width:7px; height:7px; border-radius:50%; background:#78c693; }
+    .status.error i { background:#ef8f86; }
+    .tabs { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:22px; padding:5px; border:1px solid var(--line); border-radius:14px; background:#111318; }
+    .tabs button { min-height:42px; border:0; border-radius:10px; background:transparent; color:var(--muted); font:inherit; font-size:14px; }
+    .tabs button.is-selected { color:#f4d39d; background:#2a241b; }
+    form { margin-top:16px; padding:20px; border:1px solid var(--line); border-radius:22px; background:rgba(23,25,31,.9); box-shadow:0 24px 70px rgba(0,0,0,.28); }
+    label { display:block; margin-bottom:15px; color:#cfd0d4; font-size:13px; }
+    input { width:100%; height:50px; margin-top:8px; padding:0 14px; border:1px solid rgba(255,255,255,.13); border-radius:12px; outline:none; background:#0e1014; color:var(--text); font:inherit; font-size:16px; }
+    input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(232,182,111,.09); }
+    input::placeholder { color:#666a74; }
+    .captcha-line { display:flex; gap:10px; margin-top:8px; }
+    .captcha-line input { flex:1; min-width:0; margin-top:0; }
+    .captcha-refresh { width:132px; height:50px; flex:0 0 auto; padding:0; overflow:hidden; border:1px solid var(--line); border-radius:12px; background:#fff; }
+    .captcha-refresh img { width:100%; height:100%; object-fit:contain; }
+    button.primary { width:100%; min-height:54px; border:0; border-radius:14px; background:var(--accent); color:#20180e; font:inherit; font-size:17px; font-weight:650; }
+    button.primary:disabled { opacity:.55; }
+    .message { min-height:24px; margin:13px 2px 0; color:var(--accent); font-size:14px; line-height:1.6; }
+    .message.error { color:#efaaa3; }
+    .tips { margin-top:20px; padding:0 4px; color:var(--muted); font-size:12px; line-height:1.9; }
+    .tips strong { color:#d3d1ca; font-weight:500; }
+    .examples { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .examples button { width:auto; min-height:36px; margin:0; padding:0 13px; border:1px solid var(--line); border-radius:100px; background:rgba(255,255,255,.04); color:#c6c7cb; font:inherit; font-size:12px; }
+    .expired { display:none; margin-top:20px; padding:16px; border-radius:14px; background:rgba(239,143,134,.08); color:#efb3ad; font-size:14px; line-height:1.7; }
+    .scope-search .auth-only, .scope-auth .search-only { display:none; }
+    .search-box textarea { width:100%; min-height:108px; resize:vertical; padding:15px; border:1px solid rgba(255,255,255,.13); border-radius:14px; background:#0e1014; color:var(--text); font:inherit; font-size:18px; line-height:1.6; }
+    @media (max-width:380px) { h1 { font-size:25px; } form { padding:16px; } .captcha-refresh { width:108px; } }
+  </style>
+</head>
+<body class="scope-auth">
+<main>
+  <div class="brand"><span class="brand-mark">▶</span><span>MUJING TV / 手机输入</span></div>
+  <h1 id="page-title">登录幕境账号</h1>
+  <p class="intro" id="page-intro">填写账号信息并发送，电视会自动完成登录。</p>
+  <div class="status" id="status"><i></i><span id="status-text">正在连接电视…</span></div>
+
+  <div class="tabs auth-only" role="tablist">
+    <button type="button" id="tab-login" class="is-selected">登录</button>
+    <button type="button" id="tab-register">注册新账号</button>
+  </div>
+
+  <form id="search-form" class="search-box" hidden>
+    <label for="keyword">搜索内容</label>
+    <textarea id="keyword" maxlength="40" placeholder="例如：流浪地球 / liulangdiqiu / lldq"></textarea>
+    <button class="primary" id="search-send" type="submit" style="margin-top:14px">发送到电视</button>
+  </form>
+
+  <form id="auth-form" class="auth-only">
+    <label id="account-label">用户名<input id="userid" maxlength="60" autocomplete="username" placeholder="请输入用户名"></label>
+    <label>密码<input id="password" type="password" maxlength="128" autocomplete="current-password" placeholder="请输入密码"></label>
+    <div id="register-fields" hidden>
+      <label>确认密码<input id="repassword" type="password" maxlength="128" autocomplete="new-password" placeholder="请再次输入密码"></label>
+      <label>邮箱（必填）<input id="email" type="email" maxlength="120" autocomplete="email" placeholder="请输入正确的邮箱"></label>
+      <label>手机号（选填）<input id="phone" type="tel" maxlength="30" autocomplete="tel" placeholder="请输入手机号"></label>
+      <label id="ref-field" hidden>邀请码（选填）<input id="ref" maxlength="16" placeholder="4–16 位字母或数字"></label>
+    </div>
+    <label id="captcha-field">图形验证码<span class="captcha-line"><input id="validate" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="计算图片中的算式"><button class="captcha-refresh" id="captcha-refresh" type="button"><img id="captcha-img" alt="点击刷新验证码"></button></span></label>
+    <button class="primary" id="auth-send" type="submit">登录并发送到电视</button>
+    <p class="message" id="message" role="status"></p>
+  </form>
+
+  <div class="examples search-only" id="search-examples" hidden>
+    <button type="button" data-word="流浪地球">流浪地球</button>
+    <button type="button" data-word="liulangdiqiu">liulangdiqiu</button>
+    <button type="button" data-word="lldq">lldq</button>
+  </div>
+  <div class="tips"><strong>安全提示</strong><br>配对有效期 10 分钟。密码仅用于本次电视登录/注册，指令读取后即从配对文件清除，不会保存在电视浏览器本地；成功回执由手机读取后销毁。</div>
+  <div class="expired" id="expired"></div>
+</main>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search)
+  const session = params.get('s') || ''
+  const token = params.get('t') || ''
+  const scope = params.get('scope') || (params.get('mode') === 'search' ? 'search' : 'auth')
+  let mode = params.get('mode') === 'register' ? 'register' : 'login'
+  let distEnabled = params.get('dist') === '1'
+  let captchaEnabled = params.get('captcha') !== '0'
+  let alive = true
+  let resultTimer = 0
+  const $ = (id) => document.getElementById(id)
+
+  if (scope === 'search') {
+    document.body.className = 'scope-search'
+    $('auth-form').hidden = true
+    document.querySelector('.tabs').hidden = true
+    $('search-form').hidden = false
+    $('search-examples').hidden = false
+    $('page-title').textContent = '在手机上输入'
+    $('page-intro').textContent = '输入片名、演员或导演，发送后电视自动搜索。'
+    document.querySelector('.tips strong').nextSibling.textContent = '配对有效期 10 分钟，搜索指令读取一次后立即清除。'
+  }
+
+  function setStatus(text, error) {
+    $('status-text').textContent = text
+    $('status').classList.toggle('error', !!error)
+  }
+  function showExpired(text) {
+    alive = false
+    clearTimeout(resultTimer)
+    $('expired').style.display = 'block'
+    $('expired').textContent = text || '配对已失效，请在电视上重新扫码。'
+    $('auth-send').disabled = true
+    $('search-send').disabled = true
+    setStatus('配对已失效', true)
+  }
+  async function request(action, options = {}) {
+    const url = new URL('./remote.php', location.href)
+    url.searchParams.set('action', action)
+    url.searchParams.set('session', session)
+    url.searchParams.set('token', token)
+    const response = await fetch(url, { credentials: 'same-origin', ...options })
+    const data = await response.json().catch(() => null)
+    if (!data) throw new Error('服务器返回异常')
+    if ([403, 410].includes(data.code)) { showExpired(data.msg); throw new Error(data.msg) }
+    if (data.code !== 200) throw new Error(data.msg || '请求失败')
+    return data.data
+  }
+  function post(data) {
+    return request('send', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: new URLSearchParams(data) })
+  }
+  function loadCaptcha() {
+    const url = new URL('./remote.php', location.href)
+    url.searchParams.set('action', 'captcha')
+    url.searchParams.set('session', session)
+    url.searchParams.set('token', token)
+    url.searchParams.set('t', Date.now())
+    $('captcha-img').src = url.toString()
+  }
+  function renderMode(options = {}) {
+    const register = mode === 'register'
+    $('tab-login').classList.toggle('is-selected', !register)
+    $('tab-register').classList.toggle('is-selected', register)
+    $('register-fields').hidden = !register
+    $('account-label').firstChild.textContent = register ? '用户名' : '用户名'
+    $('userid').placeholder = register ? '3–30 位中英文、数字或下划线' : '请输入用户名'
+    $('userid').autocomplete = register ? 'username' : 'username'
+    $('password').autocomplete = register ? 'new-password' : 'current-password'
+    $('auth-send').textContent = register ? '注册并发送到电视' : '登录并发送到电视'
+    $('page-title').textContent = register ? '注册幕境账号' : '登录幕境账号'
+    $('page-intro').textContent = register ? '填写注册资料，电视会自动创建账号并登录。' : '填写账号信息并发送，电视会自动完成登录。'
+    $('ref-field').hidden = !register || !distEnabled
+    $('captcha-field').hidden = !captchaEnabled
+    $('validate').required = captchaEnabled
+    $('message').textContent = ''
+    if (scope === 'auth' && captchaEnabled && options.reloadCaptcha !== false) loadCaptcha()
+  }
+  $('tab-login').addEventListener('click', () => { mode = 'login'; renderMode() })
+  $('tab-register').addEventListener('click', () => { mode = 'register'; renderMode() })
+  $('captcha-refresh').addEventListener('click', loadCaptcha)
+
+  $('search-form').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const keyword = $('keyword').value.trim()
+    if (!keyword) { $('message').textContent = '请先输入搜索内容'; return }
+    $('search-send').disabled = true
+    try { await post({ mode: 'search', keyword }); $('message').className = 'message'; $('message').textContent = '已发送到电视，请看电视屏幕。'; setStatus('发送成功') }
+    catch (error) { $('message').className = 'message error'; $('message').textContent = error.message }
+    finally { $('search-send').disabled = false }
+  })
+  document.querySelectorAll('[data-word]').forEach((button) => button.addEventListener('click', () => { $('keyword').value = button.dataset.word; $('keyword').focus() }))
+
+  $('auth-form').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const payload = {
+      mode,
+      userid: $('userid').value.trim(), username: $('userid').value.trim(),
+      password: $('password').value, repassword: $('repassword').value,
+      email: $('email').value.trim(), phone: $('phone').value.trim(), ref: $('ref').value.trim(),
+      validate: $('validate').value.trim()
+    }
+    if (!payload.userid || !payload.password) { $('message').className = 'message error'; $('message').textContent = '请填写用户名和密码'; return }
+    if (captchaEnabled && !payload.validate) { $('message').className = 'message error'; $('message').textContent = '请填写图形验证码'; return }
+    if (mode === 'register') {
+      if (payload.password !== payload.repassword) { $('message').className = 'message error'; $('message').textContent = '两次输入的密码不一致'; return }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) { $('message').className = 'message error'; $('message').textContent = '请正确填写邮箱'; return }
+    }
+    $('auth-send').disabled = true
+    $('auth-send').textContent = '正在发送…'
+    $('message').className = 'message'
+    $('message').textContent = '资料已发送到电视，等待电视验证…'
+    try {
+      await post(payload)
+      setStatus('电视正在处理')
+      resultTimer = setTimeout(pollResult, 1800)
+    } catch (error) {
+      $('message').className = 'message error'
+      $('message').textContent = error.message
+      $('auth-send').disabled = false
+      $('auth-send').textContent = mode === 'register' ? '注册并发送到电视' : '登录并发送到电视'
+    }
+  })
+
+  function renderResult(result) {
+    if (!result) return false
+    $('message').className = result.ok ? 'message' : 'message error'
+    $('message').textContent = result.ok ? `${result.message}，电视已完成操作。` : `电视返回：${result.message}`
+    $('auth-send').disabled = !!result.ok
+    $('auth-send').textContent = result.ok ? '已完成' : '重新发送'
+    if (!result.ok) { $('validate').value = ''; if (captchaEnabled) loadCaptcha() }
+    setStatus(result.ok ? '操作成功' : '需要修改后重试', !result.ok)
+    return true
+  }
+
+  async function pollResult() {
+    if (!alive) return
+    try {
+      const data = await request('status')
+      if (renderResult(data.result)) return
+    } catch (error) {
+      if (!alive) return
+    }
+    resultTimer = setTimeout(pollResult, 2000)
+  }
+
+  if (!session || !token) showExpired('二维码缺少配对参数，请重新在电视上扫码。')
+  else {
+    if (scope === 'auth') {
+      renderMode()
+      request('status').then((data) => {
+        distEnabled = !!data.dist_enabled
+        const nextCaptcha = data.captcha_enabled !== undefined ? !!data.captcha_enabled : captchaEnabled
+        const captchaChanged = nextCaptcha !== captchaEnabled
+        const captchaPending = nextCaptcha && !$('captcha-img').getAttribute('src')
+        captchaEnabled = nextCaptcha
+        renderMode({ reloadCaptcha: captchaChanged || captchaPending })
+        if (data.result) {
+          renderResult(data.result)
+        } else {
+          setStatus(data.sent ? '电视正在处理' : '已连接电视，可以输入')
+          if (data.sent) resultTimer = setTimeout(pollResult, 1800)
+        }
+      }).catch(() => {})
+    }
+    else request('status').then(() => setStatus('已连接电视，可以输入')).catch(() => {})
+  }
+})()
+</script>
+</body>
+</html>

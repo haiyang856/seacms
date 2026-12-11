@@ -277,7 +277,7 @@ if($action=="set")
 
 <tr>
 <td><div style="padding: 10px;border: 0;border-radius: 4px;line-height:22px;font-size: 13px;background-color: #eef5f4;">
-注意：token：<font color="red"><strong>weixin</strong></font>，服务器地址：<font color="red"><strong>http://你的网址/weixin/</strong></font>，末尾有/。
+注意：token：<font color="red"><strong>weixin</strong></font>，服务器地址：<font color="red"><strong>http://你的网址/app/weixin/</strong></font>，末尾有/。
 <br>当用户输入<font color="red"><strong>中文</strong></font>或<font color="red"><strong>英文</strong></font>时搜索影片；<font color="red"><strong>纯数字</strong></font>时获取观看密码。
 <br>默认的帮助触发关键词为<font color="red"><strong>帮助</strong></font>，留言板触发关键词为<strong><font color="red">留言</strong></font>。
 <br>当用户发送以<font color="red"><strong>http</strong></font>或<font color="red"><strong>https</strong></font>开头的网址时，自动调用解析接口进行解析播放。

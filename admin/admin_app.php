@@ -12,7 +12,7 @@ function app_cfg_defaults()
 		'app_pwa_gap'       => '168',
 		'app_name'          => '影视大全',
 		'app_url'           => '',
-		'app_icon'          => '/app/icons/icon-192.png',
+		'app_icon'          => '/app/mobile/icons/icon-192.png',
 		'app_splash_image'  => '/pic/slide/splash.jpg',
 		'app_splash_link'   => '#/',
 		'app_splash_duration' => '5',
@@ -258,10 +258,14 @@ $configWritable = (is_file(app_cfg_file()) && is_writable(app_cfg_file())) || (!
 			<span>APP 配置帮助</span>
 		</div>
 		<ul>
-			<li><b>APP 入口</b>：前台 H5 应用位于 <code>/app/</code>，请在「APP 访问网址」填写对外地址，用于打包、分享与安装跳转。</li>
-			<li><b>总开关</b>：关闭后 APP 显示已关闭状态，除授权握手外的接口将停止返回数据。</li>
-			<li><b>PWA 提示</b>：APP 界面与网站前台可分别控制安装提示；提示按重复周期展示，已在独立窗口或打包 App 内打开时自动跳过。</li>
-			<li><b>二次开发</b>：React 源文件存放在 <code>app/app-src/</code> 目录内，可以自行二次开发；因 node_modules 包文件过大，需要自行下载复制到源文件目录。</li>
+			<li><b>手机 APP 入口</b>：前台 H5 应用位于 <code>/app/mobile/</code>，请在「APP 访问网址」填写对外地址，用于打包、分享与安装跳转。</li>
+			<li><b>TV 大屏入口</b>：电视端位于 <code>/app/tv/</code>，手机扫码配对页与接口位于该目录；局域网使用时请通过站点所在电脑的实际 IP 访问。</li>
+			<li><b>微信公众号入口</b>：微信回调地址已迁移至 <code>/app/weixin/</code>，需同步更新微信公众平台的服务器配置。</li>
+			<li><b>总开关</b>：手机 APP 与 TV 同时生效。关闭后显示“已关闭”状态，除授权握手与公开配置外的接口停止返回数据。</li>
+			<li><b>名称与图标</b>：同时用于手机 APP 和 TV；TV 显示在左上角品牌区与停用提示页。</li>
+			<li><b>开屏与广告</b>：开屏广告、顶部/底部代码位、播放前视频广告同时适用于手机 APP 和 TV；TV 使用遥控器焦点与大屏布局。</li>
+			<li><b>PWA 提示</b>：仅用于手机 APP 界面与网站前台，不影响 TV；提示按重复周期展示，已在独立窗口或打包 App 内打开时自动跳过。</li>
+			<li><b>二次开发</b>：手机端 React 源文件位于 <code>app/mobile/app-src/</code>，TV 端源文件位于 <code>app/tv/tv-src/</code>；因 node_modules 包文件过大，需要自行下载复制到源文件目录。</li>
 			<li><b>打包说明</b>：打包 APK/IPA 时请在 WebView 的 User-Agent 中追加 <code>SeaApp</code> 标识，并加载 APP 访问网址。</li>
 		</ul>
 	</div>
@@ -276,7 +280,7 @@ $configWritable = (is_file(app_cfg_file()) && is_writable(app_cfg_file())) || (!
 			</div>
 			<div>
 				<h2>基础设置</h2>
-				<p>控制 APP 是否可用，以及 APP 的名称与图标</p>
+				<p>控制手机 APP 与 TV 是否可用，以及双端共用的名称与图标</p>
 			</div>
 		</div>
 		<div class="appcfg-card-body">
@@ -285,32 +289,32 @@ $configWritable = (is_file(app_cfg_file()) && is_writable(app_cfg_file())) || (!
 				<div class="appcfg-control">
 					<label class="appcfg-radio"><input type="radio" class="radio" name="app_open" value="on"<?php if ($cfg['app_open'] === 'on') echo ' checked'; ?> /> 开启</label>
 					<label class="appcfg-radio"><input type="radio" class="radio" name="app_open" value="off"<?php if ($cfg['app_open'] === 'off') echo ' checked'; ?> /> 关闭</label>
-					<p class="appcfg-note">关闭后 APP 界面显示“已关闭”，接口停止对外提供数据。</p>
+					<p class="appcfg-note">关闭后手机 APP 与 TV 均显示“已关闭”，除授权握手与公开配置外的接口停止提供数据。</p>
 				</div>
 			</div>
 			<div class="appcfg-field">
 				<label>APP 名称</label>
 				<div class="appcfg-control">
 					<input type="text" class="appcfg-input" name="app_name" value="<?php echo htmlspecialchars($cfg['app_name'], ENT_QUOTES); ?>" maxlength="30" />
-					<p class="appcfg-note">用于 APP 安装提示与页面标题，留空则使用「影视大全」。</p>
+					<p class="appcfg-note">用于手机 APP / TV 页面标题、TV 左上角名称及安装提示，留空则使用「影视大全」。</p>
 				</div>
 			</div>
 			<div class="appcfg-field">
 				<label>APP 访问网址</label>
 				<div class="appcfg-control">
-					<input type="text" class="appcfg-input" name="app_url" value="<?php echo htmlspecialchars($cfg['app_url'], ENT_QUOTES); ?>" placeholder="https://example.com/app/" />
-					<p class="appcfg-note">APP 对外访问地址，例如 https://example.com/app/，用于打包或外部跳转；留空则不设置。</p>
+					<input type="text" class="appcfg-input" name="app_url" value="<?php echo htmlspecialchars($cfg['app_url'], ENT_QUOTES); ?>" placeholder="https://example.com/app/mobile/" />
+					<p class="appcfg-note">APP 对外访问地址，例如 https://example.com/app/mobile/，用于打包或外部跳转；留空则使用 /app/mobile/。</p>
 				</div>
 			</div>
 			<div class="appcfg-field">
 				<label>APP 图标</label>
 				<div class="appcfg-control">
 					<div class="appcfg-upload-row">
-						<input type="text" class="appcfg-input" id="app_icon" name="app_icon" value="<?php echo htmlspecialchars($cfg['app_icon'], ENT_QUOTES); ?>" placeholder="/app/icons/icon-192.png" />
+						<input type="text" class="appcfg-input" id="app_icon" name="app_icon" value="<?php echo htmlspecialchars($cfg['app_icon'], ENT_QUOTES); ?>" placeholder="/app/mobile/icons/icon-192.png" />
 						<button type="button" class="appcfg-btn-upload" id="app_icon_upload">上传图片</button>
 						<input type="file" id="app_icon_file" accept="image/*" hidden />
 					</div>
-					<p class="appcfg-note">支持站内路径或完整地址，也可直接上传，图片保存至 uploads/app/。</p>
+					<p class="appcfg-note">用于手机 APP 安装提示及 TV 品牌图标，支持站内路径或完整地址，也可直接上传；图片保存至 uploads/app/。</p>
 					<img class="appcfg-preview" id="app_icon_preview" src="<?php echo htmlspecialchars($cfg['app_icon'], ENT_QUOTES); ?>" alt=""<?php if ($cfg['app_icon'] === '') echo ' style="display:none"'; ?> />
 				</div>
 			</div>
@@ -361,7 +365,7 @@ $configWritable = (is_file(app_cfg_file()) && is_writable(app_cfg_file())) || (!
 			</div>
 			<div>
 				<h2>开屏广告</h2>
-				<p>APP 首页启动时展示，留空则不展示</p>
+				<p>手机 APP 与 TV 首页启动时展示，留空则不展示；TV 使用独立的重复显示记录</p>
 			</div>
 		</div>
 		<div class="appcfg-card-body">
@@ -422,8 +426,8 @@ $configWritable = (is_file(app_cfg_file()) && is_writable(app_cfg_file())) || (!
 				<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
 			</div>
 			<div>
-				<h2>APP 广告位</h2>
-				<p>顶部、底部与播放器播放前广告，留空则不展示</p>
+				<h2>APP / TV 广告位</h2>
+				<p>顶部、底部与播放前广告同时适用于手机 APP 和 TV，留空则不展示</p>
 			</div>
 		</div>
 		<div class="appcfg-card-body">
@@ -431,21 +435,21 @@ $configWritable = (is_file(app_cfg_file()) && is_writable(app_cfg_file())) || (!
 				<label>顶部广告代码</label>
 				<div class="appcfg-control">
 					<textarea class="appcfg-textarea" name="app_ad_top_code"><?php echo htmlspecialchars($cfg['app_ad_top_code'], ENT_QUOTES); ?></textarea>
-					<p class="appcfg-note">支持 HTML / JS 广告代码，展示在 APP 页面内容顶部，留空则不展示。</p>
+					<p class="appcfg-note">支持 HTML / JS 广告代码，展示在手机 APP 与 TV 页面内容顶部，留空则不展示。TV 广告在独立沙箱框架中运行，不参与遥控器焦点导航。</p>
 				</div>
 			</div>
 			<div class="appcfg-field">
 				<label>底部广告代码</label>
 				<div class="appcfg-control">
 					<textarea class="appcfg-textarea" name="app_ad_bottom_code"><?php echo htmlspecialchars($cfg['app_ad_bottom_code'], ENT_QUOTES); ?></textarea>
-					<p class="appcfg-note">支持 HTML / JS 广告代码，展示在 APP 页面内容底部，留空则不展示。</p>
+					<p class="appcfg-note">支持 HTML / JS 广告代码，展示在手机 APP 与 TV 页面内容底部，留空则不展示。</p>
 				</div>
 			</div>
 			<div class="appcfg-field">
 				<label>播放前广告视频</label>
 				<div class="appcfg-control">
 					<input type="text" class="appcfg-input" name="app_ad_play_video" value="<?php echo htmlspecialchars($cfg['app_ad_play_video'], ENT_QUOTES); ?>" placeholder="https://example.com/ad.mp4" />
-					<p class="appcfg-note">支持 mp4 / m3u8 视频地址，留空则不展示播放前广告。</p>
+					<p class="appcfg-note">支持 mp4 / m3u8 视频地址，留空则不展示；TV 每集播放前展示，广告结束或跳过后才加载正片。</p>
 				</div>
 			</div>
 			<div class="appcfg-field">

@@ -1803,7 +1803,7 @@ function base64decode(str) {
 		var tips = isIOS
 			? (isSafari ? '点击进入 APP，再用 Safari 分享「添加到主屏幕」' : '点击进入 APP，再用浏览器菜单「添加到主屏幕」')
 			: '点击进入 APP，再用浏览器菜单「添加到主屏幕」';
-		var target = app.url ? resolveUrl(app.url) : '/app/';
+		var target = app.url ? resolveUrl(app.url) : '/app/mobile/';
 
 		var box = document.createElement('div');
 		box.id = 'sea-pwa-tip';
@@ -1811,7 +1811,7 @@ function base64decode(str) {
 		box.setAttribute('aria-label', '安装应用');
 		box.style.cursor = 'pointer';
 		box.innerHTML =
-			'<img class="sea-pwa-tip__icon" alt="" src="' + resolveUrl(app.icon || '/app/icons/icon-192.png') + '">' +
+			'<img class="sea-pwa-tip__icon" alt="" src="' + resolveUrl(app.icon || '/app/mobile/icons/icon-192.png') + '">' +
 			'<div class="sea-pwa-tip__text">' +
 			'<strong></strong><span></span>' +
 			'</div>' +

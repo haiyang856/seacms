@@ -1,0 +1,5 @@
+node_modules/
+dist/
+../assets/.tv-build/
+*.log
+.DS_Store

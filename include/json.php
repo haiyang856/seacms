@@ -245,7 +245,7 @@ function api_app_config() {
         'pwa_gap' => '168',
         'name' => '影视大全',
         'url' => '',
-        'icon' => '/app/icons/icon-192.png',
+        'icon' => '/app/mobile/icons/icon-192.png',
         'splash_image' => API_SPLASH_IMAGE,
         'splash_link' => API_SPLASH_LINK,
         'splash_duration' => '5',
