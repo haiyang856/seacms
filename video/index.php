@@ -451,8 +451,98 @@ $password=$row['v_psd'];
 $playerurl='/'.$cfg_cmspath.'/js/player/';
 $playerurl=str_replace('//','/',$playerurl);
 if(!empty($password) AND !in_array($from,$viparr)){
-		if($_POST['password'] !== $password)  {
-		$content = str_replace("{playpage:player}","<!DOCTYPE html><html><head><title>请输入视频播放口令后继续</title></head><body leftmargin='0' topmargin='0'><center><div style='font-size:12px; width:100%;height:100%;'><div style='width:220px; height:50px;text-align:left; margin-top:30px;'>请输入密码后继续：<br /><form action='' method='post'><input style='border:1px solid #3374b4;height:33px;line-height:33px;padding-left:5px' type='password' name='password' /><input style='border:1px solid #3374b4;background:#3374b4;height:33px;width:50px;color:#fff;text-decoration:none;' type='submit' value='播 放' /></form></div></div><br><img style='margin:15px 0 5px 0' src='".$GLOBALS ['cfg_ewm']."' height='100' width='100'><br/>扫描二维码关注微信<br />回复<font color='red'>".$vId."</font>获取播放密码</center></body></html>",$content);
+		$postedPassword = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
+		if(!hash_equals((string)$password, $postedPassword))  {
+		$playPasswordQr = trim((string)$GLOBALS['cfg_ewm']);
+		if ($playPasswordQr !== '') {
+			$playPasswordQr = preg_replace('#^https?:#i', '', $playPasswordQr);
+		}
+		$playPasswordFallbackQr = '/' . ltrim((string)$cfg_cmspath, '/') . 'pic/ewm.png';
+		if ($playPasswordQr === '') {
+			$playPasswordQr = $playPasswordFallbackQr;
+		}
+		$playPasswordFailed = array_key_exists('password', $_POST);
+		$playPasswordVideoId = intval($vId);
+		ob_start();
+		?>
+		<style>
+		.sea-play-password{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:22px;overflow-y:auto;color:#f5f6f8;background:radial-gradient(circle at 50% -10%,rgba(255,138,0,.18),transparent 46%),linear-gradient(135deg,#101114 0%,#1a1b20 52%,#101114 100%);font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;}
+		.sea-play-password *,.sea-play-password *::before,.sea-play-password *::after{box-sizing:border-box;}
+		.sea-play-password__card{display:flex;align-items:center;justify-content:center;gap:30px;width:100%;max-width:600px;margin:auto;padding:26px 30px;border:1px solid rgba(255,255,255,.09);border-radius:20px;background:rgba(27,28,33,.88);box-shadow:0 24px 60px -28px rgba(0,0,0,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
+		.sea-play-password__main{flex:1 1 310px;min-width:0;text-align:center;}
+		.sea-play-password__lock{display:flex;align-items:center;justify-content:center;width:52px;height:52px;margin:0 auto 14px;border:1px solid rgba(255,138,0,.28);border-radius:16px;background:rgba(255,138,0,.12);color:#ffa733;font-size:22px;box-shadow:0 10px 26px -14px rgba(255,138,0,.7);}
+		.sea-play-password__title{margin:0;color:#fff;font-size:21px;font-weight:700;line-height:30px;letter-spacing:.02em;}
+		.sea-play-password__desc{margin:5px 0 0;color:rgba(255,255,255,.58);font-size:13px;line-height:20px;}
+		.sea-play-password__error{margin:12px 0 0;padding:7px 10px;border:1px solid rgba(255,99,99,.25);border-radius:8px;background:rgba(255,72,72,.12);color:#ffaaaa;font-size:12px;line-height:18px;}
+		.sea-play-password__form{display:flex;gap:9px;margin-top:19px;}
+		.sea-play-password__input{flex:1 1 auto;min-width:0;width:100%;height:44px;padding:0 13px;border:1px solid #3b3e46;border-radius:10px;outline:0;background:#111216;color:#fff;font-size:14px;line-height:42px;transition:border-color .18s ease,box-shadow .18s ease;}
+		.sea-play-password__input::placeholder{color:#737783;}
+		.sea-play-password__input:focus{border-color:#ff8a00;box-shadow:0 0 0 3px rgba(255,138,0,.14);}
+		.sea-play-password__submit{flex:0 0 auto;height:44px;padding:0 19px;border:0;border-radius:10px;background:linear-gradient(135deg,#ff9f1a,#ff6a00);color:#fff;font-family:inherit;font-size:14px;font-weight:600;line-height:44px;white-space:nowrap;cursor:pointer;box-shadow:0 10px 24px -12px rgba(255,138,0,.8);transition:filter .18s ease,transform .18s ease;}
+		.sea-play-password__submit:hover{filter:brightness(1.07);}
+		.sea-play-password__submit:active{transform:translateY(1px);}
+		.sea-play-password__submit:focus-visible{outline:2px solid rgba(255,167,51,.65);outline-offset:2px;}
+		.sea-play-password__hint{margin:11px 0 0;color:rgba(255,255,255,.42);font-size:12px;line-height:18px;}
+		.sea-play-password__hint strong{color:#ffa733;font-weight:600;}
+		.sea-play-password__qr{flex:0 0 132px;padding-left:26px;border-left:1px solid rgba(255,255,255,.09);text-align:center;}
+		.sea-play-password__qr img{display:block;width:112px;height:112px;margin:0 auto 9px;padding:5px;border-radius:10px;background:#fff;object-fit:contain;}
+		.sea-play-password__qr p{margin:0;color:rgba(255,255,255,.5);font-size:11px;line-height:18px;}
+		@media (max-width:767px){
+			.sea-play-password{padding:10px;}
+			.sea-play-password__card{max-width:430px;padding:12px;border-radius:14px;gap:12px;}
+			.sea-play-password__main{flex:1 1 auto;}
+			.sea-play-password__qr{display:block;flex:0 0 82px;padding-left:12px;}
+			.sea-play-password__qr img{width:76px;height:76px;margin-bottom:5px;padding:3px;border-radius:7px;}
+			.sea-play-password__qr p{font-size:9px;line-height:14px;}
+			.sea-play-password__lock{display:none;}
+			.sea-play-password__title{font-size:15px;line-height:21px;}
+			.sea-play-password__desc{margin-top:3px;font-size:11px;line-height:16px;}
+			.sea-play-password__error{margin-top:7px;padding:4px 8px;font-size:11px;line-height:16px;}
+			.sea-play-password__form{margin-top:11px;gap:7px;}
+			.sea-play-password__input{height:36px;padding:0 10px;border-radius:8px;font-size:12px;line-height:34px;}
+			.sea-play-password__submit{height:36px;padding:0 12px;border-radius:8px;font-size:12px;line-height:36px;}
+			.sea-play-password__hint{margin-top:8px;font-size:10px;line-height:15px;}
+		}
+		@media (max-width:420px){
+			.sea-play-password__card{gap:9px;padding:10px;}
+			.sea-play-password__qr{flex-basis:68px;padding-left:9px;}
+			.sea-play-password__qr img{width:62px;height:62px;}
+			.sea-play-password__qr p{font-size:8px;line-height:12px;}
+			.sea-play-password__title{font-size:14px;}
+			.sea-play-password__desc{font-size:10px;}
+			.sea-play-password__submit{padding:0 10px;}
+		}
+		@media (prefers-reduced-motion:reduce){
+			.sea-play-password__input,.sea-play-password__submit{transition:none;}
+		}
+		</style>
+		<div class="sea-play-password">
+			<div class="sea-play-password__card">
+				<div class="sea-play-password__main">
+					<div class="sea-play-password__lock" aria-hidden="true"><i class="fa fa-lock"></i></div>
+					<h3 class="sea-play-password__title">本集受播放密码保护</h3>
+					<p class="sea-play-password__desc">请输入播放密码，验证通过后即可观看</p>
+					<?php if ($playPasswordFailed) { ?>
+					<div class="sea-play-password__error" role="alert">密码不正确，请重新输入</div>
+					<?php } ?>
+					<form class="sea-play-password__form" action="" method="post">
+						<input class="sea-play-password__input" type="password" name="password" maxlength="30" autocomplete="off" aria-label="播放密码" placeholder="请输入播放密码" required />
+						<button class="sea-play-password__submit" type="submit">立即播放</button>
+					</form>
+					<p class="sea-play-password__hint">没有密码？请扫码关注公众号，回复影片编号 <strong><?php echo $playPasswordVideoId; ?></strong> 获取</p>
+				</div>
+				<?php if ($playPasswordQr !== '') { ?>
+				<div class="sea-play-password__qr">
+					<img src="<?php echo htmlspecialchars($playPasswordQr, ENT_QUOTES, 'UTF-8'); ?>" width="112" height="112" alt="扫码关注公众号获取播放密码" data-fallback="<?php echo htmlspecialchars($playPasswordFallbackQr, ENT_QUOTES, 'UTF-8'); ?>" onerror="if(this.getAttribute('data-fallback')&&this.src!==this.getAttribute('data-fallback')){this.src=this.getAttribute('data-fallback');this.removeAttribute('data-fallback');}else{this.parentNode.style.display='none';}" />
+					<p>扫码关注公众号<br />回复编号 <?php echo $playPasswordVideoId; ?></p>
+				</div>
+				<?php } ?>
+			</div>
+		</div>
+		<?php
+		$playPasswordHtml = ob_get_clean();
+		$content = str_replace("{playpage:player}", $playPasswordHtml, $content);
+		unset($playPasswordQr, $playPasswordFallbackQr, $playPasswordFailed, $playPasswordVideoId, $playPasswordHtml);
 		}
 	else{
 		if($cfg_runmode==2) $content = str_replace("{playpage:player}","<iframe id='cciframe' scrolling='no' frameborder='0' allowfullscreen></iframe><script>var pn=pn;var forcejx1=forcejx;var forcejx2=\"no\";var forcejx3=forcejx;if(forcejx1!=forcejx2 && contains(unforcejxARR,pn)==false){pn=forcejx3;}else{pn=pn;}document.getElementById(\"cciframe\").width = playerw;document.getElementById(\"cciframe\").height = playerh;document.getElementById(\"cciframe\").src = '{$playerurl}'+ pn + '.html';</script>",$content);
