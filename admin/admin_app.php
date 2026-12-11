@@ -6,7 +6,7 @@ CheckPurview();
 function app_cfg_defaults()
 {
 	return array(
-		'app_open'          => 'on',
+		'app_open'          => 'off',
 		'app_pwa_app'       => 'on',
 		'app_pwa_site'      => 'off',
 		'app_pwa_gap'       => '168',

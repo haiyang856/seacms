@@ -2,7 +2,7 @@
 // 三方登录 SSO 配置（由后台自动生成，请勿手工修改为可执行代码）
 if (!defined('sea_INC')) { exit('Request Error!'); }
 return array (
-  'sso_enable' => 'on',
+  'sso_enable' => 'off',
   'sso_base' => '',
   'sso_auto_register' => 'on',
   'sso_default_gid' => 2,

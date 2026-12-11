@@ -8,7 +8,7 @@ if (!defined('sea_INC')) {
 
 $dist_cfg = array(
     // 总开关与层级开关
-    'enabled' => 1,
+    'enabled' => 0,
     'level1' => 1,
     'level2' => 1,
     'level3' => 1,

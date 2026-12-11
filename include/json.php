@@ -239,7 +239,7 @@ function api_app_config() {
         return $cfg;
     }
     $cfg = [
-        'open' => 'on',
+        'open' => 'off',
         'pwa_app' => 'on',
         'pwa_site' => 'off',
         'pwa_gap' => '168',
