@@ -1,5 +1,5 @@
 var mskin='0';
-var host='http://m.ganga.cc';
+var host='http://m.seacms.net';
 var mhost='http://m.seacms.net';
 
 var SEAURL;
