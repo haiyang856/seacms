@@ -1243,7 +1243,7 @@ body[data-route] .workspace.has-top-ad { padding-top: var(--tv-header); }
 .hero-skeleton .hero-actions { margin-top: 2rem; }
 .hero-skeleton .hero-poster { opacity: .55; }
 
-/* 片库在桌面、1080p 与宽屏上均保持六列，仅小视口在文件末尾降列。 */
+/* 片库在桌面、1080p 与宽屏上均保持六列，小视口同样维持六列。 */
 .library-page .video-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .search-result-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (min-width: 100rem) {
@@ -1256,7 +1256,7 @@ body[data-route] .workspace.has-top-ad { padding-top: var(--tv-header); }
   .source-pill, .topbar-clock, .user-name { display: none; }
   .nav-item { padding: 0 .7rem; }
   .search-page { grid-template-columns: 23rem minmax(0, 1fr); gap: 1.5rem; }
-  .library-page .video-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .library-page .video-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .settings-list { grid-template-columns: 1fr; }
   .cache-setting-row { grid-column: auto; }
 }
