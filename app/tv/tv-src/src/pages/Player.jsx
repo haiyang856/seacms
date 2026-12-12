@@ -158,20 +158,19 @@ export default function Player() {
   const armExit = useCallback(() => {
     exitArmedRef.current = true
     setExitPrompt(true)
-    showToast('再按一次返回键退出播放')
     window.clearTimeout(exitTimer.current)
     exitTimer.current = window.setTimeout(() => {
       exitArmedRef.current = false
       setExitPrompt(false)
     }, 5000)
-  }, [showToast])
+  }, [])
 
   const seekBy = useCallback((delta) => {
     const el = videoRef.current
     if (!el || !Number.isFinite(el.duration)) return
     const trialCap = accessRef.current.needsPurchase ? accessRef.current.trialLimit : 0
     if (trialCap > 0 && el.currentTime >= trialCap) { setPurchaseOpen(true); return }
-    const next = Math.max(0, Math.min(trialCap > 0 ? trialCap : Math.max(0, el.duration - 0.5), el.currentTime + delta))
+    const next = Math.round(Math.max(0, Math.min(trialCap > 0 ? trialCap : Math.max(0, el.duration - 0.5), el.currentTime + delta)))
     el.currentTime = next
     setCurrentTime(next)
     setDuration(el.duration || 0)
@@ -406,10 +405,10 @@ export default function Player() {
   const seek = (value) => {
     const el = videoRef.current
     if (!el || !Number.isFinite(el.duration)) return
-    const requested = Number(value)
+    const requested = Math.round(Number(value))
     const trialCap = accessRef.current.needsPurchase ? accessRef.current.trialLimit : 0
     const next = trialCap > 0 ? Math.min(requested, trialCap) : requested
-    const delta = next - el.currentTime
+    const delta = Math.round(next - el.currentTime)
     el.currentTime = next
     setCurrentTime(el.currentTime)
     if (Math.abs(delta) >= 1) {
@@ -509,9 +508,9 @@ export default function Player() {
     {needsPurchase && trialLimit > 0 && !purchaseOpen ? <TrialCountdown seconds={Math.max(0, trialLimit - currentTime)} /> : null}
     {seekFeedback ? <div className="player-seek-feedback" role="status" aria-live="polite">
       <span className="player-seek-icon"><Icon name={seekFeedback.delta < 0 ? 'left' : 'right'} size={34} /></span>
-      <strong>{seekFeedback.delta < 0 ? '快退' : '快进'} {Math.abs(seekFeedback.delta)} 秒</strong>
+      <strong>{seekFeedback.delta < 0 ? '快退' : '快进'} {Math.abs(Math.round(seekFeedback.delta))} 秒</strong>
       <span>{formatTime(seekFeedback.position)} <i>/</i> {formatTime(seekFeedback.duration)}</span>
-      <em>{seekFeedback.delta < 0 ? '−' : '+'}{Math.abs(seekFeedback.delta)}s</em>
+      <em>{seekFeedback.delta < 0 ? '−' : '+'}{Math.abs(Math.round(seekFeedback.delta))}s</em>
     </div> : null}
     {exitPrompt ? <div className="player-exit-prompt" role="status"><Icon name="left" size={20} />再按一次返回键退出播放</div> : null}
     <header className="player-top" aria-hidden={idle ? 'true' : undefined}>
