@@ -5,6 +5,7 @@ let renderedPath = ''
 let restoreSequence = 0
 
 const HEADER_CLEARANCE = 16
+const FOCUS_SELECTOR = 'a[href], button, input, select, [tabindex="0"]'
 
 export function setPendingFocus(key) {
   pendingKey = key || ''
@@ -19,19 +20,58 @@ function headerHeight() {
   return header ? header.getBoundingClientRect().height : 0
 }
 
-function revealInScrollContainer(element) {
-  const reduce = document.body.classList.contains('reduce-motion') || document.body.classList.contains('low-power')
+function reduceMotion() {
+  return document.body.classList.contains('reduce-motion') || document.body.classList.contains('low-power')
+}
+
+function bottomOverlayHeight() {
+  const workspace = document.querySelector('.workspace')
+  if (!workspace) return 0
+  const value = Number.parseFloat(getComputedStyle(workspace).getPropertyValue('--tv-bottom-ad'))
+  return Number.isFinite(value) ? value : 0
+}
+
+function focusableList(root) {
+  return Array.from(root.querySelectorAll(FOCUS_SELECTOR)).filter((element) => {
+    if (element.disabled || element.tabIndex < 0 || element.type === 'hidden') return false
+    if (element.getAttribute('aria-disabled') === 'true') return false
+    return isVisible(element)
+  })
+}
+
+function horizontalOverlap(a, b) {
+  return Math.min(a.right, b.right) - Math.max(a.left, b.left)
+}
+
+function verticalOverlap(a, b) {
+  return Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+}
+
+function centerOf(rect) {
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+}
+
+function scrollIntoContainer(element) {
+  const rect = element.getBoundingClientRect()
   let node = element.parentElement
   while (node && node !== document.body) {
     const style = getComputedStyle(node)
-    if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight - node.clientHeight > 2) {
-      const rect = element.getBoundingClientRect()
+    const canScrollY = /(auto|scroll)/.test(style.overflowY) && node.scrollHeight - node.clientHeight > 2
+    const canScrollX = /(auto|scroll)/.test(style.overflowX) && node.scrollWidth - node.clientWidth > 2
+    if (canScrollY || canScrollX) {
       const box = node.getBoundingClientRect()
       const pad = 14
-      let delta = 0
-      if (rect.top < box.top + pad) delta = rect.top - box.top - pad
-      else if (rect.bottom > box.bottom - pad) delta = rect.bottom - box.bottom + pad
-      if (delta) node.scrollBy({ top: delta, behavior: reduce ? 'auto' : 'smooth' })
+      let top = 0
+      let left = 0
+      if (canScrollY) {
+        if (rect.top < box.top + pad) top = rect.top - box.top - pad
+        else if (rect.bottom > box.bottom - pad) top = rect.bottom - box.bottom + pad
+      }
+      if (canScrollX) {
+        if (rect.left < box.left + pad) left = rect.left - box.left - pad
+        else if (rect.right > box.right - pad) left = rect.right - box.right + pad
+      }
+      if (top || left) node.scrollBy({ top, left, behavior: reduceMotion() ? 'auto' : 'smooth' })
       return
     }
     node = node.parentElement
@@ -40,21 +80,20 @@ function revealInScrollContainer(element) {
 
 export function revealFocusedElement(element, smooth = false) {
   if (!element || element.closest('.tv-header')) return
-  revealInScrollContainer(element)
+  scrollIntoContainer(element)
   const rect = element.getBoundingClientRect()
   if (rect.width < 2 || rect.height < 2) return
   const topBound = headerHeight() + HEADER_CLEARANCE
-  const bottomBound = window.innerHeight - 28
+  const bottomBound = window.innerHeight - 28 - bottomOverlayHeight()
   let delta = 0
   if (rect.top < topBound) delta = rect.top - topBound
   else if (rect.bottom > bottomBound) delta = rect.bottom - bottomBound
   if (delta) {
-    const reduce = document.body.classList.contains('reduce-motion') || document.body.classList.contains('low-power')
     const root = document.documentElement
     const previousBehavior = root.style.scrollBehavior
     // behavior:auto 仍可能继承 html 的 smooth，旧 WebView 上会出现定位滞后。
     root.style.scrollBehavior = 'auto'
-    window.scrollBy({ top: delta, behavior: smooth && !reduce ? 'smooth' : 'auto' })
+    window.scrollBy({ top: delta, behavior: smooth && !reduceMotion() ? 'smooth' : 'auto' })
     root.style.scrollBehavior = previousBehavior
   }
 }
@@ -98,7 +137,7 @@ export function restorePageFocus(path, fallback, preferFallback = false) {
       return
     }
     const main = document.querySelector('#view')
-    const first = [...(main?.querySelectorAll('a[href], button:not([disabled]), input') || [])].find(isVisible)
+    const first = focusableList(main || document)[0]
     if (first) {
       const scrollX = window.scrollX
       const scrollY = window.scrollY
@@ -123,6 +162,7 @@ export function getCurrentFocusPath() {
 
 export function isVisible(element) {
   if (!element || element.disabled || element.hidden) return false
+  if (element.getAttribute?.('aria-disabled') === 'true') return false
   if (element.closest('[hidden]')) return false
   let node = element
   while (node && node.nodeType === 1) {
@@ -134,62 +174,104 @@ export function isVisible(element) {
   return rect.width > 2 && rect.height > 2
 }
 
+function gridParent(element) {
+  let node = element.parentElement
+  while (node && node !== document.body) {
+    if (getComputedStyle(node).display === 'grid') return node
+    node = node.parentElement
+  }
+  return null
+}
+
+// 网格中左右到头时，切换到相邻行的首项/末项，符合电视网格浏览习惯。
+function wrapInGrid(active, direction, candidates) {
+  const grid = gridParent(active)
+  if (!grid) return null
+  const items = candidates.filter((item) => grid.contains(item))
+  if (!items.length) return null
+  const rows = []
+  items.forEach((item) => {
+    const rect = item.getBoundingClientRect()
+    const row = rows.find((entry) => Math.abs(entry.top - rect.top) <= 8)
+    if (row) row.items.push({ item, rect })
+    else rows.push({ top: rect.top, items: [{ item, rect }] })
+  })
+  rows.sort((a, b) => a.top - b.top)
+  rows.forEach((row) => row.items.sort((a, b) => a.rect.left - b.rect.left))
+  // 单列布局（例如设置页）左右键不跨行，避免与上下键语义冲突。
+  if (rows.reduce((max, row) => Math.max(max, row.items.length), 0) < 2) return null
+  const activeRow = rows.findIndex((row) => row.items.some((entry) => entry.item === active))
+  if (activeRow < 0) return null
+  const targetRow = rows[activeRow + (direction === 'right' ? 1 : -1)]
+  if (!targetRow) return null
+  return direction === 'right' ? targetRow.items[0].item : targetRow.items[targetRow.items.length - 1].item
+}
+
 export function moveFocus(direction) {
   const modal = document.querySelector('.modal-backdrop')
   const root = modal || document
-  const selector = 'a[href], button, input, select, [tabindex="0"]'
-  const candidates = Array.from(root.querySelectorAll(selector)).filter((element) => {
-    if (element.disabled || element.tabIndex < 0 || element.type === 'hidden') return false
-    return isVisible(element)
-  })
+  const candidates = focusableList(root)
   if (!candidates.length) return
   const active = document.activeElement
-  if (!active || !active.matches(selector) || !isVisible(active)) {
+  if (!active || !active.matches(FOCUS_SELECTOR) || !isVisible(active)) {
     // 焦点丢失时优先回到当前页面内容区，避免跳回顶部导航。
-    const view = modal || document.querySelector('#view')
-    const first = [...(view?.querySelectorAll(selector) || [])].find(isVisible) || candidates[0]
+    const scope = modal || document.querySelector('#view') || document
+    const first = (scope === document ? candidates : focusableList(scope))[0] || candidates[0]
     first.focus({ preventScroll: true })
     revealFocusedElement(first)
     return
   }
   const from = active.getBoundingClientRect()
-  const fromCenter = { x: from.left + from.width / 2, y: from.top + from.height / 2 }
+  const fromCenter = centerOf(from)
+  const vertical = direction === 'up' || direction === 'down'
   let best = null
   let bestScore = Infinity
   candidates.forEach((candidate) => {
     if (candidate === active) return
     const rect = candidate.getBoundingClientRect()
-    const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    const center = centerOf(rect)
     let main
     let cross
+    let overlapRatio
     if (direction === 'right') {
       main = center.x - fromCenter.x
+      if (main <= 6) return
+      // 左右移动只在同一视觉横带内进行，避免跳到顶部导航等无关区域。
+      if (verticalOverlap(from, rect) <= 0) return
       cross = Math.abs(center.y - fromCenter.y)
-      if (main <= 8) return
+      overlapRatio = verticalOverlap(from, rect) / Math.max(1, Math.min(from.height, rect.height))
     } else if (direction === 'left') {
       main = fromCenter.x - center.x
+      if (main <= 6) return
+      if (verticalOverlap(from, rect) <= 0) return
       cross = Math.abs(center.y - fromCenter.y)
-      if (main <= 8) return
+      overlapRatio = verticalOverlap(from, rect) / Math.max(1, Math.min(from.height, rect.height))
     } else if (direction === 'down') {
       main = center.y - fromCenter.y
+      if (main <= 6) return
       cross = Math.abs(center.x - fromCenter.x)
-      if (main <= 8) return
+      overlapRatio = horizontalOverlap(from, rect) / Math.max(1, Math.min(from.width, rect.width))
     } else {
       main = fromCenter.y - center.y
+      if (main <= 6) return
       cross = Math.abs(center.x - fromCenter.x)
-      if (main <= 8) return
+      overlapRatio = horizontalOverlap(from, rect) / Math.max(1, Math.min(from.width, rect.width))
     }
-    const score = main + cross * (direction === 'left' || direction === 'right' ? 2.1 : 1.5)
+    // 同列/同行（有重叠）时几乎只按主轴距离排序，避免网格里斜跳；
+    // 无重叠时加大横向偏移惩罚，优先保持视线方向。
+    const crossWeight = overlapRatio >= 0.35 ? 0.5 : 3.2
+    const score = main + cross * crossWeight
     if (score < bestScore) { bestScore = score; best = candidate }
   })
+  if (!best && !vertical) best = wrapInGrid(active, direction, candidates)
   if (!best) return
   best.focus({ preventScroll: true })
   if (best.closest('.tv-header') && direction === 'up') {
-    const root = document.documentElement
-    const previousBehavior = root.style.scrollBehavior
-    root.style.scrollBehavior = 'auto'
+    const rootEl = document.documentElement
+    const previousBehavior = rootEl.style.scrollBehavior
+    rootEl.style.scrollBehavior = 'auto'
     window.scrollTo(0, 0)
-    root.style.scrollBehavior = previousBehavior
+    rootEl.style.scrollBehavior = previousBehavior
   } else {
     revealFocusedElement(best)
   }
