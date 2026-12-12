@@ -165,10 +165,39 @@ export function clearApiCache() {
   cache.clear()
 }
 
+function siteRootUrl() {
+  // 手机端默认位于 /app/mobile/，据此兼容站点部署在子目录的情况。
+  const marker = '/app/mobile/'
+  const pathname = window.location.pathname
+  const index = pathname.indexOf(marker)
+  if (index >= 0) return `${window.location.origin}${pathname.slice(0, index + 1)}`
+  return new URL('../../', document.baseURI).toString()
+}
+
 export function resolveAsset(path) {
   if (!path) return ''
-  if (/^https?:\/\//i.test(path)) return path
-  if (path.startsWith('//')) return `https:${path}`
-  if (path.startsWith('/')) return path
-  return `/${path.replace(/^\.\//, '')}`
+  let value = String(path).trim()
+  if (!value) return ''
+  if (value.startsWith('data:') || value.startsWith('blob:')) return value
+  if (value.startsWith('//')) value = `${window.location.protocol}${value}`
+  if (/^https?:\/\//i.test(value)) return value
+  // 以 / 开头的地址遵循 Web 根目录；uploads/... 等相对地址按 CMS 根目录解析。
+  if (value.startsWith('/')) return new URL(value, window.location.origin).toString()
+  return new URL(value.replace(/^\.\//, ''), siteRootUrl()).toString()
+}
+
+export function proxyImageUrl(path) {
+  const source = resolveAsset(path)
+  let parsed
+  try {
+    parsed = new URL(source)
+  } catch (err) {
+    return source
+  }
+  if (!/^https?:$/i.test(parsed.protocol) || parsed.origin === window.location.origin) return source
+  const endpoint = new URL('app/tv/image.php', siteRootUrl())
+  endpoint.searchParams.set('url', source)
+  endpoint.searchParams.set('fallback', '1')
+  endpoint.searchParams.set('v', '2')
+  return endpoint.toString()
 }

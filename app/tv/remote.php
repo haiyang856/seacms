@@ -1,6 +1,6 @@
 <?php
 /**
- * 幕境 TV 手机输入适配接口。
+ * TV 手机输入适配接口。
  * 支持一次性搜索指令、登录与注册资料中继；不修改 CMS 或数据库结构。
  */
 declare(strict_types=1);
@@ -156,6 +156,19 @@ $isTv = hash_equals((string)($data['tv_token_hash'] ?? ''), hash('sha256', $toke
 $isPhone = hash_equals((string)($data['phone_token_hash'] ?? ''), hash('sha256', $token));
 if (!$isTv && !$isPhone) remoteRespond(403, '配对凭证无效');
 $scope = (string)($data['scope'] ?? 'search');
+$remoteRoot = dirname(__DIR__, 2);
+$remoteAppName = '';
+if (is_file($remoteRoot . '/data/admin/app.php')) {
+    $app_name = '';
+    include $remoteRoot . '/data/admin/app.php';
+    $remoteAppName = trim((string)$app_name);
+}
+if ($remoteAppName === '' && is_file($remoteRoot . '/data/config.cache.inc.php')) {
+    $cfg_webname = '';
+    include $remoteRoot . '/data/config.cache.inc.php';
+    $remoteAppName = trim((string)$cfg_webname);
+}
+if ($remoteAppName === '') $remoteAppName = '本站';
 
 if ($action === 'captcha' && $method === 'GET') {
     if ($scope !== 'auth') remoteRespond(404, '验证码不可用');
@@ -183,7 +196,8 @@ if ($action === 'status' && $method === 'GET') {
             'sent' => !empty($data['command']),
             'result' => $result,
             'dist_enabled' => !empty($data['dist_enabled']),
-            'captcha_enabled' => !empty($data['captcha_enabled'])
+            'captcha_enabled' => !empty($data['captcha_enabled']),
+            'brand_name' => $remoteAppName
         ]);
     }
     if (!$isTv) remoteRespond(403, '仅电视端可读取指令');

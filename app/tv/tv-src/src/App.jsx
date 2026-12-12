@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { HashRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { HashRouter, Link, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { AppProvider, useApp } from './context/AppContext'
 import Icon from './components/Icon'
 import Home from './pages/Home'
@@ -10,14 +10,19 @@ import Detail from './pages/Detail'
 import Player from './pages/Player'
 import Mine from './pages/Mine'
 import Settings from './pages/Settings'
-import { moveFocus, rememberFocus, restorePageFocus, setCurrentFocusPath } from './utils/focus'
+import MemberCenter from './pages/MemberCenter'
+import MemberAvatar from './components/MemberAvatar'
+import { focusByKey, moveFocus, rememberFocus, restorePageFocus, setCurrentFocusPath, setPendingFocus } from './utils/focus'
+import { goBack, leavePlayer, previousRoute, recordRoute } from './utils/navigation'
 import { resolveAsset } from './api/client'
 import { AppCodeAd, AppSplash } from './components/Promotions'
+import './styles-member.css'
 
 const META = {
-  home: ['MUJING CINEMA', '为你精选'], library: ['EXPLORE', '片库'], rank: ['TOP CHARTS', '榜单'],
+  home: ['FEATURED CINEMA', '为你精选'], library: ['EXPLORE', '片库'], rank: ['TOP CHARTS', '榜单'],
   search: ['FIND A STORY', '搜索'], mine: ['MY SPACE', '我的'], settings: ['PREFERENCES', '设置'],
-  detail: ['FILM DETAILS', '影片详情'], player: ['NOW PLAYING', '正在播放']
+  detail: ['FILM DETAILS', '影片详情'], player: ['NOW PLAYING', '正在播放'],
+  'member-center': ['MEMBERSHIP', '会员与充值']
 }
 const NAV = [
   ['home', '首页', 'home', '/'], ['search', '搜索', 'search', '/search'],
@@ -33,18 +38,35 @@ function parseRoute(pathname) {
   return { name: META[parts[0]] ? parts[0] : 'notfound', key: pathname }
 }
 
+function TopClock() {
+  const [clock, setClock] = useState('--:--')
+  useEffect(() => {
+    const update = () => {
+      const now = new Date()
+      setClock(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`)
+    }
+    update()
+    const timer = setInterval(update, 30000)
+    return () => clearInterval(timer)
+  }, [])
+  return <span className="topbar-clock">{clock}</span>
+}
+
 function Chrome() {
   const location = useLocation()
   const navigate = useNavigate()
+  const navigationType = useNavigationType()
   const route = parseRoute(location.pathname)
-  const { site, member, toast, appConfig, appDisabled, retrySite } = useApp()
-  const [clock, setClock] = useState('--:--')
+  const { site, member, toast, appConfig, appDisabled, retrySite, brandName } = useApp()
   const [splashVisible, setSplashVisible] = useState(false)
   const [splashChecked, setSplashChecked] = useState(false)
   const [bottomAdHeight, setBottomAdHeight] = useState(0)
+  const memberRef = useRef(member)
+  memberRef.current = member
   const lastPath = useRef('')
   const scrollMemory = useRef(new Map())
   const isPlayer = route.name === 'player'
+  const activeNav = route.name === 'detail' ? 'library' : route.name
 
   useEffect(() => {
     if (!appConfig || splashChecked || route.name !== 'home') return
@@ -61,25 +83,16 @@ function Chrome() {
   }, [appConfig, splashChecked, route.name])
 
   useEffect(() => {
-    const update = () => {
-      const now = new Date()
-      setClock(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`)
-    }
-    update()
-    const timer = setInterval(update, 30000)
-    return () => clearInterval(timer)
-  }, [])
-
-  useEffect(() => {
     document.body.dataset.route = route.name
-    document.title = `${META[route.name]?.[1] || '页面不存在'} · ${appConfig?.name || site?.site_name || '幕境 TV'}`
     const previous = lastPath.current
     if (previous && previous !== location.pathname) {
       const rails = {}
       document.querySelectorAll('[data-rail]').forEach((rail) => { rails[rail.dataset.rail] = rail.scrollLeft })
       scrollMemory.current.set(previous, { y: window.scrollY, rails })
     }
-    const saved = scrollMemory.current.get(location.pathname)
+    recordRoute(location.pathname + location.search, navigationType)
+    const isPop = navigationType === 'POP'
+    const saved = isPop && route.name !== 'detail' ? scrollMemory.current.get(location.pathname) : null
     window.scrollTo(0, saved?.y || 0)
     if (saved?.rails) requestAnimationFrame(() => {
       document.querySelectorAll('[data-rail]').forEach((rail) => {
@@ -87,10 +100,17 @@ function Chrome() {
       })
     })
     setCurrentFocusPath(location.pathname)
-    const fallback = route.name === 'home' ? 'hero-play' : route.name === 'library' ? 'filter-type-0' : route.name === 'rank' ? 'rank-hot' : route.name === 'search' ? 'search-input' : route.name === 'mine' ? 'mine-library' : route.name === 'settings' ? 'setting-autoRotate' : route.name === 'detail' ? 'detail-play' : route.name === 'player' ? 'player-range' : ''
-    restorePageFocus(location.pathname, fallback)
+    const fallback = route.name === 'home' ? 'hero-play' : route.name === 'library' ? 'filter-type-0' : route.name === 'rank' ? 'rank-hot' : route.name === 'search' ? 'search-remote' : route.name === 'mine' ? (member ? 'mine-library' : 'login-button') : route.name === 'settings' ? 'setting-autoRotate' : route.name === 'member-center' ? 'member-tab-vip' : route.name === 'detail' ? 'detail-play' : route.name === 'player' ? 'player-range' : ''
+    const forceDefault = route.name === 'detail' || (route.name === 'mine' && !memberRef.current)
+    restorePageFocus(location.pathname, fallback, forceDefault)
     lastPath.current = location.pathname
-  }, [location.pathname, location.search, route.name, site?.site_name, appConfig?.name]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [location.pathname, location.search, route.name]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    document.title = `${META[route.name]?.[1] || '页面不存在'} · ${brandName} TV`
+    const description = document.querySelector('meta[name="description"]')
+    if (description) description.setAttribute('content', `${brandName} TV，大屏影视客户端，支持遥控器导航、搜索、收藏、选集与本机续播。`)
+  }, [route.name, brandName])
 
   useEffect(() => {
     const onFocus = (event) => {
@@ -114,23 +134,48 @@ function Chrome() {
       }
       if (['Escape', 'GoBack', 'BrowserBack', 'MediaBack'].includes(event.key) || (event.key === 'Backspace' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName))) {
         event.preventDefault()
+        if (event.repeat) return
         if (document.querySelector('.modal-backdrop')) {
           document.querySelector('[data-modal-close]')?.click()
-        } else if (route.name === 'player') {
-          navigate(`/detail/${route.id}`)
-        } else if (window.history.length > 1 && route.name !== 'home') {
-          navigate(-1)
-        } else navigate('/')
+          return
+        }
+        if (route.name === 'player') {
+          // 播放器自行决定“首次隐藏控制栏、再次退出”，避免与全局返回叠加。
+          const notHandled = window.dispatchEvent(new CustomEvent('tv:player-back', { cancelable: true }))
+          if (!notHandled) return
+          leavePlayer(navigate, route.id)
+          return
+        }
+        if (route.name === 'home') {
+          if (window.scrollY > 8) {
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+            focusByKey('hero-play')
+          } else {
+            focusByKey('nav-home')
+          }
+          return
+        }
+        if (route.name === 'detail' && previousRoute().startsWith('/play/')) navigate('/library', { replace: true })
+        else goBack(navigate, '/')
         return
       }
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target?.tagName) && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
-        if (route.name === 'player' && !document.querySelector('.modal-backdrop')) {
-          if (event.key === 'ArrowDown' && document.activeElement?.id === 'player-range') return
-          if (['ArrowLeft', 'ArrowRight'].includes(event.key) && document.activeElement?.id === 'player-range') return
+        if (route.name === 'player' && !document.querySelector('.modal-backdrop')) return
+        const direction = event.key.replace('Arrow', '').toLowerCase()
+        const activeNavItem = document.activeElement?.closest?.('.main-nav .nav-item')
+        if (activeNavItem && (direction === 'left' || direction === 'right')) {
+          const items = [...document.querySelectorAll('.main-nav .nav-item')]
+          const index = items.indexOf(activeNavItem)
+          const next = items[index + (direction === 'left' ? -1 : 1)]
+          if (next) {
+            event.preventDefault()
+            next.focus({ preventScroll: true })
+            return
+          }
         }
         event.preventDefault()
-        moveFocus(event.key.replace('Arrow', '').toLowerCase())
+        moveFocus(direction)
       }
     }
     const onPointer = () => document.body.classList.remove('using-keys')
@@ -142,20 +187,19 @@ function Chrome() {
       document.removeEventListener('keydown', onKey)
       document.removeEventListener('pointerdown', onPointer)
     }
-  }, [location.pathname, route.name, route.id, navigate])
+  }, [location.pathname, route.name, route.id, activeNav, navigate])
 
-  const activeNav = route.name === 'detail' ? 'library' : route.name
   if (appDisabled) return <div className="tv-app-disabled" role="alert">
     {appConfig?.icon ? <img src={resolveAsset(appConfig.icon)} alt="" /> : <span className="disabled-brand"><Icon name="brand" size={44} /></span>}
-    <h1>{appConfig?.name || '影视大全'}暂未开放</h1>
+    <h1>{brandName} TV 暂未开放</h1>
     <p>管理员已关闭 APP / TV 服务，请稍后再试或联系站点管理员。</p>
     <button className="btn btn-primary focusable" type="button" onClick={retrySite} autoFocus>重新检查</button>
   </div>
   return <>
     {!isPlayer ? <header className="tv-header">
-      <Link className="brand" to="/" aria-label={`${appConfig?.name || '幕境'}首页`} data-focus-key="brand"><span className="brand-mark">{appConfig?.icon ? <img className="brand-app-icon" src={resolveAsset(appConfig.icon)} alt="" /> : <Icon name="brand" size={32} />}</span><span className="brand-name">{appConfig?.name || '幕境'}<span>TV</span></span></Link>
-      <nav className="main-nav" aria-label="主导航">{[...NAV, ['settings', '设置', 'settings', '/settings']].map(([name, label, icon, to]) => <Link key={name} className={`nav-item${activeNav === name ? ' is-active' : ''}`} to={to} data-nav={name} data-focus-key={`nav-${name}`} aria-current={activeNav === name ? 'page' : undefined}><span className="nav-icon"><Icon name={icon} size={23} /></span><span>{label}</span></Link>)}</nav>
-      <div className="tv-header-tools"><span className="source-pill"><i />{site ? '已连接' : '连接中'}</span><span className="topbar-clock">{clock}</span><Link className="topbar-user focusable" to="/mine" data-focus-key="topbar-user"><span className="user-avatar">{member?.username?.slice(0, 1).toUpperCase() || 'T'}</span><span className="user-name">{member?.username || '访客'}</span></Link></div>
+      <div className="brand" aria-label={`${brandName} TV`}><span className="brand-mark">{appConfig?.icon ? <img className="brand-app-icon" src={resolveAsset(appConfig.icon)} alt="" /> : <Icon name="brand" size={32} />}</span><span className="brand-name">{brandName}<span>TV</span></span></div>
+      <nav className="main-nav" aria-label="主导航">{[...NAV, ['settings', '设置', 'settings', '/settings']].map(([name, label, icon, to]) => <Link key={name} className={`nav-item${activeNav === name ? ' is-active' : ''}`} to={to} data-nav={name} data-focus-key={`nav-${name}`} onClick={() => { if (location.pathname !== to) setPendingFocus(`nav-${name}`) }} aria-current={activeNav === name ? 'page' : undefined}><span className="nav-icon"><Icon name={icon} size={23} /></span><span>{label}</span></Link>)}</nav>
+      <div className="tv-header-tools"><span className="source-pill"><i />{site ? '已连接' : '连接中'}</span><TopClock /><Link className="topbar-user focusable" to="/mine" data-focus-key="topbar-user"><MemberAvatar member={member} className="user-avatar" /><span className="user-name">{member?.username || '访客'}</span></Link></div>
     </header> : null}
     {!isPlayer ? <div className={`workspace${appConfig?.ads?.top?.code ? ' has-top-ad' : ''}`} style={{ '--tv-bottom-ad': `${bottomAdHeight}px` }}>
       <AppCodeAd code={appConfig?.ads?.top?.code} position="top" />
@@ -169,13 +213,14 @@ function Chrome() {
           <Route path="/play/:id/:source/:episode" element={<Player />} />
           <Route path="/mine" element={<Mine />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="*" element={<div className="page-container"><div className="empty-state"><span className="empty-icon"><Icon name="film" size={34} /></span><h2>页面不存在</h2><p>请从左侧导航返回首页或片库。</p><Link className="btn btn-primary" to="/">返回首页</Link></div></div>} />
+          <Route path="/member-center" element={<MemberCenter />} />
+          <Route path="*" element={<div className="page-container"><div className="empty-state"><span className="empty-icon"><Icon name="film" size={34} /></span><h2>页面不存在</h2><p>请通过顶部导航返回首页或片库，也可以直接回到首页继续浏览。</p><Link className="btn btn-primary focusable" to="/" data-focus-key="notfound-home">返回首页</Link></div></div>} />
         </Routes>
       </main>
       <AppCodeAd code={appConfig?.ads?.bottom?.code} position="bottom" onHeight={setBottomAdHeight} />
     </div> : <main id="view"><Routes><Route path="/play/:id/:source/:episode" element={<Player />} /><Route path="*" element={<Player />} /></Routes></main>}
     <div className={`toast${toast ? ' is-visible' : ''}`} role="status" aria-live="polite" style={bottomAdHeight ? { bottom: `calc(2.4rem + ${bottomAdHeight}px)` } : undefined}>{toast}</div>
-    {splashVisible && appConfig?.splash?.image ? <AppSplash splash={appConfig.splash} appName={appConfig.name} onClose={() => setSplashVisible(false)} /> : null}
+    {splashVisible && appConfig?.splash?.image ? <AppSplash splash={appConfig.splash} appName={brandName} onClose={() => setSplashVisible(false)} /> : null}
   </>
 }
 

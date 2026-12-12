@@ -4,10 +4,13 @@ import { apiGet, apiPost } from '../api/client'
 import { useInfiniteScroll, useRemote, useVideoFeed } from '../api/hooks'
 import { BackIcon, HeartIcon, PlayIcon, StarIcon } from '../components/Icons'
 import PosterCard from '../components/PosterCard'
+import SafeImage from '../components/SafeImage'
 import LoadState from '../components/LoadState'
-import { addHistory } from '../utils/storage'
+import { EpisodeGateBadge } from '../components/PlaybackGate'
+import { addHistory, getHistory } from '../utils/storage'
 import { parsePlaySources, firstPlayable } from '../utils/play'
-import { hitText, posterUrl, scoreText, stripHtml } from '../utils/format'
+import { useVideoAccess } from '../utils/access'
+import { hitText, scoreText, stripHtml } from '../utils/format'
 
 function normalize(data, id) {
   if (!data) return null
@@ -52,6 +55,43 @@ export default function Detail() {
   const sources = useMemo(() => parsePlaySources(video && video.playdata), [video])
   const episodes = (sources[sourceIndex] && sources[sourceIndex].episodes) || []
   const playable = firstPlayable(sources)
+  const { access } = useVideoAccess(id, data)
+  const history = getHistory().find((one) => String(one.id) === String(id)) || null
+  const historySi = Math.max(0, Number(history && history.si) || 0)
+  const historyEi = Math.max(0, Number(history && history.ei) || 0)
+  const hasHistoryEpisode = Boolean(
+    history &&
+      history.si !== undefined &&
+      history.ei !== undefined &&
+      sources[historySi] &&
+      sources[historySi].episodes[historyEi]
+  )
+  const historyPosition = Math.max(0, Number(history && history.position) || 0)
+  const historyDuration = Math.max(0, Number(history && history.duration) || 0)
+  const validResume = Boolean(
+    history &&
+      hasHistoryEpisode &&
+      historyPosition > 5 &&
+      (!historyDuration || historyPosition < historyDuration * 0.94)
+  )
+  const historyEpisodeName =
+    (history && history.epName) ||
+    (sources[historySi] && sources[historySi].episodes[historyEi]?.name) ||
+    `第${historyEi + 1}集`
+  const resumeSi = hasHistoryEpisode ? historySi : 0
+  const resumeEi = hasHistoryEpisode ? historyEi : 0
+  const nearEnded = Boolean(history && hasHistoryEpisode && historyPosition > 5 && !validResume)
+  const hasResumableHistory = validResume || nearEnded
+  const mainPlaySi = hasResumableHistory ? resumeSi : sourceIndex
+  const mainPlayEi = hasResumableHistory ? resumeEi : 0
+  const mainPlayRestart = nearEnded
+  const mainPlayLabel = validResume
+    ? `继续观看·${historyEpisodeName}`
+    : nearEnded
+      ? `重新观看·${historyEpisodeName}`
+      : playable && episodes[0] && episodes[0].name
+        ? `播放${episodes[0].name}`
+        : '播放'
 
   const episodeList = useMemo(() => {
     const list = episodes.map((episode, index) => ({ episode, index }))
@@ -94,12 +134,14 @@ export default function Detail() {
     }
   }, [video && video.id])
 
-  const goPlay = (si = sourceIndex, ei = 0) => {
+  const goPlay = (si = sourceIndex, ei = 0, restart = false) => {
     if (!sources.length) {
       navigate(`/play/${id}`)
       return
     }
-    navigate(`/play/${id}?s=${si}&e=${ei}`)
+    navigate(`/play/${id}?s=${si}&e=${ei}`, {
+      state: restart ? { restart: true } : undefined
+    })
   }
 
   const toggleFavorite = async () => {
@@ -140,7 +182,7 @@ export default function Detail() {
   return (
     <div className="page page--detail">
       <div className="detail__backdrop">
-        {video && video.pic ? <img src={posterUrl(video)} alt="" /> : <span />}
+        {video && video.pic ? <SafeImage src={video.pic} alt="" /> : <span />}
       </div>
       <header className="detail__nav">
         <button type="button" className="icon-btn icon-btn--dark" onClick={() => navigate(-1)} aria-label="返回">
@@ -155,7 +197,7 @@ export default function Detail() {
           <div className="detail__body">
             <section className="detail__hero">
               <div className="detail__poster">
-                {video.pic ? <img src={posterUrl(video)} alt={video.name} /> : <span className="detail__poster-fallback" />}
+                {video.pic ? <SafeImage src={video.pic} alt={video.name} /> : <span className="detail__poster-fallback" />}
                 {scoreText(video.score) ? (
                   <span className="detail__poster-score">
                     <StarIcon size={10} />
@@ -184,9 +226,13 @@ export default function Detail() {
             </section>
 
             <div className="detail__actions">
-              <button type="button" className="btn btn--primary btn--wide" onClick={() => goPlay()}>
+              <button
+                type="button"
+                className="btn btn--primary btn--wide"
+                onClick={() => goPlay(mainPlaySi, mainPlayEi, mainPlayRestart)}
+              >
                 <PlayIcon size={14} />
-                {playable ? `播放${episodes[0] && episodes[0].name ? episodes[0].name : ''}` : '播放'}
+                <span className="m-ellipsis">{mainPlayLabel}</span>
               </button>
               <button
                 type="button"
@@ -260,7 +306,8 @@ export default function Detail() {
                       className="episode"
                       onClick={() => goPlay(sourceIndex, index)}
                     >
-                      {episode.name || `第${index + 1}集`}
+                      <span className="episode__name">{episode.name || `第${index + 1}集`}</span>
+                      <EpisodeGateBadge access={access} sourceIndex={sourceIndex} episodeIndex={episode.index ?? index} />
                     </button>
                   ))}
                 </div>

@@ -7,7 +7,9 @@ import PosterCard from '../components/PosterCard'
 import RemotePairing from '../components/RemotePairing'
 import Icon from '../components/Icon'
 import { EmptyState, ErrorState } from '../components/States'
-import { setPendingFocus } from '../utils/focus'
+import { focusByKey, setPendingFocus } from '../utils/focus'
+
+const BOTTOM_KEYS = ['key-space', 'key-backspace', 'key-clear']
 
 const rows = [
   ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
@@ -41,7 +43,7 @@ export default function Search() {
     setValue(next)
     setKeyword(next)
     addSearch(next)
-    setPendingFocus('search-input')
+    setPendingFocus(document.activeElement?.dataset?.focusKey || 'search-input')
     setParams({ q: next })
   }
 
@@ -60,11 +62,27 @@ export default function Search() {
     const next = `${value.slice(0, start)}${key === ' ' ? ' ' : key}${value.slice(end)}`.slice(0, 40)
     setValue(next)
     requestAnimationFrame(() => {
-      input?.focus({ preventScroll: true })
+      // 保留屏幕字母键焦点，遥控器可连续输入；仅同步输入框光标位置。
       const pos = Math.min(start + key.length, next.length)
-      input?.setSelectionRange(pos, pos)
+      try { input?.setSelectionRange(pos, pos) } catch (error) { /* 输入框未聚焦时忽略 */ }
     })
   }
+
+  useEffect(() => {
+    const onBottomKey = (event) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+      const active = document.activeElement?.dataset?.focusKey
+      const index = BOTTOM_KEYS.indexOf(active)
+      if (index < 0) return
+      const next = index + (event.key === 'ArrowRight' ? 1 : -1)
+      if (next < 0 || next >= BOTTOM_KEYS.length) return
+      event.preventDefault()
+      event.stopPropagation()
+      focusByKey(BOTTOM_KEYS[next])
+    }
+    document.addEventListener('keydown', onBottomKey, true)
+    return () => document.removeEventListener('keydown', onBottomKey, true)
+  }, [])
 
   const receiveRemote = (word) => {
     setRemoteOpen(false)
@@ -83,35 +101,30 @@ export default function Search() {
         <h1>搜索影片</h1>
         <p>中文 / 全拼 / 首字母</p>
       </div>
+      <button className="remote-entry remote-entry--top focusable" type="button" onClick={() => setRemoteOpen(true)} data-focus-key="search-remote">
+        <span className="remote-entry-icon"><Icon name="grid" size={23} /></span>
+        <span><strong>手机扫码输入</strong><small>用手机输入中文，发送到电视</small></span>
+        <Icon name="right" size={18} />
+      </button>
       <form className="search-box" onSubmit={(event) => { event.preventDefault(); submit() }} role="search">
         <span className="search-icon"><SearchGlyph /></span>
         <label className="sr-only" htmlFor="search-input">搜索影片、演员、导演、全拼或首字母</label>
-        <input ref={inputRef} id="search-input" className="focusable" type="search" autoComplete="off" placeholder="如 lldq / 流浪地球" value={value} onChange={(event) => setValue(event.target.value)} data-focus-key="search-input" />
+        <input ref={inputRef} id="search-input" className="focusable" type="search" autoComplete="off" placeholder="输入片名、演员或导演" value={value} onChange={(event) => setValue(event.target.value)} data-focus-key="search-input" />
         {value ? <button className="search-clear focusable" type="button" onClick={clear} data-focus-key="search-clear" aria-label="清空搜索">×</button> : null}
       </form>
       <button className="search-submit focusable" type="button" onClick={() => submit()} data-focus-key="search-submit"><Icon name="search" size={19} />搜索</button>
 
       <div className="search-keyboard" aria-label="屏幕拼音键盘">
         {rows.map((row, rowIndex) => <div className="keyboard-row" key={rowIndex}>
-          {rowIndex === 2 ? <button className="key key-wide focusable" type="button" onClick={clear} data-focus-key="key-clear" aria-label="清空">清空</button> : null}
           {row.map((key) => <button className="key focusable" type="button" key={key} onClick={() => append(key)} data-focus-key={`key-${key}`}>{key}</button>)}
-          {rowIndex === 2 ? <button className="key key-wide focusable" type="button" onClick={() => { setValue((prev) => prev.slice(0, -1)); inputRef.current?.focus({ preventScroll: true }) }} data-focus-key="key-backspace" aria-label="退格">⌫</button> : null}
         </div>)}
         <div className="keyboard-row keyboard-bottom">
-          <button className="key key-space focusable" type="button" onClick={() => append(' ')} data-focus-key="key-space">空格</button>
-          <button className="key key-search focusable" type="button" onClick={() => submit()} data-focus-key="key-search">搜索</button>
+          <button className="key key-action key-space focusable" type="button" onClick={() => append(' ')} data-focus-key="key-space" aria-label="空格"><Icon name="space" size={18} /><span>空格</span></button>
+          <button className="key key-action focusable" type="button" onClick={() => setValue((prev) => prev.slice(0, -1))} data-focus-key="key-backspace" aria-label="回退"><Icon name="backspace" size={18} /><span>回退</span></button>
+          <button className="key key-action focusable" type="button" onClick={clear} data-focus-key="key-clear" aria-label="清空"><Icon name="trash" size={18} /><span>清空</span></button>
         </div>
       </div>
 
-      <div className="search-pinyin-examples">
-        <span>试试首字母 / 全拼</span>
-        <div><button type="button" className="focusable" onClick={() => submit('lldq')} data-focus-key="example-initials">lldq</button><button type="button" className="focusable" onClick={() => submit('liulangdiqiu')} data-focus-key="example-full-pinyin">liulangdiqiu</button></div>
-      </div>
-      <button className="remote-entry focusable" type="button" onClick={() => setRemoteOpen(true)} data-focus-key="remote-pair">
-        <span className="remote-entry-icon"><Icon name="grid" size={23} /></span>
-        <span><strong>手机扫码输入</strong><small>用手机输入中文，发送到电视</small></span>
-        <Icon name="right" size={18} />
-      </button>
     </aside>
 
     <section className="search-content" aria-live="polite">
@@ -132,7 +145,7 @@ export default function Search() {
           {hotWords.map((word, index) => <button type="button" className="hot-search-item focusable" key={`${word}-${index}`} onClick={() => submit(word)} data-focus-key={`hot-${index}`}>
             <span className={`hot-search-rank${index < 3 ? ' is-top' : ''}`}>{String(index + 1).padStart(2, '0')}</span><span>{word}</span><Icon name="right" size={16} />
           </button>)}
-        </div> : <div className="hot-search-empty">暂无后台热搜词，可直接在左侧输入片名或拼音。</div>}
+        </div> : <div className="hot-search-empty">暂无热门搜索，可直接在上方输入片名、演员或导演。</div>}
 
         {searches.length ? <section className="search-suggestions recent-searches"><div className="search-block-head"><h2>最近搜索</h2><button className="text-button focusable" type="button" onClick={clearSearches} data-focus-key="clear-searches">清空记录</button></div><div className="chip-list">{searches.map((word, index) => <button type="button" className="search-chip focusable" key={word} onClick={() => submit(word)} data-focus-key={`recent-${index}`}>{word}</button>)}</div></section> : null}
 

@@ -136,7 +136,7 @@ export default function RemotePairing({ onClose, onCommand, showToast }) {
         <p>支持中文、全拼、首字母；发送后电视自动显示搜索结果。</p>
         {['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname) ? <div className="remote-address-tip">
           <strong>当前使用的是本机地址，手机无法直接访问。</strong>
-          <span>请通过电视所在电脑的局域网 IP 打开 TV 页面，例如 <code>http://192.168.99.19/app/tv/</code>，再重新扫码。</span>
+          <span>请使用电脑的局域网 IP 地址打开当前 TV 页面，再重新扫码。</span>
         </div> : null}
         {phoneUrl ? <div className="remote-manual"><span>无法扫码？在手机浏览器打开</span><code>{phoneUrl}</code></div> : null}
         {error ? <p className="form-error">{error}</p> : null}

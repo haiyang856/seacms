@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0c0f">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
-  <title>手机输入 · 幕境 TV</title>
+  <title>手机输入 · TV</title>
   <style>
     :root { color-scheme: dark; --accent:#e8b66f; --text:#f1f0ed; --muted:#92959e; --line:rgba(255,255,255,.1); --surface:#17191f; }
     * { box-sizing:border-box; }
@@ -48,8 +48,8 @@
 </head>
 <body class="scope-auth">
 <main>
-  <div class="brand"><span class="brand-mark">▶</span><span>MUJING TV / 手机输入</span></div>
-  <h1 id="page-title">登录幕境账号</h1>
+  <div class="brand"><span class="brand-mark">▶</span><span id="brand-name">TV / 手机输入</span></div>
+  <h1 id="page-title">登录账号</h1>
   <p class="intro" id="page-intro">填写账号信息并发送，电视会自动完成登录。</p>
   <div class="status" id="status"><i></i><span id="status-text">正在连接电视…</span></div>
 
@@ -60,7 +60,7 @@
 
   <form id="search-form" class="search-box" hidden>
     <label for="keyword">搜索内容</label>
-    <textarea id="keyword" maxlength="40" placeholder="例如：流浪地球 / liulangdiqiu / lldq"></textarea>
+    <textarea id="keyword" maxlength="40" placeholder="请输入片名、演员或导演"></textarea>
     <button class="primary" id="search-send" type="submit" style="margin-top:14px">发送到电视</button>
   </form>
 
@@ -78,11 +78,6 @@
     <p class="message" id="message" role="status"></p>
   </form>
 
-  <div class="examples search-only" id="search-examples" hidden>
-    <button type="button" data-word="流浪地球">流浪地球</button>
-    <button type="button" data-word="liulangdiqiu">liulangdiqiu</button>
-    <button type="button" data-word="lldq">lldq</button>
-  </div>
   <div class="tips"><strong>安全提示</strong><br>配对有效期 10 分钟。密码仅用于本次电视登录/注册，指令读取后即从配对文件清除，不会保存在电视浏览器本地；成功回执由手机读取后销毁。</div>
   <div class="expired" id="expired"></div>
 </main>
@@ -97,7 +92,18 @@
   let captchaEnabled = params.get('captcha') !== '0'
   let alive = true
   let resultTimer = 0
+  let brandName = ''
   const $ = (id) => document.getElementById(id)
+
+  function applyBrand(name) {
+    brandName = String(name || '').trim()
+    if (!brandName) return
+    $('brand-name').textContent = `${brandName} TV / 手机输入`
+    document.title = `手机输入 · ${brandName} TV`
+    if (scope === 'auth') {
+      $('page-title').textContent = `${mode === 'register' ? '注册' : '登录'}${brandName}账号`
+    }
+  }
 
   if (scope === 'search') {
     document.body.className = 'scope-search'
@@ -156,7 +162,7 @@
     $('userid').autocomplete = register ? 'username' : 'username'
     $('password').autocomplete = register ? 'new-password' : 'current-password'
     $('auth-send').textContent = register ? '注册并发送到电视' : '登录并发送到电视'
-    $('page-title').textContent = register ? '注册幕境账号' : '登录幕境账号'
+    $('page-title').textContent = `${register ? '注册' : '登录'}${brandName}账号`
     $('page-intro').textContent = register ? '填写注册资料，电视会自动创建账号并登录。' : '填写账号信息并发送，电视会自动完成登录。'
     $('ref-field').hidden = !register || !distEnabled
     $('captcha-field').hidden = !captchaEnabled
@@ -177,8 +183,6 @@
     catch (error) { $('message').className = 'message error'; $('message').textContent = error.message }
     finally { $('search-send').disabled = false }
   })
-  document.querySelectorAll('[data-word]').forEach((button) => button.addEventListener('click', () => { $('keyword').value = button.dataset.word; $('keyword').focus() }))
-
   $('auth-form').addEventListener('submit', async (event) => {
     event.preventDefault()
     const payload = {
@@ -237,6 +241,7 @@
     if (scope === 'auth') {
       renderMode()
       request('status').then((data) => {
+        applyBrand(data.brand_name)
         distEnabled = !!data.dist_enabled
         const nextCaptcha = data.captcha_enabled !== undefined ? !!data.captcha_enabled : captchaEnabled
         const captchaChanged = nextCaptcha !== captchaEnabled
@@ -251,7 +256,7 @@
         }
       }).catch(() => {})
     }
-    else request('status').then(() => setStatus('已连接电视，可以输入')).catch(() => {})
+    else request('status').then((data) => { applyBrand(data.brand_name); setStatus('已连接电视，可以输入') }).catch(() => {})
   }
 })()
 </script>

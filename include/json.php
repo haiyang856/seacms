@@ -363,7 +363,7 @@ function api_is_write_ac($ac) {
     if (in_array($ac, [
         'login', 'register', 'logout', 'ai', 'guestbook', 'comment', 'score', 'errand',
         'saveprofile', 'delmessage', 'delmycomment', 'delmyguestbook', 'delmyerror', 'replycomment',
-        'buyvip', 'rechargecard', 'paycreate', 'distbind', 'oauthunbind'
+        'buyvip', 'buyvideo', 'unlockplaypassword', 'rechargecard', 'paycreate', 'distbind', 'oauthunbind'
     ], true)) {
         return true;
     }
@@ -381,6 +381,9 @@ function api_rate_limit($ac) {
     }
     if ($ac === 'ai') {
         return api_rate_hit('ai', 10);
+    }
+    if ($ac === 'unlockplaypassword') {
+        return api_rate_hit('playpassword', 12);
     }
     if (api_is_write_ac($ac)) {
         return api_rate_hit('write:' . $ac, API_RATE_WRITE);
@@ -470,7 +473,10 @@ function api_member_brief($uid) {
         'pic' => $member['pic'],
         'vipendtime' => intval($member['vipendtime']),
         'regtime' => intval($member['regtime']),
-        'favorite_count' => is_array($fav) ? intval($fav['dd']) : 0
+        'favorite_count' => is_array($fav) ? intval($fav['dd']) : 0,
+        'points_name' => api_points_name(),
+        'vip_endtime' => intval($member['vipendtime']),
+        'kami_url' => (string)($GLOBALS['cfg_kami'] ?? '')
     ];
 }
 
@@ -639,11 +645,185 @@ function api_member_profile($uid) {
         'fx_enabled' => function_exists('dist_enabled') && dist_enabled(),
         'sso_enabled' => function_exists('sso_master_enabled') && sso_master_enabled(),
         'upic_enabled' => intval($GLOBALS['cfg_upic']) === 1,
-        'points_name' => (string)($GLOBALS['cfg_pointsname'] ?? '积分'),
+        'points_name' => api_points_name(),
         'message' => ((string)($member['msgstate'] ?? 'y') !== 'y' && $msgbody !== '') ? $msgbody : '',
         'promolink' => $promolink,
         'kami_url' => (string)($GLOBALS['cfg_kami'] ?? '')
     );
+}
+
+// ==================== 播放授权、按集购买与支付状态 ====================
+function api_points_name() {
+    $name = trim((string)($GLOBALS['cfg_pointsname'] ?? ''));
+    return $name !== '' ? $name : '积分';
+}
+
+function api_play_password_qr() {
+    $qr = trim((string)($GLOBALS['cfg_ewm'] ?? ''));
+    return $qr !== '' ? $qr : '/pic/ewm.png';
+}
+
+// 与 getPlayUrlList()/Queryurl() 的集数规则保持一致，返回从 0 开始的集序号。
+function api_charge_episode_indexes($rule, $count) {
+    $rule = trim((string)$rule);
+    $count = max(0, intval($count));
+    if ($count === 0 || $rule === '') {
+        return [];
+    }
+    $indexes = [];
+    if (strpos($rule, 's') !== false) {
+        $limit = max(0, intval(str_ireplace('s', '', $rule)));
+        if ($limit > 0) {
+            $indexes = range(0, min($count, $limit) - 1);
+        }
+    } elseif (strpos($rule, 'e') !== false) {
+        $limit = max(0, intval(str_ireplace('e', '', $rule)));
+        $start = max(0, $count - $limit);
+        if ($limit > 0) {
+            $indexes = range($start, $count - 1);
+        }
+    } elseif (strpos($rule, 'a') !== false) {
+        $indexes = range(0, $count - 1);
+    } elseif (strpos($rule, 'f') !== false) {
+        $start = max(0, intval(str_ireplace('f', '', $rule)));
+        if ($start < $count) {
+            $indexes = range($start, $count - 1);
+        }
+    } else {
+        foreach (explode(',', $rule) as $value) {
+            $episode = intval($value) - 1;
+            if ($episode >= 0 && $episode < $count) {
+                $indexes[] = $episode;
+            }
+        }
+    }
+    return array_values(array_unique(array_map('intval', $indexes)));
+}
+
+function api_play_source_groups($playdata) {
+    if (!is_string($playdata) || $playdata === '') {
+        return [];
+    }
+    $groups = [];
+    foreach (explode('$$$', $playdata) as $group) {
+        if ($group === '') {
+            continue;
+        }
+        $parts = explode('$$', $group, 2);
+        $episodes = [];
+        $rawEpisodes = isset($parts[1]) ? explode('#', $parts[1]) : [];
+        foreach ($rawEpisodes as $originalIndex => $rawEpisode) {
+            if ($rawEpisode === '') {
+                continue;
+            }
+            $fields = explode('$', $rawEpisode);
+            $url = trim((string)($fields[1] ?? ''));
+            if ($url === '') {
+                // 保留 CMS 原始位置，避免后续收费/密码集序号整体偏移；展示层会过滤。
+                continue;
+            }
+            $episodes[] = ['index' => intval($originalIndex), 'name' => (string)($fields[0] ?? ''), 'url' => $url];
+        }
+        $rawCount = count($rawEpisodes);
+        if ($episodes) {
+            $groups[] = ['index' => count($groups), 'name' => (string)$parts[0], 'count' => $rawCount, 'episodes' => $episodes];
+        }
+    }
+    return $groups;
+}
+
+function api_play_password_unlocked($vid) {
+    $unlocked = $_SESSION['sea_play_passwords'] ?? [];
+    return is_array($unlocked) && !empty($unlocked[intval($vid)]);
+}
+
+function api_video_access($video) {
+    global $dsql;
+    $vid = intval($video['v_id'] ?? 0);
+    $uid = api_current_uid();
+    $money = max(0, intval($video['v_money'] ?? 0));
+    $try = max(0, intval($video['v_try'] ?? 0));
+    $logged = $uid > 0;
+    $payAll = false;
+    $balance = 0;
+    if ($logged) {
+        $memberRow = $dsql->GetOne("select gid,points,vipendtime from sea_member where id=$uid");
+        if (is_array($memberRow)) {
+            $balance = intval($memberRow['points']);
+            $currentGid = intval($memberRow['gid']);
+            if ($currentGid > 2 && intval($memberRow['vipendtime']) > 0 && intval($memberRow['vipendtime']) < time()) {
+                $currentGid = 2;
+            }
+            $_SESSION['sea_user_group'] = $currentGid > 0 ? $currentGid : 2;
+        }
+    } else {
+        $_SESSION['sea_user_group'] = 1;
+    }
+    if ($vid > 0 && intval($video['tid'] ?? 0) > 0 && function_exists('getUserAuth')) {
+        $payAll = (bool)getUserAuth(intval($video['tid']), 'pay');
+    }
+    $purchased = [];
+    if ($logged && $vid > 0) {
+        $dsql->SetQuery("select vfrom from sea_buy where uid=$uid and vid=$vid");
+        $dsql->Execute('api_buy_episodes');
+        while ($row = $dsql->GetArray('api_buy_episodes')) {
+            $purchased[] = intval($row['vfrom']);
+        }
+        $purchased = array_values(array_unique($purchased));
+    }
+    $groups = api_play_source_groups((string)($video['v_playdata'] ?? ($video['playdata'] ?? '')));
+    $sourceAccess = [];
+    foreach ($groups as $group) {
+        $count = intval($group['count'] ?? 0);
+        foreach ($group['episodes'] as $episode) {
+            $count = max($count, intval($episode['index']) + 1);
+        }
+        $restricted = api_charge_episode_indexes($video['v_vip'] ?? '', $count);
+        $charged = $money > 0 ? $restricted : [];
+        $hasPassword = trim((string)($video['v_psd'] ?? '')) !== '';
+        $episodeAccess = [];
+        foreach ($group['episodes'] as $episode) {
+            $index = intval($episode['index']);
+            $chargeable = in_array($index, $charged, true);
+            $bought = in_array($index, $purchased, true);
+            $episodeAccess[] = [
+                'index' => $index,
+                'chargeable' => $chargeable,
+                'purchased' => $bought,
+                'accessible' => !$chargeable || $payAll || $bought,
+                'price' => $chargeable ? $money : 0,
+                'password_required' => $hasPassword && ($video['v_vip'] === '' || !in_array($index, $restricted, true))
+            ];
+        }
+        $sourceAccess[] = ['index' => intval($group['index']), 'episodes' => $episodeAccess];
+    }
+    return [
+        'vid' => $vid,
+        'logged_in' => $logged,
+        'points' => $balance,
+        'points_name' => api_points_name(),
+        'money' => $money,
+        'try_seconds' => $try,
+        'pay_all' => $payAll,
+        'purchased_episodes' => $purchased,
+        'password_required' => trim((string)($video['v_psd'] ?? '')) !== '',
+        'password_unlocked' => api_play_password_unlocked($vid),
+        'password_qr' => api_play_password_qr(),
+        'sources' => $sourceAccess
+    ];
+}
+
+function api_named_lock($name, $timeout = 5) {
+    global $dsql;
+    $lockName = 'seacms_' . substr(hash('sha256', $name), 0, 40);
+    $row = $dsql->GetOne("select get_lock('$lockName'," . max(1, intval($timeout)) . ") as locked");
+    return is_array($row) && intval($row['locked']) === 1;
+}
+
+function api_named_unlock($name) {
+    global $dsql;
+    $lockName = 'seacms_' . substr(hash('sha256', $name), 0, 40);
+    $dsql->GetOne("select release_lock('$lockName') as released");
 }
 
 // 会员中心：评论目标名称（视频 / 文章）
@@ -918,6 +1098,7 @@ function get_video_detail($id) {
     // 播放地址
     $playdata = $dsql->GetOne("SELECT * FROM sea_playdata WHERE v_id='$id'");
     $video['playdata'] = $playdata ? $playdata['body'] : '';
+    $video['v_playdata'] = $video['playdata'];
     $video['downloaddata'] = $playdata ? $playdata['body1'] : '';
     
     // 分类名称
@@ -939,10 +1120,17 @@ function get_video_detail($id) {
         'v_director' => $video['v_director'],
         'v_content' => $video['v_content'],
         'v_playdata' => $video['v_playdata'],
+        'v_money' => intval($video['v_money']),
+        'v_try' => intval($video['v_try']),
+        'v_vip' => (string)$video['v_vip'],
+        'v_psd_enabled' => trim((string)$video['v_psd']) !== '',
         'tid' => intval($video['tid']),
         'typename' => $typename,
         'body' => $video['body'],
-        'playdata' => $video['playdata']
+        'playdata' => $video['playdata'],
+        'points_name' => api_points_name(),
+        'play_password_qr' => api_play_password_qr(),
+        'access' => api_video_access($video)
     ];
 }
 
@@ -2216,6 +2404,156 @@ switch($ac) {
         json_output(api_page_payload($list, $total, $page, $pagesize));
         break;
 
+    // 校验播放密码；真实密码永不由详情接口返回
+    case 'unlockplaypassword':
+        $params = api_params();
+        $vid = intval($params['vid'] ?? 0);
+        $password = (string)($params['password'] ?? '');
+        $video = $dsql->GetOne("select v_id,v_psd from sea_data where v_id=$vid and v_recycled=0");
+        if (!is_array($video)) {
+            json_output(null, 404, '影片不存在');
+        }
+        $storedPassword = (string)($video['v_psd'] ?? '');
+        if ($storedPassword === '' || hash_equals($storedPassword, $password)) {
+            if (!isset($_SESSION['sea_play_passwords']) || !is_array($_SESSION['sea_play_passwords'])) {
+                $_SESSION['sea_play_passwords'] = [];
+            }
+            $_SESSION['sea_play_passwords'][$vid] = time();
+            json_output(['vid' => $vid, 'unlocked' => true], 200, '密码正确');
+        }
+        json_output(['vid' => $vid, 'unlocked' => false], 400, '密码不正确，请重新输入');
+        break;
+
+    // 按影片与集序号购买；vfrom 与 Web 一致，跨播放线路生效
+    case 'buyvideo':
+        $uid = api_require_member();
+        $params = api_params();
+        $vid = intval($params['vid'] ?? 0);
+        $episode = intval($params['episode'] ?? ($params['ep'] ?? -1));
+        $sourceIndex = max(0, intval($params['source'] ?? ($params['s'] ?? 0)));
+        if ($vid <= 0 || $episode < 0) {
+            json_output(null, 400, '请选择要购买的剧集');
+        }
+        $video = $dsql->GetOne("select d.*,p.body as playdata from sea_data d left join sea_playdata p on p.v_id=d.v_id where d.v_id=$vid and d.v_recycled=0");
+        if (!is_array($video)) {
+            json_output(null, 404, '影片不存在');
+        }
+        $groups = api_play_source_groups((string)($video['playdata'] ?? ''));
+        if (!isset($groups[$sourceIndex])) {
+            json_output(null, 404, '播放线路不存在');
+        }
+        $selectedGroup = $groups[$sourceIndex];
+        $episodeExists = false;
+        foreach ($selectedGroup['episodes'] as $item) {
+            if (intval($item['index']) === $episode) {
+                $episodeExists = true;
+                break;
+            }
+        }
+        if (!$episodeExists) {
+            json_output(null, 404, '当前线路剧集不存在或没有可播放地址');
+        }
+        $episodeCount = intval($selectedGroup['count'] ?? 0);
+        foreach ($selectedGroup['episodes'] as $item) {
+            $episodeCount = max($episodeCount, intval($item['index']) + 1);
+        }
+        $price = max(0, intval($video['v_money']));
+        $chargedIndexes = $price > 0 ? api_charge_episode_indexes($video['v_vip'], $episodeCount) : [];
+        if ($price <= 0 || !in_array($episode, $chargedIndexes, true)) {
+            $freeAccess = api_video_access($video);
+            json_output(['purchased' => false, 'accessible' => true, 'points' => $freeAccess['points'], 'points_name' => api_points_name(), 'access' => $freeAccess], 200, '本集无需购买');
+        }
+        if (getUserAuth(intval($video['tid']), 'pay')) {
+            $vipAccess = api_video_access($video);
+            json_output(['purchased' => false, 'accessible' => true, 'pay_all' => true, 'points' => $vipAccess['points'], 'points_name' => api_points_name(), 'access' => $vipAccess], 200, '当前会员组可免费观看收费视频');
+        }
+        $lockName = 'buyvideo:' . $uid . ':' . $vid . ':' . $episode;
+        if (!api_named_lock($lockName, 6)) {
+            json_output(null, 429, '订单正在处理，请稍后刷新观看状态');
+        }
+        $purchaseError = '';
+        $purchaseMessage = '购买成功';
+        $purchasedNow = false;
+        $existing = $dsql->GetOne("select id,vpaypoints from sea_buy where uid=$uid and vid=$vid and vfrom=$episode limit 1");
+        if (is_array($existing)) {
+            $purchaseMessage = '本集已购买，无需重复支付';
+        } else {
+            $memberRow = $dsql->GetOne("select username,points from sea_member where id=$uid");
+            $balance = is_array($memberRow) ? intval($memberRow['points']) : 0;
+            if (!is_array($memberRow)) {
+                $purchaseError = '会员不存在，请重新登录';
+            } elseif ($balance < $price) {
+                $purchaseError = '余额不足，还差 ' . ($price - $balance) . ' ' . api_points_name();
+            } else {
+                $affected = intval($dsql->ExecuteNoneQuery2("update sea_member set points=points-$price where id=$uid and points>=$price"));
+                if ($affected !== 1) {
+                    $purchaseError = '余额不足或账户状态已变化，请刷新后重试';
+                } else {
+                    $now = time();
+                    $unameEsc = api_escape((string)$memberRow['username']);
+                    $inserted = $dsql->ExecuteNoneQuery("insert into sea_buy(uid,vid,vfrom,vpaypoints,kptime) values($uid,$vid,$episode,$price,$now)");
+                    if (!$inserted) {
+                        $dsql->ExecuteNoneQuery("update sea_member set points=points+$price where id=$uid");
+                        $purchaseError = '购买记录写入失败，已退回本次扣分，请稍后重试';
+                    } else {
+                        $purchasedNow = true;
+                        require_once(sea_ROOT . '/include/dist/bootstrap.php');
+                        if (function_exists('dist_commission_on_consume')) {
+                            dist_commission_on_consume($uid, $price, 1, $vid, dist_new_no('V'));
+                            dist_try_activate($uid);
+                        }
+                    }
+                }
+            }
+        }
+        api_named_unlock($lockName);
+        if ($purchaseError !== '') {
+            $freshBalanceRow = $dsql->GetOne("select points from sea_member where id=$uid");
+            json_output([
+                'access' => api_video_access($video),
+                'points' => is_array($freshBalanceRow) ? intval($freshBalanceRow['points']) : 0,
+                'points_name' => api_points_name()
+            ], 400, $purchaseError);
+        }
+        $access = api_video_access($video);
+        json_output([
+            'purchased' => true,
+            'purchased_now' => $purchasedNow,
+            'accessible' => true,
+            'price' => $price,
+            'points' => $access['points'],
+            'points_name' => api_points_name(),
+            'access' => $access
+        ], 200, $purchaseMessage);
+        break;
+
+    // 查询本人在线充值订单状态
+    case 'paystatus':
+        $uid = api_require_member();
+        require_once(sea_ROOT . '/include/netpay/order.php');
+        $params = api_params();
+        $orderno = trim((string)($params['orderno'] ?? ''));
+        if ($orderno === '' || !preg_match('/^[0-9A-Za-z]{6,64}$/', $orderno)) {
+            json_output(null, 400, '订单号不正确');
+        }
+        $order = netpay_get_order($orderno);
+        if (empty($order) || intval($order['uid']) !== $uid) {
+            json_output(null, 404, '订单不存在');
+        }
+        $balanceRow = $dsql->GetOne("select points from sea_member where id=$uid");
+        json_output([
+            'orderno' => (string)$order['orderno'],
+            'status' => intval($order['status']),
+            'status_name' => netpay_status_name(intval($order['status'])),
+            'points' => intval($order['points']),
+            'points_balance' => is_array($balanceRow) ? intval($balanceRow['points']) : 0,
+            'points_name' => api_points_name(),
+            'amount' => floatval($order['amount']),
+            'currency' => (string)$order['currency'],
+            'paid' => intval($order['status']) === 1
+        ]);
+        break;
+
     // 可购买会员组
     case 'vipgroups':
         $uid = api_require_member();
@@ -2244,7 +2582,7 @@ switch($ac) {
             'points' => intval($member['points']),
             'gid' => intval($member['gid']),
             'groups' => $list,
-            'points_name' => (string)($GLOBALS['cfg_pointsname'] ?? '积分')
+            'points_name' => api_points_name()
         ]);
         break;
 
@@ -2272,6 +2610,7 @@ switch($ac) {
         $ntime = intval($user['gid']) === $gidBuy ? intval($user['vipendtime']) : time();
         $vipendtime = $ntime + 2678400 * $mon;
         $dsql->ExecuteNoneQuery("update sea_member set points=points-$price,gid=$gidBuy,vipendtime=$vipendtime where id=$uid");
+        $_SESSION['sea_user_group'] = $gidBuy;
         $unameEsc = api_escape($user['username']);
         $dsql->ExecuteNoneQuery("insert into sea_hyzbuy(uname,gid,paypoints,mon,paytime) values('$unameEsc',$gidBuy,$price,$mon," . time() . ")");
         require_once(sea_ROOT . '/include/dist/bootstrap.php');
@@ -2337,6 +2676,12 @@ switch($ac) {
         api_require_member();
         require_once(sea_ROOT . '/include/netpay/order.php');
         $channels = netpay_available_channels();
+        $uid = api_current_uid();
+        $balance = 0;
+        if ($uid > 0) {
+            $balanceRow = $dsql->GetOne("select points from sea_member where id=$uid");
+            $balance = is_array($balanceRow) ? intval($balanceRow['points']) : 0;
+        }
         json_output([
             'channels' => $channels,
             'enabled' => count($channels) > 0,
@@ -2344,6 +2689,8 @@ switch($ac) {
             'max' => floatval(netpay_cfg('pay_max_money', 5000)),
             'points_per_yuan' => intval(netpay_cfg('pay_cny_points', 100)),
             'usdt_points' => intval(netpay_cfg('pay_usdt_points', 700)),
+            'points_name' => api_points_name(),
+            'points' => $balance,
             'kami_url' => (string)($GLOBALS['cfg_kami'] ?? '')
         ]);
         break;
@@ -2742,6 +3089,21 @@ switch($ac) {
         } else {
             json_output(null, 404, '视频不存在');
         }
+        break;
+
+    case 'videoaccess':
+        $id = isset($_GET['id']) ? intval($_GET['id']) : intval($_GET['vid'] ?? 0);
+        if (!$id) {
+            json_output(null, 400, '参数错误');
+        }
+        $video = $dsql->GetOne("select d.v_id,d.tid,d.v_money,d.v_try,d.v_vip,d.v_psd,p.body as playdata from sea_data d left join sea_playdata p on p.v_id=d.v_id where d.v_id=$id and d.v_recycled=0");
+        if (!is_array($video)) {
+            json_output(null, 404, '视频不存在');
+        }
+        $access = api_video_access($video);
+        $access['v_psd_enabled'] = trim((string)$video['v_psd']) !== '';
+        $access['password_qr'] = api_play_password_qr();
+        json_output($access);
         break;
     
     case 'videotypes':

@@ -1,18 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { apiGet, apiPost, getBootInfo } from '../api/client'
+import { apiGet, apiPost, getBootInfo, proxyImageUrl } from '../api/client'
 import { useRemote } from '../api/hooks'
 import { AlertIcon, BackIcon, ChevronRight, HeartIcon, PlayIcon, RefreshIcon, StarIcon } from '../components/Icons'
 import LoadState from '../components/LoadState'
 import PlayerAd from '../components/PlayerAd'
+import { EpisodeGateBadge, PasswordGate, PurchaseGate } from '../components/PlaybackGate'
 import { parsePlaySources, isHls, isNativeVideo } from '../utils/play'
 import { addHistory, getHistory, updateHistoryProgress } from '../utils/storage'
+import {
+  episodeAccess,
+  formatTrialCountdown,
+  trialSeconds,
+  useVideoAccess
+} from '../utils/access'
 import { posterUrl, scoreText, hitText, yearText, areaText, stripHtml, timeAgo } from '../utils/format'
+
+const AUTOPLAY_KEY = 'sea_app_autoplay_next'
+
+function autoplayNextEnabled() {
+  try {
+    const value = localStorage.getItem(AUTOPLAY_KEY)
+    return value !== 'false' && value !== '0'
+  } catch (err) {
+    return true
+  }
+}
 
 export default function Play() {
   const { id } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
+  const restartRequested = Boolean(location.state && location.state.restart)
   const [params] = useSearchParams()
   const videoRef = useRef(null)
   const tipTimer = useRef(0)
@@ -20,10 +39,22 @@ export default function Play() {
   const progressRef = useRef({ si: 0, ei: 0, epName: '', time: 0, duration: 0 })
   const lastSaveRef = useRef(0)
   const saveProgressRef = useRef(() => {})
+  const nextEpisodeTimer = useRef(0)
+  const trialLockedRef = useRef(false)
+  const endedHandledRef = useRef(false)
+  const resumeAfterPurchaseRef = useRef(false)
+  const restartConsumedRef = useRef('')
+  const playbackGateRef = useRef({ chargeLocked: false, accessible: true, trialLimit: 0 })
   const [playerError, setPlayerError] = useState(false)
   const [tapToPlay, setTapToPlay] = useState(false)
   const [retryKey, setRetryKey] = useState(0)
   const [preAdDone, setPreAdDone] = useState(false)
+  const [passwordBusy, setPasswordBusy] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
+  const [purchaseBusy, setPurchaseBusy] = useState(false)
+  const [purchaseError, setPurchaseError] = useState('')
+  const [trialLocked, setTrialLocked] = useState(false)
+  const [trialRemaining, setTrialRemaining] = useState(0)
   const [favorited, setFavorited] = useState(false)
   const [reportBusy, setReportBusy] = useState(false)
   const [actionTip, setActionTip] = useState('')
@@ -38,8 +69,8 @@ export default function Play() {
   const [commentHasMore, setCommentHasMore] = useState(false)
   const [commentLoadingMore, setCommentLoadingMore] = useState(false)
 
-  const si = Math.max(0, Number(params.get('s') || 0))
-  const ei = Math.max(0, Number(params.get('e') || 0))
+  const si = Math.max(0, Number(params.get('s')) || 0)
+  const ei = Math.max(0, Number(params.get('e')) || 0)
 
   const bootInfo = getBootInfo()
   const playAds = (bootInfo && bootInfo.app && bootInfo.app.ads) || {}
@@ -52,16 +83,60 @@ export default function Play() {
   )
 
   const title = (data && data.v_name) || '播放'
-  const pic = posterUrl(data || {})
+  const pic = proxyImageUrl(posterUrl(data || {}))
   const sources = useMemo(
     () => parsePlaySources(data && (data.playdata || data.v_playdata)),
     [data]
   )
-  const source = sources[si] || sources[0] || null
+  const sourceIndex = sources[si] ? si : 0
+  const source = sources[sourceIndex] || null
   const episodes = (source && source.episodes) || []
   const epIndex = Math.min(ei, Math.max(0, episodes.length - 1))
   const episode = episodes[epIndex] || null
   const url = episode ? episode.url : ''
+  const { access, refreshAccess, applyAccess, patchAccess } = useVideoAccess(id, data)
+  const originalEpisodeIndex = episode?.index ?? epIndex
+  const accessEpisode = episodeAccess(access, sourceIndex, originalEpisodeIndex)
+  const passwordEnabled = access
+    ? Boolean(accessEpisode.password_required || (!access.sources?.length && (access.v_psd_enabled ?? access.password_required)))
+    : Boolean(data && data.v_psd_enabled)
+  const passwordUnlocked = !passwordEnabled || Boolean(access && access.password_unlocked)
+  const passwordGate = passwordEnabled && !passwordUnlocked
+  const trialLimit = trialSeconds(access, accessEpisode)
+  const chargeLocked = Boolean(
+    episode && access && accessEpisode.chargeable && !accessEpisode.accessible && trialLimit <= 0
+  )
+  const trialGate = Boolean(
+    episode && access && accessEpisode.chargeable && !accessEpisode.accessible && trialLimit > 0
+  )
+  const blockedByPurchase = Boolean(
+    episode &&
+      access &&
+      accessEpisode.chargeable &&
+      !accessEpisode.accessible &&
+      (chargeLocked || trialLocked)
+  )
+  const canWatch = !access || !accessEpisode.chargeable || Boolean(accessEpisode.accessible)
+  const playbackAllowed = Boolean(
+    url &&
+      access &&
+      passwordUnlocked &&
+      (!accessEpisode.chargeable || accessEpisode.accessible || trialLimit > 0)
+  )
+  const gateQr =
+    (data && data.play_password_qr) || (access && access.password_qr) || '/pic/ewm.png'
+
+  playbackGateRef.current = {
+    chargeLocked,
+    accessible: canWatch && !passwordGate,
+    trialLimit,
+    trialGate,
+    trialLocked,
+    passwordGate,
+    epIndex,
+    episodesLength: episodes.length,
+    si: sourceIndex
+  }
 
   const score = scoreText(data && data.v_score)
   const scorenum = Number((data && data.v_scorenum) || 0)
@@ -99,6 +174,43 @@ export default function Play() {
   }, [url])
 
   useEffect(() => {
+    trialLockedRef.current = false
+    endedHandledRef.current = false
+    setTrialLocked(false)
+    setTrialRemaining(0)
+    setPurchaseError('')
+    setPasswordError('')
+    setPasswordBusy(false)
+    setPurchaseBusy(false)
+    setActionTip('')
+    resumeAfterPurchaseRef.current = false
+    window.clearTimeout(nextEpisodeTimer.current)
+  }, [id, sourceIndex, epIndex])
+
+  useEffect(() => {
+    if (trialGate && !trialLockedRef.current) setTrialRemaining(trialLimit)
+  }, [id, sourceIndex, epIndex, trialGate, trialLimit, accessEpisode.accessible])
+
+  useEffect(() => {
+    if (!resumeAfterPurchaseRef.current || !accessEpisode.accessible || passwordGate) return
+    resumeAfterPurchaseRef.current = false
+    const el = videoRef.current
+    if (!el) return
+    const target = Math.max(0, Number(resumeRef.current) || 0)
+    if (!el.currentSrc && !el.getAttribute('src')) return
+    if (target > 0 && Number.isFinite(el.duration) && target < el.duration - 1) {
+      try {
+        el.currentTime = target
+      } catch (err) {
+        /* 媒体就绪后仍可从当前位置继续 */
+      }
+    }
+    el.muted = true
+    const promise = el.play()
+    if (promise && promise.catch) promise.catch(() => setTapToPlay(true))
+  }, [accessEpisode.accessible, passwordGate, playbackAllowed])
+
+  useEffect(() => {
     setCommentText('')
     setCommentActive(false)
     setCommentTip('')
@@ -119,7 +231,13 @@ export default function Play() {
     }
   }, [data && data.v_id])
 
-  useEffect(() => () => window.clearTimeout(tipTimer.current), [])
+  useEffect(
+    () => () => {
+      window.clearTimeout(tipTimer.current)
+      window.clearTimeout(nextEpisodeTimer.current)
+    },
+    []
+  )
 
   // 记录视频信息，保留已有的集数与播放进度
   useEffect(() => {
@@ -133,46 +251,81 @@ export default function Play() {
     })
   }, [data])
 
-  // 进入播放页时恢复上次观看的集数与进度
+  // 进入播放页时恢复上次观看的集数与进度；未购试看始终从头开始。
   useEffect(() => {
     const hist = getHistory().find((one) => String(one.id) === String(id))
-    const sameEpisode = Boolean(hist) && Number(hist.si || 0) === si && Number(hist.ei || 0) === epIndex
-    const position = sameEpisode ? Math.max(0, Number(hist.position) || 0) : 0
+    const sameEpisode =
+      Boolean(hist) &&
+      Number(hist.si || 0) === sourceIndex &&
+      Number(hist.ei || 0) === epIndex
+    const historyPosition = sameEpisode ? Math.max(0, Number(hist.position) || 0) : 0
+    const routeKey = `${id}:${sourceIndex}:${epIndex}`
+    const restartNow = restartRequested && restartConsumedRef.current !== routeKey
+    if (restartNow) restartConsumedRef.current = routeKey
+    const position = trialGate || restartNow ? 0 : historyPosition
     resumeRef.current = position
     progressRef.current = {
-      si,
+      si: sourceIndex,
       ei: epIndex,
       epName: episode ? episode.name : '',
       time: position,
       duration: sameEpisode ? Math.max(0, Number(hist.duration) || 0) : 0
     }
     lastSaveRef.current = 0
-  }, [id, si, epIndex, episode && episode.name])
+  }, [id, sourceIndex, epIndex, episode && episode.name, trialGate, trialLimit, restartRequested])
+
+  const lockTrialPlayback = useCallback((el) => {
+    if (!el) return
+    const gate = playbackGateRef.current
+    if (!gate.trialGate || gate.accessible || gate.passwordGate) return
+    const limit = Math.max(0, Number(gate.trialLimit) || 0)
+    try {
+      el.pause()
+      if (Number.isFinite(el.currentTime) && el.currentTime > limit) {
+        el.currentTime = limit
+      }
+    } catch (err) {
+      /* 忽略媒体尚未就绪时的跳转异常 */
+    }
+    trialLockedRef.current = true
+    setTrialLocked(true)
+    setTrialRemaining(0)
+    setTapToPlay(false)
+    saveProgressRef.current()
+  }, [])
 
   useEffect(() => {
     const el = videoRef.current
-    if (!el || !url) return undefined
+    if (!el || !url || !playbackAllowed) return undefined
 
-    // 播放前广告未关闭时不加载片源，关闭后再开始播放
+    // 播放前广告未关闭时不加载片源，密码/购买门未解除时同样不加载。
     if (!preAdDone && hasPreAd) return undefined
 
     let hls = null
     let cancelled = false
 
     const start = () => {
-      if (cancelled || !el) return
+      if (cancelled || !el || trialLockedRef.current) return
       el.muted = true
       const promise = el.play()
-      if (promise && promise.catch) {
-        promise.catch(() => setTapToPlay(true))
+      if (promise && promise.then) {
+        promise.then(() => setTapToPlay(false)).catch(() => setTapToPlay(true))
       }
     }
 
     const applyResume = () => {
-      const target = Number(resumeRef.current) || 0
-      if (target > 3 && (!el.duration || target < el.duration - 3)) {
+      const gate = playbackGateRef.current
+      const target = gate.trialGate && !gate.accessible ? 0 : Number(resumeRef.current) || 0
+      if (target > 0 && (!el.duration || target < el.duration - 1)) {
         try {
           el.currentTime = target
+        } catch (err) {
+          /* 忽略跳转异常 */
+        }
+      }
+      if (gate.trialGate && !gate.accessible && gate.trialLimit > 0 && target > gate.trialLimit) {
+        try {
+          el.currentTime = gate.trialLimit
         } catch (err) {
           /* 忽略跳转异常 */
         }
@@ -194,7 +347,7 @@ export default function Play() {
           hls.loadSource(url)
           hls.attachMedia(el)
           hls.on(Hls.Events.MANIFEST_PARSED, () => start())
-          hls.on(Hls.Events.ERROR, (event, info) => {
+          hls.on(Hls.Events.ERROR, (_event, info) => {
             if (info && info.fatal) setPlayerError(true)
           })
         }).catch(() => setPlayerError(true))
@@ -220,14 +373,33 @@ export default function Play() {
       el.removeAttribute('src')
       el.load()
     }
-  }, [url, retryKey, preAdDone, hasPreAd])
+  }, [
+    url,
+    retryKey,
+    preAdDone,
+    hasPreAd,
+    playbackAllowed,
+    trialGate,
+    trialLimit,
+    accessEpisode.accessible,
+    lockTrialPlayback
+  ])
 
   const saveProgress = () => {
     const prev = progressRef.current
     if (!prev) return
     const el = videoRef.current
     const current = el ? Number(el.currentTime) : NaN
-    const time = Number.isFinite(current) && current > 0 ? current : prev.time
+    const sameEpisode = prev.si === sourceIndex && prev.ei === epIndex
+    const savedEpisode = episodeAccess(access, prev.si, prev.ei)
+    const savedTrialSeconds = trialSeconds(access, savedEpisode)
+    const trialCap =
+      sameEpisode && savedEpisode.chargeable && !savedEpisode.accessible && savedTrialSeconds > 0
+        ? savedTrialSeconds
+        : 0
+    const rawTime = Number.isFinite(current) && current > 0 ? current : prev.time
+    const time = trialCap > 0 ? Math.min(rawTime, trialCap) : rawTime
+    if (Number.isFinite(current) && current > 0) resumeRef.current = time
     const duration = el && Number(el.duration) > 0 ? Number(el.duration) : prev.duration
     progressRef.current = { ...prev, time, duration }
     updateHistoryProgress(id, {
@@ -247,8 +419,31 @@ export default function Play() {
     const el = videoRef.current
     if (!el) return
     const current = Number(el.currentTime) || 0
+    const gate = playbackGateRef.current
+
+    if (gate.trialGate && !gate.accessible && !gate.passwordGate) {
+      const limit = Math.max(0, Number(gate.trialLimit) || 0)
+      if (trialLockedRef.current || current >= limit) {
+        if (current > limit) {
+          try {
+            el.currentTime = limit
+          } catch (err) {
+            /* 忽略拖动中的跳转异常 */
+          }
+        }
+        lockTrialPlayback(el)
+        return
+      }
+      setTrialRemaining(Math.max(0, limit - current))
+    }
+
     if (current > 0) progressRef.current.time = current
     if (Number(el.duration) > 0) progressRef.current.duration = Number(el.duration)
+    // 部分 Android WebView 在片尾只暂停而不派发 ended；实际播放到末尾时补齐连播事件。
+    if (!el.paused && Number.isFinite(el.duration) && el.duration > 0 && current >= el.duration - 0.35) {
+      handleEnded()
+      return
+    }
     const now = Date.now()
     if (now - lastSaveRef.current >= 5000) {
       lastSaveRef.current = now
@@ -256,18 +451,134 @@ export default function Play() {
     }
   }
 
+  const handleSeeked = () => {
+    const el = videoRef.current
+    const gate = playbackGateRef.current
+    if (!el || !gate.trialGate || gate.accessible || gate.passwordGate) return
+    const limit = Math.max(0, Number(gate.trialLimit) || 0)
+    if (Number(el.currentTime) >= limit || trialLockedRef.current) {
+      try {
+        el.currentTime = limit
+      } catch (err) {
+        /* 忽略跳转异常 */
+      }
+      lockTrialPlayback(el)
+    }
+  }
+
+  const handlePlay = () => {
+    const el = videoRef.current
+    const gate = playbackGateRef.current
+    if (!el || !gate.trialGate || gate.accessible || gate.passwordGate) return
+    if (trialLockedRef.current || Number(el.currentTime) >= Number(gate.trialLimit) || 0) {
+      lockTrialPlayback(el)
+    }
+  }
+
+  const handleEnded = () => {
+    if (endedHandledRef.current) return
+    endedHandledRef.current = true
+    const el = videoRef.current
+    const gate = playbackGateRef.current
+    saveProgress()
+    if (gate.trialGate && !gate.accessible) {
+      lockTrialPlayback(el)
+      return
+    }
+    if (gate.passwordGate || trialLockedRef.current || !gate.accessible) return
+    if (!autoplayNextEnabled() || gate.epIndex >= gate.episodesLength - 1) return
+
+    const nextIndex = gate.epIndex + 1
+    const nextEpisode = episodes[nextIndex]
+    window.clearTimeout(nextEpisodeTimer.current)
+    window.clearTimeout(tipTimer.current)
+    setActionTip(`即将播放${(nextEpisode && nextEpisode.name) || `第${nextIndex + 1}集`}`)
+    tipTimer.current = window.setTimeout(() => setActionTip(''), 2600)
+    nextEpisodeTimer.current = window.setTimeout(() => {
+      goEpisode(nextIndex, gate.si)
+    }, 1200)
+  }
+
   const closePreAd = useCallback(() => setPreAdDone(true), [])
 
-  const goEpisode = (nextIndex, nextSource = si) => {
+  const goEpisode = (nextIndex, nextSource = sourceIndex) => {
+    window.clearTimeout(nextEpisodeTimer.current)
     saveProgress()
-    navigate(`/play/${id}?s=${nextSource}&e=${nextIndex}`, { replace: true })
+    navigate(`/play/${id}?s=${nextSource}&e=${nextIndex}`, { replace: true, state: {} })
   }
 
   const startPlayback = () => {
     const el = videoRef.current
-    if (!el) return
+    if (!el || passwordGate || chargeLocked || trialLockedRef.current) return
     setTapToPlay(false)
     el.play().catch(() => {})
+  }
+
+  const goLogin = () => {
+    navigate('/login', { state: { from: location.pathname + location.search } })
+  }
+
+  const goDetail = () => navigate(`/detail/${id}`)
+
+  const unlockPassword = async (password) => {
+    if (passwordBusy || !password) return
+    setPasswordBusy(true)
+    setPasswordError('')
+    try {
+      await apiPost('unlockplaypassword', { vid: id, password })
+      patchAccess({ password_unlocked: true, password_required: false })
+      try {
+        await refreshAccess()
+      } catch (err) {
+        // 解锁结果已成功，授权刷新失败不阻塞本次播放。
+      }
+    } catch (err) {
+      if (err && err.code === 2001) {
+        goLogin()
+        return
+      }
+      setPasswordError((err && err.message) || '密码解锁失败，请重试')
+    } finally {
+      setPasswordBusy(false)
+    }
+  }
+
+  const buyCurrentEpisode = async () => {
+    if (purchaseBusy || !episode) return
+    if (!access || !access.logged_in) {
+      goLogin()
+      return
+    }
+    setPurchaseBusy(true)
+    setPurchaseError('')
+    try {
+      const res = await apiPost('buyvideo', { vid: id, episode: originalEpisodeIndex, source: sourceIndex })
+      applyAccess(res)
+      if (res && res.points !== undefined) patchAccess({ points: res.points })
+      resumeAfterPurchaseRef.current = true
+      trialLockedRef.current = false
+      setTrialLocked(false)
+      setPurchaseError('')
+      showTip('购买成功，正在继续播放')
+      try {
+        await refreshAccess()
+      } catch (err) {
+        // 购买响应已包含最新授权，刷新失败不影响已购状态。
+      }
+    } catch (err) {
+      if (err && err.code === 2001) {
+        goLogin()
+        return
+      }
+      setPurchaseError((err && err.message) || '购买失败，请稍后重试')
+      try {
+        await refreshAccess()
+      } catch (refreshError) {
+        // 保留后端购买失败提示。
+      }
+    } finally {
+      setPurchaseBusy(false)
+    }
   }
 
   const showTip = (text) => {
@@ -379,7 +690,7 @@ export default function Play() {
       </header>
 
       <div className="player">
-        {url && !playerError ? (
+        {playbackAllowed && !playerError ? (
           <video
             ref={videoRef}
             className="player__video"
@@ -389,21 +700,64 @@ export default function Play() {
             preload="auto"
             poster={pic}
             onTimeUpdate={handleTimeUpdate}
+            onSeeked={handleSeeked}
+            onPlay={handlePlay}
             onPause={saveProgress}
-            onEnded={saveProgress}
+            onEnded={handleEnded}
           />
         ) : (
           <div className="player__fallback">
             <PlayIcon size={22} />
-            <p>{loading ? '正在准备播放…' : playerError ? '该线路暂不支持内置播放' : '暂无可播放地址'}</p>
+            <p>
+              {passwordGate
+                ? '输入播放密码后观看'
+                : chargeLocked
+                  ? '本集购买后观看'
+                  : loading || !access
+                    ? '正在准备播放…'
+                    : playerError
+                      ? '该线路暂不支持内置播放'
+                      : '暂无可播放地址'}
+            </p>
           </div>
         )}
 
-        {!preAdDone && hasPreAd ? (
+        {trialGate && !accessEpisode.accessible && !trialLocked && trialRemaining > 0 ? (
+          <span className="player-trial-countdown">
+            试看剩余 {formatTrialCountdown(trialRemaining)}
+          </span>
+        ) : null}
+
+        {passwordGate ? (
+          <PasswordGate
+            id={id}
+            qr={gateQr}
+            busy={passwordBusy}
+            error={passwordError}
+            onUnlock={unlockPassword}
+            onBack={goDetail}
+          />
+        ) : null}
+
+        {!passwordGate && blockedByPurchase ? (
+          <PurchaseGate
+            episode={accessEpisode}
+            access={access}
+            busy={purchaseBusy}
+            error={purchaseError}
+            onBuy={buyCurrentEpisode}
+            onLogin={goLogin}
+            onRecharge={() => navigate('/member/recharge')}
+            onVip={() => navigate('/member/vip')}
+            onBack={goDetail}
+          />
+        ) : null}
+
+        {!preAdDone && hasPreAd && !passwordGate && !blockedByPurchase ? (
           <PlayerAd ad={preAd} onClose={closePreAd} />
         ) : null}
 
-        {tapToPlay && url && !playerError ? (
+        {tapToPlay && playbackAllowed && !playerError && !passwordGate && !blockedByPurchase ? (
           <button type="button" className="player__tap" onClick={startPlayback}>
             <span className="player__tap-icon">
               <PlayIcon size={22} />
@@ -490,7 +844,8 @@ export default function Play() {
                     className={`episode${index === epIndex ? ' is-active' : ''}`}
                     onClick={() => goEpisode(index)}
                   >
-                    {item.name || `第${index + 1}集`}
+                    <span className="episode__name">{item.name || `第${index + 1}集`}</span>
+                    <EpisodeGateBadge access={access} sourceIndex={sourceIndex} episodeIndex={item.index ?? index} />
                   </button>
                 ))}
               </div>
@@ -507,7 +862,7 @@ export default function Play() {
                   <button
                     key={`${item.name}-${index}`}
                     type="button"
-                    className={index === si ? 'is-active' : ''}
+                    className={index === sourceIndex ? 'is-active' : ''}
                     onClick={() => goEpisode(0, index)}
                   >
                     {item.name}

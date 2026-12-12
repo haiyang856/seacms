@@ -5,7 +5,7 @@ import Modal from './Modal'
 import Icon from './Icon'
 
 export default function LoginForm({ onClose, onSuccess }) {
-  const { refreshMember, showToast } = useApp()
+  const { refreshMember, showToast, brandName } = useApp()
   const [userid, setUserid] = useState('')
   const [pwd, setPwd] = useState('')
   const [validate, setValidate] = useState('')
@@ -37,7 +37,7 @@ export default function LoginForm({ onClose, onSuccess }) {
     }
   }
 
-  return <Modal title="登录海洋 CMS 账号" description="登录后收藏将与网站及其他 APP 同步；密码不会保存在电视本地。" onClose={onClose}>
+  return <Modal title={`登录${brandName}账号`} description="登录后收藏将与其他设备同步；密码不会保存在电视本地。" onClose={onClose}>
     <form className="tv-login-form" onSubmit={submit}>
       <label><span>用户名</span><input className="focusable" value={userid} onChange={(e) => setUserid(e.target.value)} autoComplete="username" placeholder="请输入用户名" /></label>
       <label><span>密码</span><input className="focusable" type="password" value={pwd} onChange={(e) => setPwd(e.target.value)} autoComplete="current-password" placeholder="请输入密码" /></label>

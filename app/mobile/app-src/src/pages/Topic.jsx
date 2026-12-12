@@ -1,7 +1,8 @@
 import { useParams } from 'react-router-dom'
-import { apiGet, resolveAsset } from '../api/client'
+import { apiGet } from '../api/client'
 import { useRemote } from '../api/hooks'
 import PosterCard from '../components/PosterCard'
+import SafeImage from '../components/SafeImage'
 import LoadState from '../components/LoadState'
 import { BackIcon } from '../components/Icons'
 
@@ -29,7 +30,7 @@ export default function Topic() {
           <>
             <section className="topic-hero">
               {topic.pic || topic.spic ? (
-                <img className="topic-hero__bg" src={resolveAsset(topic.pic || topic.spic)} alt="" />
+                <SafeImage className="topic-hero__bg" src={topic.pic || topic.spic} alt="" />
               ) : null}
               <span className="topic-hero__shade" />
               <div className="topic-hero__body">

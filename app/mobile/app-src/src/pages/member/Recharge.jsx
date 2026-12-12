@@ -12,6 +12,24 @@ const FILTERS = [
   { t: 7, label: '其它' }
 ]
 
+const AMOUNT_PRESETS = [10, 30, 50, 100, 200]
+const AMOUNT_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/
+
+function amountValidationError(rawAmount, min, max) {
+  const text = String(rawAmount == null ? '' : rawAmount).trim()
+  if (!text) return '请输入充值金额'
+  if (!AMOUNT_PATTERN.test(text)) return '请输入正确的充值金额'
+  const value = Number(text)
+  if (!Number.isFinite(value)) return '请输入正确的充值金额'
+  if (/\.\d{3,}$/.test(text)) return '充值金额最多保留两位小数'
+  if (value <= 0) return '充值金额必须大于 0'
+  if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) {
+    return '充值金额配置异常，请稍后再试'
+  }
+  if (value < min || value > max) return `充值金额需在 ${min} - ${max} 之间`
+  return ''
+}
+
 export default function MemberRecharge() {
   const [tab, setTab] = useState('card')
 
@@ -33,6 +51,7 @@ export default function MemberRecharge() {
   const [channelKey, setChannelKey] = useState('')
   const [payBusy, setPayBusy] = useState(false)
   const [payErr, setPayErr] = useState('')
+  const [payMsg, setPayMsg] = useState('')
 
   const [logT, setLogT] = useState(0)
   const [logs, setLogs] = useState([])
@@ -73,6 +92,38 @@ export default function MemberRecharge() {
     }
   }, [loadLogs])
 
+  const pointsName = (payData && payData.points_name) || '积分'
+  const channels = (payData && payData.channels) || []
+  const onlineEnabled = Boolean(payData && payData.enabled)
+  const minAmount = Number(payData && payData.min !== undefined && payData.min !== null ? payData.min : 1)
+  const maxAmount = Number(payData && payData.max !== undefined && payData.max !== null ? payData.max : 5000)
+  const selectedChannel = channels.find((item) => `${item.channel}|${item.sub || ''}` === channelKey)
+  const isUsdt = Boolean(selectedChannel && String(selectedChannel.currency || '').toUpperCase() === 'USDT')
+  const cnyRatio = Number(payData && payData.points_per_yuan)
+  const usdtRatio = Number(payData && payData.usdt_points)
+  const ratio = selectedChannel ? (isUsdt ? usdtRatio : cnyRatio) : NaN
+  const ratioValid = Number.isFinite(ratio) && ratio > 0
+  const rateRatio = ratio
+  const amountError = amountValidationError(amount, minAmount, maxAmount)
+  const rawAmount = String(amount).trim()
+  const numericAmount = AMOUNT_PATTERN.test(rawAmount) ? Number(rawAmount) : NaN
+  const amountInRange =
+    Number.isFinite(numericAmount) &&
+    numericAmount > 0 &&
+    Number.isFinite(minAmount) &&
+    Number.isFinite(maxAmount) &&
+    minAmount > 0 &&
+    maxAmount >= minAmount &&
+    numericAmount >= minAmount &&
+    numericAmount <= maxAmount
+  const expectedPoints =
+    amountInRange && ratioValid && Number.isFinite(numericAmount * ratio)
+      ? Math.floor(numericAmount * ratio)
+      : 0
+  const amountPresets = AMOUNT_PRESETS.filter(
+    (value) => !amountValidationError(String(value), minAmount, maxAmount)
+  )
+
   const submitCard = async () => {
     const key = cardKey.trim()
     if (!key) {
@@ -84,7 +135,7 @@ export default function MemberRecharge() {
     setCardMsg('')
     try {
       const res = await apiPost('rechargecard', { key })
-      setCardMsg(`充值成功，${res.points || 0} 积分已到账，当前余额 ${res.balance || 0}`)
+      setCardMsg(`充值成功，${res.points || 0} ${pointsName}已到账，当前余额 ${res.balance || 0} ${pointsName}`)
       setCardKey('')
       loadLogs(1).catch(() => {})
     } catch (err) {
@@ -95,19 +146,28 @@ export default function MemberRecharge() {
   }
 
   const submitPay = async () => {
-    if (!channelKey) {
+    setPayErr('')
+    setPayMsg('')
+    if (!channelKey || !selectedChannel) {
       setPayErr('请选择支付方式')
       return
     }
-    if (!amount.trim()) {
-      setPayErr('请输入充值金额')
+    const validationError = amountValidationError(amount, minAmount, maxAmount)
+    if (validationError) {
+      setPayErr(validationError)
+      return
+    }
+    if (!ratioValid || expectedPoints <= 0) {
+      setPayErr('兑换比例未配置或当前金额无法获得有效到账数量')
       return
     }
     const [channel, sub] = channelKey.split('|')
     setPayBusy(true)
-    setPayErr('')
     try {
       const res = await apiPost('paycreate', { amount: amount.trim(), channel, sub })
+      if (res.points !== undefined && res.points !== null) {
+        setPayMsg(`订单已创建，本单准确到账 ${res.points} ${pointsName}`)
+      }
       if (res.type === 'redirect' && res.url) {
         window.location.href = res.url
         return
@@ -134,11 +194,8 @@ export default function MemberRecharge() {
     }
   }
 
-  const channels = (payData && payData.channels) || []
-  const onlineEnabled = Boolean(payData && payData.enabled)
-
   return (
-    <div className="page page--member">
+    <div className="page page--member m-recharge-page">
       <MemberNav title="充值中心" />
 
       <div className="chips m-tabs">
@@ -188,18 +245,44 @@ export default function MemberRecharge() {
                 <div className="m-card__head">
                   <strong>在线充值</strong>
                   <span>
-                    {payData.points_per_yuan ? `1 元 = ${payData.points_per_yuan} 积分` : ''}
+                    {Number.isFinite(rateRatio) && rateRatio > 0
+                      ? `1 ${selectedChannel && isUsdt ? 'USDT' : '元'} = ${rateRatio} ${pointsName}`
+                      : ''}
                   </span>
                 </div>
                 <div className="field">
-                  <span>充值金额（{payData.min} - {payData.max}）</span>
+                  <span>充值金额（{minAmount} - {maxAmount}）</span>
                   <input
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="请输入充值金额"
+                    onChange={(e) => {
+                      setAmount(e.target.value)
+                      setPayErr('')
+                      setPayMsg('')
+                    }}
+                    placeholder="请输入自定义金额"
                     inputMode="decimal"
+                    autoComplete="off"
                   />
                 </div>
+                {amountPresets.length ? (
+                  <div className="m-amount-presets" aria-label="常用金额">
+                    {amountPresets.map((value) => (
+                      <button
+                        type="button"
+                        key={value}
+                        className={!amountError && Number(amount) === value ? ' is-active' : ''}
+                        aria-pressed={!amountError && Number(amount) === value}
+                        onClick={() => {
+                          setAmount(String(value))
+                          setPayErr('')
+                          setPayMsg('')
+                        }}
+                      >
+                        {value}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 <div className="m-channel-list">
                   {channels.map((item) => {
                     const value = `${item.channel}|${item.sub || ''}`
@@ -208,7 +291,12 @@ export default function MemberRecharge() {
                         type="button"
                         key={value}
                         className={`m-channel${channelKey === value ? ' is-active' : ''}`}
-                        onClick={() => setChannelKey(value)}
+                        aria-pressed={channelKey === value}
+                        onClick={() => {
+                          setChannelKey(value)
+                          setPayErr('')
+                          setPayMsg('')
+                        }}
                       >
                         <strong>{item.name}</strong>
                         <span>{item.desc}</span>
@@ -216,6 +304,12 @@ export default function MemberRecharge() {
                     )
                   })}
                 </div>
+                {expectedPoints > 0 ? (
+                  <p className="m-points-estimate" aria-live="polite">
+                    预计到账 <strong>{expectedPoints} {pointsName}</strong>
+                  </p>
+                ) : null}
+                {payMsg ? <p className="m-ok">{payMsg}</p> : null}
                 {payErr ? <p className="auth-error">{payErr}</p> : null}
                 <button type="button" className="btn btn--primary btn--wide" disabled={payBusy} onClick={submitPay}>
                   {payBusy ? '正在发起支付…' : '去支付'}
@@ -246,9 +340,9 @@ export default function MemberRecharge() {
           </div>
           {summary ? (
             <div className="m-summary">
-              <span>充值卡 {summary.card_points || 0} 积分</span>
+              <span>充值卡 {summary.card_points || 0} {pointsName}</span>
               <span>在线 ￥{Number(summary.online_cny || 0).toFixed(2)}</span>
-              <span>分销 {summary.dist_points || 0} 积分</span>
+              <span>分销 {summary.dist_points || 0} {pointsName}</span>
             </div>
           ) : null}
           <LoadState loading={logLoading} error={logError} empty={!logs.length} emptyText="暂无充值记录">
@@ -265,7 +359,7 @@ export default function MemberRecharge() {
                   <div className="m-item__foot">
                     <span className={`m-tag${item.status === 1 ? ' is-ok' : ' is-wait'}`}>{item.status_name}</span>
                     <span className="m-item__amount">
-                      {item.amount !== '-' ? item.amount : `+${item.points} 积分`}
+                      {item.amount !== '-' ? item.amount : `+${item.points} ${pointsName}`}
                     </span>
                   </div>
                   {item.orderno ? <p className="m-item__meta">订单号：{item.orderno}</p> : null}

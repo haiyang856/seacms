@@ -1,16 +1,28 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { apiGet, apiPost, resolveAsset } from '../api/client'
+import { apiGet, apiPost } from '../api/client'
 import { useRemote } from '../api/hooks'
 import PosterCard from '../components/PosterCard'
+import SafeImage from '../components/SafeImage'
 import SectionHeader from '../components/SectionHeader'
 import { ChevronRight, ClockIcon, HeartIcon, UserIcon } from '../components/Icons'
 import { clearHistory, getHistory, historyLabel, historyPlayLink, historyProgress } from '../utils/storage'
 import { initialOf } from '../utils/format'
+import {
+  clearAppCache,
+  formatCacheSize,
+  isCacheSupported,
+  refreshCacheUsage,
+  subscribeCacheUsage
+} from '../utils/imageCache'
 
 export default function Mine() {
   const navigate = useNavigate()
   const [history, setHistory] = useState(() => getHistory())
+  const [cacheBytes, setCacheBytes] = useState(0)
+  const [cacheBusy, setCacheBusy] = useState(false)
+  const [cacheTip, setCacheTip] = useState('')
+  const cacheSupported = isCacheSupported()
   const { data: me, loading, reload } = useRemote(
     () =>
       apiGet('myinfo').catch((err) => {
@@ -27,6 +39,29 @@ export default function Mine() {
   )
 
   const favList = useMemo(() => (favorites && favorites.list) || [], [favorites])
+
+  useEffect(() => {
+    if (!cacheSupported) return undefined
+    refreshCacheUsage().catch(() => {})
+    return subscribeCacheUsage(setCacheBytes)
+  }, [cacheSupported])
+
+  const clearCache = async () => {
+    if (cacheBusy) return
+    if (!window.confirm('确定清空图片和静态资源缓存吗？不会删除登录状态、观看记录或收藏。')) return
+    setCacheBusy(true)
+    setCacheTip('正在清空…')
+    try {
+      await clearAppCache()
+      setCacheBytes(0)
+      setCacheTip('缓存已清空')
+    } catch (err) {
+      setCacheTip('清空失败，请稍后重试')
+      refreshCacheUsage().catch(() => {})
+    } finally {
+      setCacheBusy(false)
+    }
+  }
 
   const logout = async () => {
     try {
@@ -50,7 +85,7 @@ export default function Mine() {
         <div className="mine-user">
           <span className="mine-avatar">
             {logged && me.pic ? (
-              <img src={resolveAsset(me.pic)} alt="" />
+              <SafeImage src={me.pic} alt="" loading="eager" />
             ) : logged ? (
               <i>{initialOf(me.username)}</i>
             ) : (
@@ -164,6 +199,28 @@ export default function Mine() {
           <p className="muted">暂无观看记录</p>
         )}
       </section>
+
+      {cacheSupported ? (
+        <section className="section">
+          <div className="m-card cache-card">
+            <div className="m-card__head">
+              <strong>缓存与存储</strong>
+              <span>图片及静态资源当前占用 {formatCacheSize(cacheBytes)}，图片缓存上限 1GB，超出后自动清理最久未使用的内容。</span>
+            </div>
+            <div className="cache-card__action">
+              <span>{cacheTip || '清理后下次浏览需重新加载图片'}</span>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={clearCache}
+                disabled={cacheBusy}
+              >
+                {cacheBusy ? '清理中…' : '清空缓存'}
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className="section section--menu">
         <Link className="menu-row" to="/member">

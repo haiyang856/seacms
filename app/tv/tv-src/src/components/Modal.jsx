@@ -6,11 +6,11 @@ export default function Modal({ title, description, onClose, children, footer, w
   const cardRef = useRef(null)
   useEffect(() => {
     const previous = document.activeElement
-    const app = document.querySelector('#app-shell')
+    const app = document.querySelector('#root')
     if (app) app.inert = true
     document.body.classList.add('modal-open')
     requestAnimationFrame(() => {
-      const target = cardRef.current?.querySelector('[data-autofocus], button, a, input')
+      const target = cardRef.current?.querySelector('[data-autofocus]') || cardRef.current?.querySelector('button, a, input')
       target?.focus({ preventScroll: true })
     })
     return () => {

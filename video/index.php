@@ -52,38 +52,76 @@ $uid=isset($_SESSION['sea_user_id']) ? $_SESSION['sea_user_id'] : 0;
 $uid = intval($uid);
 if($action=="pay")
 {
-		if(empty($_SESSION['sea_user_id'])){showMsg("请先登录","../member/login.php"); exit();}	
-		$row7=$dsql->GetOne("Select v_money from sea_data where v_id='$vid'");
-		$row7=is_array($row7)?$row7:array(); $vmoney=intval($row7['v_money']);
-		if($vmoney=="" OR empty($vmoney)){$vmoney=0;}
-		$row6=$dsql->GetOne("Select * from sea_member where id='$uid'");
-		$row6=is_array($row6)?$row6:array(); if($row6['points']<$vmoney)
+	if(empty($_SESSION['sea_user_id'])){showMsg("请先登录","../member/login.php"); exit();}
+	$from2 = isset($_REQUEST['from2']) && is_numeric($_REQUEST['from2']) ? intval($_REQUEST['from2']) : intval($from);
+	$turl= $_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
+	$turl= str_replace('&action=pay&from2='.$from2,'',$turl);
+	$turl= str_replace('&action=pay','',$turl);
+	$turl= "//".$turl;
+	$row7=$dsql->GetOne("Select v_money,tid from sea_data where v_id='$vid'");
+	$row7=is_array($row7)?$row7:array(); $vmoney=intval($row7['v_money'] ?? 0);
+	if($vmoney<=0 || getUserAuth(intval($row7['tid'] ?? 0),'pay')){echo "<script>alert('本集无需购买');top.location.href='".$turl."';</script>";exit;}
+	$chargeCount = 0;
+	$playRow = $dsql->GetOne("select body from sea_playdata where v_id=$vid");
+	$playGroups = explode('$$$', (string)($playRow['body'] ?? ''));
+	$currentPlayGroup = $playGroups[intval($from)] ?? '';
+	$pair = explode('$$', $currentPlayGroup, 2);
+	$chargeCount = isset($pair[1]) ? count(explode('#', $pair[1])) : 0;
+	$vipRule = $dsql->GetOne("select v_vip from sea_data where v_id=$vid");
+	$vipRuleText = (string)($vipRule['v_vip'] ?? '');
+	$chargeIndexes = array();
+	if(strpos($vipRuleText,'s')!==false){
+		$limit=max(0,intval(str_ireplace('s','',$vipRuleText)));
+		for($i=0;$i<min($chargeCount,$limit);$i++) $chargeIndexes[]=$i;
+	}elseif(strpos($vipRuleText,'e')!==false){
+		$limit=max(0,intval(str_ireplace('e','',$vipRuleText)));
+		for($i=max(0,$chargeCount-$limit);$i<$chargeCount;$i++) $chargeIndexes[]=$i;
+	}elseif(strpos($vipRuleText,'a')!==false){
+		for($i=0;$i<$chargeCount;$i++) $chargeIndexes[]=$i;
+	}elseif(strpos($vipRuleText,'f')!==false){
+		$start=max(0,intval(str_ireplace('f','',$vipRuleText)));
+		for($i=$start;$i<$chargeCount;$i++) $chargeIndexes[]=$i;
+	}else{
+		foreach(explode(',',$vipRuleText) as $value){$index=intval($value)-1;if($index>=0) $chargeIndexes[]=$index;}
+	}
+	if(!in_array($from2,$chargeIndexes,true)){echo "<script>alert('本集无需购买');top.location.href='".$turl."';</script>";exit;}
+	$lockName='seacms_'.substr(hash('sha256','buyvideo:'.$uid.':'.$vid.':'.$from2),0,40);
+	$lockRow=$dsql->GetOne("select get_lock('$lockName',6) as locked");
+	if(!is_array($lockRow) || intval($lockRow['locked'])!==1){showMsg("订单正在处理，请稍后刷新","-1");exit;}
+	$row3 = $dsql->GetOne("Select * From sea_buy where vid=$vid and vfrom=$from2 and uid=$uid limit 1");
+	if(is_array($row3))
+	{
+		$dsql->GetOne("select release_lock('$lockName') as released");
+		echo "<script>alert('本集已购买，无需重复支付');top.location.href='".$turl."';</script>";exit;
+	}
+	$row6=$dsql->GetOne("Select username,points from sea_member where id='$uid'");
+	$row6=is_array($row6)?$row6:array();
+	if(intval($row6['points'] ?? 0)<$vmoney)
+	{
+		$dsql->GetOne("select release_lock('$lockName') as released");
+		showMsg("抱歉，".$cfg_pointsname."不足，系统将跳转至充值中心","../member/index.php",0,5000); exit();
+	}
+	$affected=intval($dsql->ExecuteNoneQuery2("Update sea_member set points=points-$vmoney where id=$uid and points>=$vmoney"));
+	if($affected===1)
+	{
+		$now=time();
+		$inserted=$dsql->ExecuteNoneQuery("insert into sea_buy(uid,vid,vfrom,vpaypoints,kptime) values('$uid','$vid','$from2','$vmoney','$now')");
+		if(!$inserted)
 		{
-			showMsg("抱歉，".$cfg_pointsname."不足，系统将跳转至充值中心","../member/index.php",0,5000); exit();
+			$dsql->ExecuteNoneQuery("update sea_member set points=points+$vmoney where id=$uid");
+			$dsql->GetOne("select release_lock('$lockName') as released");
+			showMsg("购买记录写入失败，已退回本次扣分，请稍后重试","-1");exit;
 		}
-		$vid = (isset($vid) && is_numeric($vid) ? $vid : 0);
-		$from2 = (isset($from2) && is_numeric($from2) ? $from2 : 0);
-		$row3 = $dsql->GetOne("Select * From sea_buy where vid=$vid and vfrom=$from2 and uid=$uid ");
-		$turl= $_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
-		$turl= str_replace('&action=pay&from2='.$from2,'',$turl);
-		$turl= "//".$turl;
-		if(!is_array($row3))
-		{
-			$rowpay = $dsql->GetOne("Select * From sea_data where v_id=$vid");
-			$rowpay=is_array($rowpay)?$rowpay:array(); $vmoneypay=$rowpay['v_money'];
-			$sqlpay="Update sea_member set points = points-$vmoneypay where id=$uid";
-			$dsql->ExecuteNoneQuery("$sqlpay");
-			$dsql->ExecuteNoneQuery("insert into sea_buy values('','$uid','$vid','$from2','$vmoneypay','".time()."')");
-			// 三级分销：视频消费计佣（T0 生成待结算佣金）
-			require_once(sea_ROOT . '/include/dist/bootstrap.php');
-			dist_commission_on_consume($uid, intval($vmoneypay), 1, intval($vid), dist_new_no('V'));
-			dist_try_activate($uid);
-			echo "<script>alert('购买成功');top.location.href='".$turl."';</script>";
-			exit;
-		}
-		else
-		{echo "<script>alert('已购买！');top.location.href='".$turl."';</script>";exit;}
-	
+		// 三级分销：视频消费计佣（T0 生成待结算佣金）
+		require_once(sea_ROOT . '/include/dist/bootstrap.php');
+		dist_commission_on_consume($uid, intval($vmoney), 1, intval($vid), dist_new_no('V'));
+		dist_try_activate($uid);
+		$dsql->GetOne("select release_lock('$lockName') as released");
+		echo "<script>alert('购买成功');top.location.href='".$turl."';</script>";
+		exit;
+	}
+	$dsql->GetOne("select release_lock('$lockName') as released");
+	showMsg("抱歉，".$cfg_pointsname."不足或账户状态已变化，请刷新后重试","../member/index.php",0,5000); exit();
 }
 
 echoPlay($vid);

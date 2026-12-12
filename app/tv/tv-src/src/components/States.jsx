@@ -15,8 +15,8 @@ export function ErrorState({ error, onRetry, title = '内容加载失败' }) {
   const disabled = error?.code === 403 && error?.data?.app_status === 'disabled'
   return <div className="page-container"><div className="error-panel">
     <span className="empty-icon"><Icon name={disabled ? 'shield' : 'refresh'} size={34} /></span>
-    <h1>{disabled ? 'APP 数据接口未开启' : title}</h1>
-    <p>{disabled ? '请在海洋 CMS 后台开启「APP 功能」，TV 与手机 App 才能读取影片、搜索和收藏数据。' : (error?.message || '请检查网络或接口配置后重试。')}</p>
+    <h1>{disabled ? '服务暂未开放' : title}</h1>
+    <p>{disabled ? '当前服务暂未开放，请联系站点管理员后重试。' : (error?.message || '请检查网络连接后重试。')}</p>
     {onRetry ? <button className="btn btn-primary focusable" type="button" onClick={onRetry} data-focus-key="retry-button"><Icon name="refresh" />重新加载</button> : null}
   </div></div>
 }

@@ -152,23 +152,48 @@ export async function pinyinSearch({ keyword, page = 1, pagesize = 30 }) {
 export const clearApiCache = () => cache.clear()
 export const getBootInfo = () => bootInfo
 
+export function siteRootUrl() {
+  return new URL(siteBaseUrl(), window.location.origin).toString()
+}
+
+function siteBaseUrl() {
+  // TV 固定部署在 /app/tv/，从当前文档推导站点根目录，兼容子目录部署。
+  const marker = '/app/tv/'
+  const pathname = window.location.pathname
+  const index = pathname.indexOf(marker)
+  if (index >= 0) return pathname.slice(0, index + 1)
+  const parts = pathname.split('/').filter(Boolean)
+  parts.pop()
+  return `${window.location.origin}/${parts.join('/')}${parts.length ? '/' : ''}`
+}
+
 export function resolveAsset(path) {
   if (!path) return ''
   let value = String(path).trim()
   if (!value) return ''
+  if (value.startsWith('data:') || value.startsWith('blob:')) return value
   if (value.startsWith('//')) value = `${window.location.protocol}${value}`
   if (/^http:\/\//i.test(value) && window.location.protocol === 'https:') value = value.replace(/^http:\/\//i, 'https://')
   if (/^https?:\/\//i.test(value)) return value
-  if (value.startsWith('/')) return value
-  return `/${value.replace(/^\.?\//, '')}`
+  const base = siteBaseUrl()
+  if (value.startsWith('/')) return `${window.location.origin}${value}`
+  if (value.startsWith('./')) value = value.slice(2)
+  return new URL(value, `${window.location.origin}${base}`).toString()
 }
 
 export function originalAsset(path) {
-  if (!path) return ''
-  const value = String(path).trim()
-  if (value.startsWith('//')) return `${window.location.protocol}${value}`
-  if (/^https?:\/\//i.test(value)) return value
-  return resolveAsset(value)
+  return resolveAsset(path)
+}
+
+export function proxyImageUrl(value) {
+  const source = resolveAsset(value)
+  if (!/^https?:\/\//i.test(source)) return source
+  const endpoint = import.meta.env.DEV ? '/app/tv/image.php' : new URL('./image.php', document.baseURI).toString()
+  const url = new URL(endpoint, document.baseURI)
+  url.searchParams.set('url', source)
+  url.searchParams.set('fallback', '1')
+  url.searchParams.set('v', '2')
+  return url.toString()
 }
 
 export function decodeText(value) {

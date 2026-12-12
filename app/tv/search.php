@@ -1,6 +1,6 @@
 <?php
 /**
- * 幕境 TV 只读拼音搜索适配器。
+ * TV 只读拼音搜索适配器。
  * 不修改 CMS 代码、不修改数据库结构；复用 v_enname / v_name 等现有字段。
  */
 declare(strict_types=1);
@@ -33,7 +33,7 @@ $root = dirname(__DIR__, 2);
 $configFile = $root . '/data/common.inc.php';
 if (!is_file($configFile)) {
     http_response_code(500);
-    exit(json_encode(['code' => 500, 'msg' => '未找到 CMS 数据库配置'], JSON_UNESCAPED_UNICODE));
+    exit(json_encode(['code' => 500, 'msg' => '搜索服务暂不可用'], JSON_UNESCAPED_UNICODE));
 }
 require $configFile;
 

@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
-import { apiGet, resolveAsset } from '../api/client'
+import { apiGet } from '../api/client'
+
 import { useRemote } from '../api/hooks'
 import LoadState from '../components/LoadState'
+import SafeImage from '../components/SafeImage'
 import { stripHtml } from '../utils/format'
 
 export default function Topics() {
@@ -30,7 +32,7 @@ export default function Topics() {
             >
               <span className="topic-item__pic">
                 {topic.pic || topic.spic ? (
-                  <img src={resolveAsset(topic.pic || topic.spic)} alt={topic.name} loading="lazy" />
+                  <SafeImage src={topic.pic || topic.spic} alt={topic.name} loading="lazy" />
                 ) : (
                   <span className="topic-item__fallback" />
                 )}

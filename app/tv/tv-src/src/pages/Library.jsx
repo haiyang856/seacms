@@ -21,7 +21,8 @@ export default function Library() {
   const area = params.get('area') || '全部'
   const year = params.get('year') || '全部'
   const lang = params.get('lang') || '全部'
-  const sort = params.get('sort') || 'hit'
+  const requestedSort = params.get('sort')
+  const sort = requestedSort === 'new' ? 'time' : (SORTS.some(([value]) => value === requestedSort) ? requestedSort : 'time')
   const topType = types.find((item) => String(item.id) === String(topId))
   const children = topType?.children || []
 
@@ -31,7 +32,7 @@ export default function Library() {
     area: area === '全部' ? '' : area,
     year: year === '全部' ? '' : year,
     lang: lang === '全部' ? '' : lang,
-    order: sort === 'new' ? 'time' : sort
+    order: sort
   }), [topId, subId, genre, area, year, lang, sort])
   const feed = useVideoFeed(requestParams, 30)
   const sentinelRef = useRef(null)
@@ -50,15 +51,17 @@ export default function Library() {
     if (!value || value === '全部' || value === '0') next.delete(key)
     else next.set(key, value)
     if (key === 'type') next.delete('subtype')
-    setPendingFocus(focusKey)
-    setParams(next)
-    window.scrollTo({ top: 0, behavior: 'auto' })
+    if (next.toString() !== params.toString()) {
+      setPendingFocus(focusKey)
+      setParams(next)
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
   }
 
   if (siteError && !types.length) return <ErrorState error={siteError} onRetry={retrySite} />
-  if (!types.length) return <PageSkeleton />
+  if (!types.length) return <div className="library-page"><PageSkeleton cards={18} /></div>
 
-  return <div className="page-container">
+  return <div className="page-container library-page">
     <div className="page-intro"><div><span className="eyebrow">FILM LIBRARY</span><h1 style={{ marginTop: 14 }}>发现下一部好故事</h1><p>共找到 {feed.total ? feed.total.toLocaleString('zh-CN') : '…'} 部作品，筛选条件会保留在网址中。</p></div></div>
     <div className="filter-bar">
       <FilterRow label="频道">

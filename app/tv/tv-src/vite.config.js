@@ -7,6 +7,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/include': { target: 'http://127.0.0.1', changeOrigin: false },
+      '/app/tv/image.php': { target: 'http://127.0.0.1', changeOrigin: false },
       '/search.php': { target: 'http://127.0.0.1', changeOrigin: false, rewrite: () => '/app/tv/search.php' }
     }
   },

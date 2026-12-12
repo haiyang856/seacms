@@ -89,7 +89,7 @@ export function AuthFields({ mode, values, setValue, captcha, compact = false })
 }
 
 export default function LoginForm({ onClose, onSuccess, initialMode = 'login' }) {
-  const { refreshMember, showToast } = useApp()
+  const { refreshMember, showToast, brandName } = useApp()
   const [mode, setMode] = useState(initialMode)
   const [values, setValues] = useState({ userid: '', username: '', password: '', repassword: '', email: '', phone: '', ref: '', validate: '' })
   const [error, setError] = useState('')
@@ -297,7 +297,7 @@ export default function LoginForm({ onClose, onSuccess, initialMode = 'login' })
   }
 
   return <Modal
-    title={mode === 'login' ? '登录幕境账号' : '注册海洋 CMS 账号'}
+    title={mode === 'login' ? `登录${brandName}账号` : `注册${brandName}账号`}
     description={mode === 'login' ? '登录后收藏与网站同步，也可使用手机扫码安全输入。' : '注册成功后自动登录；带 * 的邮箱为站点必填项。'}
     onClose={onClose}
     wide={qrOpen}
@@ -308,10 +308,11 @@ export default function LoginForm({ onClose, onSuccess, initialMode = 'login' })
       <button type="button" role="tab" aria-selected={mode === 'register'} className={`focusable${mode === 'register' ? ' is-selected' : ''}`} onClick={() => switchMode('register')} data-focus-key="auth-tab-register">注册新账号</button>
     </div>
     {!qrOpen ? <form className={`tv-login-form${mode === 'register' ? ' is-register-form' : ''}`} onSubmit={(event) => { event.preventDefault(); authenticate() }}>
+      <button className="auth-qr-switch auth-qr-switch--first focusable" type="button" onClick={openQr} data-focus-key="auth-qr-open" data-autofocus><Icon name="grid" size={22} /><span><strong>手机扫码{mode === 'login' ? '登录' : '注册'}</strong><small>首选方式：用手机输入，避免电视遥控器逐字填写</small></span><Icon name="right" size={18} /></button>
+      <div className="auth-form-divider"><span>或使用账号密码</span></div>
       <AuthFields mode={mode} values={{ ...values, distEnabled }} setValue={setValue} captcha={captcha} />
       {error ? <p className="form-error" role="alert">{error}</p> : null}
-      <button className="btn btn-primary focusable" type="submit" disabled={submitting} data-autofocus>{submitting ? '请稍候…' : mode === 'login' ? '登录' : '注册并登录'}</button>
-      <button className="auth-qr-switch focusable" type="button" onClick={openQr} data-focus-key="auth-qr-open"><Icon name="grid" size={20} /><span><strong>手机扫码{mode === 'login' ? '登录' : '注册'}</strong><small>用手机输入，避免电视键盘输入长密码</small></span><Icon name="right" size={18} /></button>
+      <button className="btn btn-primary focusable" type="submit" disabled={submitting}>{submitting ? '请稍候…' : mode === 'login' ? '登录' : '注册并登录'}</button>
       <p className="login-note">{mode === 'login' ? '还没有账号？切换到“注册新账号”。' : '注册即创建本站会员账号；若站点开启短信/邮件验证，需按网站提示完成。'}游客仍可使用本机收藏与续播。</p>
     </form> : <div className="auth-qr-layout">
       <div className="auth-qr-panel">
@@ -324,7 +325,7 @@ export default function LoginForm({ onClose, onSuccess, initialMode = 'login' })
         <p className="auth-security-note"><Icon name="shield" size={17} />资料仅用于本次登录/注册，指令读取后即清除；不会保存到电视浏览器本地。</p>
         {localHostname() ? <div className="remote-address-tip">
           <strong>当前是本机地址，手机无法直接扫码访问。</strong>
-          <span>请用电视所在电脑的局域网 IP 打开 TV 页面（例如 <code>http://192.168.1.10/app/tv/</code>），再重新扫码。</span>
+          <span>请使用电脑的局域网 IP 地址打开当前 TV 页面，再重新扫码。</span>
         </div> : null}
         {remoteState ? <p className="auth-remote-state">{remoteState}</p> : null}
         {error || pairError ? <p className="form-error" role="alert">{error || pairError}</p> : null}

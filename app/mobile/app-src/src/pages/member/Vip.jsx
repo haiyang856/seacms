@@ -23,10 +23,11 @@ export default function MemberVip() {
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState('')
   const [errMsg, setErrMsg] = useState('')
+  const pointsName = (data && data.points_name) || '积分'
 
   const buy = async (group, mon) => {
     const price = group.prices[String(mon)]
-    if (!window.confirm(`确认消耗 ${price} 积分开通「${group.name}」${MONTHS.find((m) => m.mon === mon).label}？`)) return
+    if (!window.confirm(`确认消耗 ${price} ${pointsName}开通「${group.name}」${MONTHS.find((m) => m.mon === mon).label}？`)) return
     setBusy(`${group.gid}-${mon}`)
     setMsg('')
     setErrMsg('')
@@ -52,12 +53,12 @@ export default function MemberVip() {
             <section className="section">
               <div className="m-balance">
                 <div>
-                  <span>我的积分</span>
+                  <span>我的{pointsName}</span>
                   <strong>{data.points || 0}</strong>
                 </div>
                 <div>
-                  <span>积分名称</span>
-                  <strong>{data.points_name || '积分'}</strong>
+                  <span>{pointsName}名称</span>
+                  <strong>{pointsName}</strong>
                 </div>
               </div>
             </section>
@@ -69,7 +70,7 @@ export default function MemberVip() {
                     <article className="m-card" key={group.gid}>
                       <div className="m-card__head">
                         <strong>{group.name}</strong>
-                        <span>基础 {group.upgrade} 积分/月</span>
+                        <span>基础 {group.upgrade} {pointsName}/月</span>
                       </div>
                       <div className="m-vip-actions">
                         {MONTHS.map((item) => (
@@ -81,7 +82,7 @@ export default function MemberVip() {
                             onClick={() => buy(group, item.mon)}
                           >
                             <span>{item.label}</span>
-                            <strong>{group.prices[String(item.mon)]} 积分</strong>
+                            <strong>{group.prices[String(item.mon)]} {pointsName}</strong>
                           </button>
                         ))}
                       </div>

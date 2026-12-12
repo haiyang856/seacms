@@ -1,4 +1,4 @@
-const CACHE = 'mujing-mobile-v2'
+const CACHE = 'mujing-mobile-v4'
 const PRECACHE = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png']
 
 self.addEventListener('install', (event) => {
@@ -31,7 +31,8 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.indexOf('json.php') !== -1 || url.pathname.endsWith('/config.js')) return
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('./index.html')))
+    // 入口始终优先获取最新 HTML，避免旧 index.html 长期引用已清理的旧哈希资源。
+    event.respondWith(fetch(request, { cache: 'no-cache' }).catch(() => caches.match('./index.html')))
     return
   }
 

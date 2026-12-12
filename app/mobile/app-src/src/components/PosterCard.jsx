@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { posterUrl, scoreText, subtitleOf, initialOf } from '../utils/format'
+import { scoreText, subtitleOf, initialOf } from '../utils/format'
 import { StarIcon } from './Icons'
+import SafeImage from './SafeImage'
 
 export default function PosterCard({
   video,
@@ -13,7 +14,6 @@ export default function PosterCard({
   progress = 0
 }) {
   const [failed, setFailed] = useState(false)
-  const pic = posterUrl(video)
   const score = scoreText(video.score || video.v_score)
   const note =
     badge !== undefined
@@ -26,14 +26,14 @@ export default function PosterCard({
   return (
     <Link to={to || `/detail/${video.id}`} className={classes}>
       <div className="poster__frame">
-        {pic && !failed ? (
-          <img
+        {!failed ? (
+          <SafeImage
             className="poster__img"
-            src={pic}
+            src={video.pic || video.v_pic || video.spic || video.v_spic || ''}
             alt={video.name || ''}
             loading="lazy"
             decoding="async"
-            onError={() => setFailed(true)}
+            onFinalError={() => setFailed(true)}
           />
         ) : (
           <div className="poster__placeholder" aria-hidden="true">

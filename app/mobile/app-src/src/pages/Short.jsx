@@ -1,10 +1,11 @@
 import { useNavigate } from 'react-router-dom'
 import { useInfiniteScroll, useVideoFeed } from '../api/hooks'
 import PosterCard from '../components/PosterCard'
+import SafeImage from '../components/SafeImage'
 import SectionHeader from '../components/SectionHeader'
 import { PosterSkeleton } from '../components/Skeleton'
 import { PlayIcon, SearchIcon } from '../components/Icons'
-import { posterUrl, subtitleOf } from '../utils/format'
+import { subtitleOf } from '../utils/format'
 
 export default function Short() {
   const navigate = useNavigate()
@@ -24,7 +25,7 @@ export default function Short() {
 
       {featured ? (
         <button type="button" className="short-hero" onClick={() => navigate(`/detail/${featured.id}`)}>
-          <img src={posterUrl(featured)} alt="" />
+          <SafeImage src={featured.pic || featured.v_pic || featured.spic || featured.v_spic || ''} alt="" />
           <span className="short-hero__shade" />
           <span className="short-hero__play">
             <PlayIcon size={14} />

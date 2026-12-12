@@ -1,11 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { apiGet, apiPost, ensureToken, getBootInfo, normalizeVideo, setCategoryNames } from '../api/client'
 import { compactMovie, defaultSettings, loadLocal, saveLocal } from '../utils/storage'
+import { configureImageCache, refreshImageCacheUsage } from '../utils/imageCache'
 
 const AppContext = createContext(null)
 
 export function AppProvider({ children }) {
-  const initial = useMemo(loadLocal, [])
+  const initial = useMemo(() => {
+    const loaded = loadLocal()
+    // 在子组件读取图片前应用用户的缓存开关，避免启动瞬间读取旧副本。
+    configureImageCache(loaded.settings.imageCacheSize)
+    return loaded
+  }, [])
   const [site, setSite] = useState(null)
   const [appConfig, setAppConfig] = useState(() => getBootInfo()?.app || null)
   const [appDisabled, setAppDisabled] = useState(false)
@@ -82,7 +88,9 @@ export function AppProvider({ children }) {
     try {
       const data = await apiGet('myinfo')
       setMember(data?.login ? data : null)
-      if (data?.login) await loadFavorites()
+      if (data?.login) {
+        await loadFavorites()
+      }
       else { setServerFavorites([]); setFavoriteStates({}) }
       return data
     } catch (error) {
@@ -109,6 +117,11 @@ export function AppProvider({ children }) {
   useEffect(() => {
     document.body.classList.toggle('reduce-motion', !!settings.reduceMotion)
   }, [settings.reduceMotion])
+
+  useEffect(() => {
+    configureImageCache(settings.imageCacheSize)
+    refreshImageCacheUsage()
+  }, [settings.imageCacheSize])
 
   const favoriteItems = member ? serverFavorites : guestFavorites.map((item) => normalizeVideo(item))
   const favoriteIds = useMemo(() => favoriteItems.map((item) => Number(item.id)), [favoriteItems])
@@ -219,8 +232,10 @@ export function AppProvider({ children }) {
 
   const retrySite = useCallback(() => setSiteRetry((n) => n + 1), [])
 
+  const brandName = String(appConfig?.name || site?.site_name || '本站').trim() || '本站'
+
   const value = {
-    site, types, filters, siteLoading, siteError, retrySite,
+    site, types, filters, siteLoading, siteError, retrySite, brandName,
     appConfig, appDisabled, member, authChecking, refreshMember, logout,
     favoriteItems, favoriteIds, favoriteStates, isFavorite, checkFavoriteState, toggleFavorite, clearFavorites, favoriteBusy,
     history, saveProgress, removeHistory, clearHistory,

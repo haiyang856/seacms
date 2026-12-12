@@ -6,9 +6,10 @@ export function parsePlaySources(raw) {
     const parts = group.split('$$')
     const name = (parts[0] || `线路${groupIndex + 1}`).trim()
     const rest = parts[1] || ''
-    const episodes = rest.split('#').filter((item) => item !== '').map((item, index) => {
+    const episodes = rest.split('#').map((item, index) => {
       const fields = item.split('$')
       return {
+        index,
         name: formatEpisodeName(fields[0], index),
         url: (fields[1] || '').trim(),
         player: (fields[2] || '').trim()

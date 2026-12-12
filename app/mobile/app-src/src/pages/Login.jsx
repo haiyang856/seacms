@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { apiPost, ensureToken, getBootInfo } from '../api/client'
+import { apiPost, ensureToken, getBootInfo, resolveAsset } from '../api/client'
 import { BackIcon, SparkleIcon } from '../components/Icons'
 
 export default function Login() {
@@ -101,7 +101,11 @@ export default function Login() {
                 inputMode="numeric"
               />
               <button type="button" className="captcha-img" onClick={() => setStamp(Date.now())}>
-                <img src={`../${captcha.captcha_url}?t=${stamp}`} alt="验证码" />
+                <img
+                  src={`${resolveAsset(captcha.captcha_url)}?t=${stamp}`}
+                  alt="验证码"
+                  referrerPolicy="no-referrer"
+                />
               </button>
             </div>
           </label>

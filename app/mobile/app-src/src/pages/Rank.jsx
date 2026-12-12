@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { apiGet, resolveAsset } from '../api/client'
+import { apiGet } from '../api/client'
 import { useRemote } from '../api/hooks'
 import Chips from '../components/Chips'
+import SafeImage from '../components/SafeImage'
 import SectionHeader from '../components/SectionHeader'
 import { RowSkeleton } from '../components/Skeleton'
 import { ClockIcon, FireIcon, StarIcon } from '../components/Icons'
-import { hitText, posterUrl, scoreText, subtitleOf, yearText } from '../utils/format'
+import { hitText, scoreText, subtitleOf, yearText } from '../utils/format'
 
 const TABS = [
   { value: 'hit', label: '热播榜', icon: <FireIcon size={13} /> },
@@ -49,7 +50,7 @@ export default function Rank() {
               <button key={item.id} type="button" className="top3__item" onClick={() => navigate(`/detail/${item.id}`)}>
                 <span className={`top3__no top3__no--${index + 1}`}>{index + 1}</span>
                 <span className="top3__poster">
-                  {item.pic ? <img src={posterUrl(item)} alt="" loading="lazy" /> : null}
+                  {item.pic ? <SafeImage src={item.pic} alt="" loading="lazy" /> : null}
                   <span className="top3__shade" />
                   <span className="top3__name">{item.name}</span>
                 </span>
@@ -68,7 +69,7 @@ export default function Rank() {
               <button key={item.id} type="button" className="rank-row" onClick={() => navigate(`/detail/${item.id}`)}>
                 <span className="rank-row__no">{index + 4}</span>
                 <span className="rank-row__poster">
-                  {item.pic ? <img src={resolveAsset(item.pic)} alt="" loading="lazy" /> : null}
+                  {item.pic ? <SafeImage src={item.pic} alt="" loading="lazy" /> : null}
                 </span>
                 <span className="rank-row__main">
                   <strong>{item.name}</strong>
@@ -94,7 +95,7 @@ export default function Rank() {
                 className={`topic-card${topic.pic ? ' has-img' : ''}`}
                 to={`/topic/${topic.id}`}
               >
-                {topic.pic ? <img src={resolveAsset(topic.pic)} alt="" loading="lazy" /> : null}
+                {topic.pic ? <SafeImage src={topic.pic} alt="" loading="lazy" /> : null}
                 <span className="topic-card__title">{topic.name}</span>
                 <span className="topic-card__shade" />
               </Link>

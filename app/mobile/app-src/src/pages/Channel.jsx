@@ -83,9 +83,9 @@ export default function Channel() {
     setParams(value ? { type: value, order } : { order })
   }
 
-  const head = feed.items.slice(0, 6)
-  const rest = feed.items.slice(6)
-  const showRank = feed.items.length > 6
+  const head = feed.items.slice(0, 9)
+  const rest = feed.items.slice(9)
+  const showRank = feed.items.length > 9
 
   return (
     <div className="page page--channel">
@@ -114,7 +114,7 @@ export default function Channel() {
 
       <section className="section section--tight">
         <SectionHeader title="你的今日热播影片" more="更多" onMore={() => navigate('/rank')} />
-        {feed.loading && !feed.items.length ? <PosterSkeleton count={6} /> : null}
+        {feed.loading && !feed.items.length ? <PosterSkeleton count={9} /> : null}
         {head.length ? (
           <div className="grid grid--3">
             {head.map((item) => (

@@ -9,11 +9,11 @@ export function parsePlaySources(raw) {
       const rest = parts[1] || ''
       const episodes = rest
         .split('#')
-        .filter((item) => item !== '')
-        .map((item) => {
+        .map((item, index) => {
           const fields = item.split('$')
           return {
-            name: (fields[0] || '').trim(),
+            index,
+            name: (fields[0] || `第${index + 1}集`).trim(),
             url: (fields[1] || '').trim(),
             player: (fields[2] || '').trim()
           }

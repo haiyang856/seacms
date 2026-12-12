@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { apiGet, resolveAsset } from '../api/client'
+import { apiGet } from '../api/client'
 import { useRemote, useVideoFeed } from '../api/hooks'
 import SectionHeader from '../components/SectionHeader'
 import Chips from '../components/Chips'
 import CatCard from '../components/CatCard'
 import PosterCard from '../components/PosterCard'
-import { PosterSkeleton, ShelfSkeleton } from '../components/Skeleton'
+import SafeImage from '../components/SafeImage'
+import { PosterSkeleton } from '../components/Skeleton'
 import { FilmIcon, KidIcon, SparkleIcon, PlayIcon, SearchIcon, TopicIcon, TvIcon } from '../components/Icons'
 import { getHistory, historyLabel, historyPlayLink, historyProgress } from '../utils/storage'
 import { posterUrl, scoreText } from '../utils/format'
@@ -19,11 +20,18 @@ const CHIPS = [
   { value: 'anime', label: '动漫', icon: <KidIcon size={13} /> }
 ]
 
-function feedParams(chip) {
-  if (chip === 'movie') return { type: 1, order: 'hit' }
-  if (chip === 'tv') return { type: 2, order: 'hit' }
-  if (chip === 'variety') return { type: 4, order: 'hit' }
-  if (chip === 'anime') return { type: 3, order: 'hit' }
+const CHIP_MATCHERS = {
+  movie: /电影/,
+  tv: /电视剧|连续剧|剧集/,
+  variety: /综艺/,
+  anime: /动漫|动画/
+}
+
+function feedParams(chip, typeIds) {
+  if (chip !== 'featured') {
+    const type = typeIds[chip]
+    if (type) return { type, order: 'hit' }
+  }
   return { order: 'hit' }
 }
 
@@ -36,7 +44,17 @@ export default function Home() {
 
   const { data: home, loading } = useRemote(() => apiGet('home', {}, { cache: 60 }), [])
   const { data: site } = useRemote(() => apiGet('siteinfo', {}, { cache: 300 }), [])
-  const { items: feedItems, loading: feedLoading } = useVideoFeed(feedParams(chip), 9)
+  const typeIds = useMemo(() => {
+    const types = (site && site.video_types) || []
+    const result = {}
+    Object.entries(CHIP_MATCHERS).forEach(([key, matcher]) => {
+      const matched = types.find((type) => matcher.test(String(type.name || '')))
+      if (matched) result[key] = matched.id
+    })
+    return result
+  }, [site])
+  const { items: feedItems, loading: feedLoading } = useVideoFeed(feedParams(chip, typeIds), 9)
+  const activeChip = CHIPS.find((item) => item.value === chip) || CHIPS[0]
 
   const heroList = useMemo(() => {
     if (!home) return []
@@ -75,8 +93,6 @@ export default function Home() {
   }, [heroIndex, heroList.length])
 
   const hero = heroList[heroIndex] || null
-  const shelfList = history.length ? history : newList.slice(0, 6)
-  const shelfIsHistory = history.length > 0
 
   const pickTypeCover = (tid) => {
     const pool = [...heroList, ...hotList, ...newList]
@@ -106,10 +122,10 @@ export default function Home() {
         {hero ? (
           <div className="hero__media">
             {heroList.map((item, index) => (
-              <img
+              <SafeImage
                 key={item.id}
                 className={`hero__img${index === heroIndex ? ' is-active' : ''}`}
-                src={posterUrl(item)}
+                src={item.pic || item.v_pic || item.spic || item.v_spic || ''}
                 alt={item.name}
                 loading={index === 0 ? 'eager' : 'lazy'}
               />
@@ -162,49 +178,13 @@ export default function Home() {
         <Chips items={CHIPS} value={chip} onChange={setChip} />
       </div>
 
-      <section className="section">
+      <section className="section home-feed">
         <SectionHeader
-          title={shelfIsHistory ? '欢迎你回来续看' : '最近更新'}
+          title={`${activeChip.label}推荐`}
           more="更多"
-          onMore={() => navigate(shelfIsHistory ? '/me' : '/channel?order=time')}
+          onMore={() => navigate(typeIds[chip] ? `/channel?type=${typeIds[chip]}&order=hit` : '/channel?order=hit')}
         />
-        {loading && !shelfList.length ? (
-          <ShelfSkeleton />
-        ) : (
-          <div className="shelf">
-            {shelfList.map((item) => (
-              <PosterCard
-                key={item.id}
-                video={item}
-                variant="shelf"
-                showSub={false}
-                badge={shelfIsHistory ? historyLabel(item) : undefined}
-                progress={shelfIsHistory ? historyProgress(item) : 0}
-                to={shelfIsHistory ? historyPlayLink(item) : undefined}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {shelfIsHistory ? (
-        <section className="section">
-          <SectionHeader title="最近更新" more="更多" onMore={() => navigate('/channel?order=time')} />
-          {loading && !newList.length ? (
-            <PosterSkeleton count={6} />
-          ) : (
-            <div className="grid grid--3">
-              {newList.slice(0, 6).map((item) => (
-                <PosterCard key={item.id} video={item} />
-              ))}
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      <section className="section">
-        <SectionHeader title="为你推荐" more="更多" onMore={() => navigate('/channel')} />
-        {feedLoading && !feedItems.length ? <PosterSkeleton count={6} /> : null}
+        {feedLoading && !feedItems.length ? <PosterSkeleton count={9} /> : null}
         {!feedLoading && !feedItems.length ? <p className="muted">暂无内容</p> : null}
         {feedItems.length ? (
           <div className="grid grid--3">
@@ -213,6 +193,38 @@ export default function Home() {
             ))}
           </div>
         ) : null}
+      </section>
+
+      {history.length ? (
+        <section className="section">
+          <SectionHeader title="欢迎你回来续看" more="更多" onMore={() => navigate('/me')} />
+          <div className="shelf">
+            {history.map((item) => (
+              <PosterCard
+                key={item.id}
+                video={item}
+                variant="shelf"
+                showSub={false}
+                badge={historyLabel(item)}
+                progress={historyProgress(item)}
+                to={historyPlayLink(item)}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="section">
+        <SectionHeader title="最近更新" more="更多" onMore={() => navigate('/channel?order=time')} />
+        {loading && !newList.length ? (
+          <PosterSkeleton count={9} />
+        ) : (
+          <div className="grid grid--3">
+            {newList.slice(0, 9).map((item) => (
+              <PosterCard key={item.id} video={item} />
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="section">
@@ -250,7 +262,7 @@ export default function Home() {
               >
                 <span className="rank-shelf__no">{index + 1}</span>
                 <span className="rank-shelf__poster">
-                  {item.pic ? <img src={resolveAsset(item.pic)} alt="" loading="lazy" /> : null}
+                  {item.pic ? <SafeImage src={item.pic} alt="" loading="lazy" /> : null}
                 </span>
                 <span className="rank-shelf__name">{item.name}</span>
                 <span className="rank-shelf__score">{scoreText(item.score) || '—'}</span>

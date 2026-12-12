@@ -1,14 +1,120 @@
-import React, { useState } from 'react'
-import { originalAsset } from '../api/client'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { originalAsset, proxyImageUrl } from '../api/client'
 import Icon from './Icon'
+import { cacheImageAfterLoad, deleteImage, getCachedImage } from '../utils/imageCache'
 
-export default function VideoImage({ video, className = '', fetchPriority, alt = '', showFallbackTitle = true }) {
+function VideoImage({ video, className = '', fetchPriority, alt = '', showFallbackTitle = true }) {
+  const initial = video?.pic || originalAsset(video?.raw?.v_pic || video?.raw?.pic || video?.raw?.v_spic || video?.raw?.spic)
+  const sources = useMemo(() => {
+    if (!initial) return []
+    let secure = initial
+    try {
+      const url = new URL(initial)
+      if (url.protocol === 'http:' && url.hostname !== window.location.hostname && !/^\d+\.\d+\.\d+\.\d+$/.test(url.hostname)) {
+        secure = initial.replace(/^http:/i, 'https:')
+      }
+    } catch (error) { /* 非绝对地址保持原样 */ }
+    // 直连优先；遇到防盗链、证书、混合内容或连接超时时走同源代理，代理原样返回图片。
+    const list = [initial, secure, proxyImageUrl(secure)]
+      .filter((src, index, all) => src && all.indexOf(src) === index && !(window.location.protocol === 'https:' && /^http:\/\//i.test(src)))
+    return list
+  }, [initial])
   const [stage, setStage] = useState(0)
-  const sources = [video?.pic, originalAsset(video?.raw?.v_pic || video?.raw?.pic), originalAsset(video?.raw?.v_spic || video?.raw?.spic)]
-    .filter((src) => src && !(window.location.protocol === 'https:' && /^http:\/\//i.test(src)))
-  const unique = [...new Set(sources)]
-  const src = unique[Math.min(stage, Math.max(0, unique.length - 1))]
-  const fallback = <span className={`image-fallback ${className}`} aria-hidden="true"><Icon name="film" size={34} />{showFallbackTitle ? <strong>{video?.title || '暂无海报'}</strong> : null}</span>
-  if (!src || stage >= unique.length) return fallback
-  return <>{fallback}<img className={className} src={src} alt={alt} loading="lazy" decoding="async" fetchPriority={fetchPriority} referrerPolicy="no-referrer" onError={() => setStage((value) => value + 1)} /></>
+  const [loaded, setLoaded] = useState(false)
+  const [nearViewport, setNearViewport] = useState(false)
+  const [cachedUrl, setCachedUrl] = useState('')
+  const imageRef = useRef(null)
+  const objectUrlRef = useRef('')
+  const cacheKey = initial || ''
+  const src = cachedUrl || sources[Math.min(stage, Math.max(0, sources.length - 1))]
+
+  useEffect(() => {
+    setStage(0)
+    setLoaded(false)
+    setCachedUrl('')
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
+    objectUrlRef.current = ''
+    let alive = true
+    if (!initial || !nearViewport) return undefined
+    getCachedImage(initial).then((blob) => {
+      if (!alive || !blob) return
+      const objectUrl = URL.createObjectURL(blob)
+      objectUrlRef.current = objectUrl
+      setCachedUrl(objectUrl)
+    }).catch(() => {})
+    return () => {
+      alive = false
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = ''
+    }
+  }, [initial, nearViewport])
+
+  useEffect(() => {
+    const node = imageRef.current
+    if (node?.complete && node.naturalWidth > 0) setLoaded(true)
+  }, [src])
+
+  useEffect(() => {
+    const node = imageRef.current
+    if (!node || nearViewport) return undefined
+    if (!('IntersectionObserver' in window)) {
+      setNearViewport(true)
+      return undefined
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setNearViewport(true)
+        observer.disconnect()
+      }
+    }, { rootMargin: '360px 0px' })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [src, nearViewport, stage])
+
+  useEffect(() => {
+    if (!nearViewport || loaded || cachedUrl) return undefined
+    // 某些旧 WebView 对挂起的图片既不触发 error 也不触发 load，必须主动超时降级。
+    const timer = window.setTimeout(() => {
+      if (!loaded) setStage((value) => Math.min(sources.length, value + 1))
+    }, stage === 0 ? 2500 : stage === 1 ? 3000 : 22000)
+    return () => window.clearTimeout(timer)
+  }, [src, nearViewport, loaded, cachedUrl, sources.length, stage])
+
+  if (!src || (!cachedUrl && stage >= sources.length)) {
+    return <span className={`image-fallback ${className}`} aria-hidden="true">
+      <Icon name="film" size={34} />
+      {showFallbackTitle ? <strong>{video?.title || '暂无海报'}</strong> : null}
+    </span>
+  }
+  return <>
+    {!loaded ? <span className={`image-loading ${className}`} aria-hidden="true"><span className="image-loading-mark"><Icon name="film" size={28} /></span></span> : null}
+    <img
+      ref={imageRef}
+      className={`${className}${loaded ? ' is-loaded' : ' is-loading'}`}
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      fetchPriority={fetchPriority}
+      referrerPolicy="no-referrer"
+      onLoad={() => {
+        setLoaded(true)
+        if (!cachedUrl && src === sources[stage]) cacheImageAfterLoad(cacheKey, src, sources[sources.length - 1])
+      }}
+      onError={() => {
+        setLoaded(false)
+        if (cachedUrl) {
+          deleteImage(cacheKey).catch(() => {})
+          if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
+          objectUrlRef.current = ''
+          setCachedUrl('')
+          setStage(0)
+          return
+        }
+        setStage((value) => value + 1)
+      }}
+    />
+  </>
 }
+
+export default React.memo(VideoImage)

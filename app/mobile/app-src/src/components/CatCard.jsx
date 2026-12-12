@@ -1,6 +1,7 @@
 import { apiGet } from '../api/client'
 import { useRemote } from '../api/hooks'
 import { posterUrl } from '../utils/format'
+import SafeImage from './SafeImage'
 
 export default function CatCard({ label, typeId, fallbackCover, onOpen }) {
   const { data } = useRemote(
@@ -11,7 +12,7 @@ export default function CatCard({ label, typeId, fallbackCover, onOpen }) {
   const cover = coverVideo ? posterUrl(coverVideo) : fallbackCover
   return (
     <button type="button" className="cat-card" onClick={onOpen}>
-      {cover ? <img src={cover} alt="" loading="lazy" /> : <span className="cat-card__fallback" />}
+      {cover ? <SafeImage src={cover} alt="" loading="lazy" /> : <span className="cat-card__fallback" />}
       <span className="cat-card__shade" />
       <strong>{label}</strong>
     </button>

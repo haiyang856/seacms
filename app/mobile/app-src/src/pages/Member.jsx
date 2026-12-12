@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { apiGet, apiPost, resolveAsset } from '../api/client'
+import { apiGet, apiPost } from '../api/client'
 import { useRemote } from '../api/hooks'
 import LoadState from '../components/LoadState'
+import SafeImage from '../components/SafeImage'
 import SectionHeader from '../components/SectionHeader'
 import {
   AlertIcon,
@@ -34,6 +35,7 @@ export default function Member() {
   )
   const logged = Boolean(me && me.login)
   const counts = (me && me.counts) || {}
+  const pointsName = (me && me.points_name) || '积分'
   const [tip, setTip] = useState('')
 
   const copyText = async (text) => {
@@ -97,7 +99,7 @@ export default function Member() {
             <section className="member-card">
               <div className="member-card__avatar">
                 {me.pic ? (
-                  <img src={resolveAsset(me.pic)} alt={me.username} />
+                  <SafeImage src={me.pic} alt={me.username} loading="eager" />
                 ) : (
                   <span>{initialOf(me.username)}</span>
                 )}
@@ -109,7 +111,7 @@ export default function Member() {
               <div className="member-card__stats">
                 <Link to="/member/recharge">
                   <strong>{me.points || 0}</strong>
-                  <span>积分</span>
+                  <span>{pointsName}</span>
                 </Link>
                 <Link to="/member/favorites">
                   <strong>{counts.favorite || 0}</strong>

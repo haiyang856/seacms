@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { apiGet, apiPost, ensureToken, getBootInfo } from '../api/client'
+import { apiGet, apiPost, ensureToken, getBootInfo, resolveAsset } from '../api/client'
 import { BackIcon, SparkleIcon } from '../components/Icons'
 
 function readInviteRef() {
@@ -209,7 +209,11 @@ export default function Register() {
             <div className="captcha-row">
               <input value={form.validate} onChange={update('validate')} placeholder="请输入验证码" inputMode="numeric" />
               <button type="button" className="captcha-img" onClick={() => setStamp(Date.now())}>
-                <img src={`../${captcha.captcha_url}?t=${stamp}`} alt="验证码" />
+                <img
+                  src={`${resolveAsset(captcha.captcha_url)}?t=${stamp}`}
+                  alt="验证码"
+                  referrerPolicy="no-referrer"
+                />
               </button>
             </div>
           </label>
