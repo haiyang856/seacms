@@ -3,10 +3,80 @@ import { useApp } from '../context/AppContext'
 import Icon from '../components/Icon'
 import Modal from '../components/Modal'
 import { clearImageCache, formatImageCacheSize, isImageCacheSupported, refreshImageCacheUsage, subscribeImageCache } from '../utils/imageCache'
+import { installKernel, refreshKernelState, restartKernelApp, setKernelMode, subscribeKernel } from '../utils/kernel'
 
 function Switch({ settingKey, title, description, checked }) {
   const { updateSettings } = useApp()
   return <div className="setting-row setting-row--switch"><div className="setting-copy"><h2>{title}</h2><p>{description}</p></div><button type="button" className="switch focusable" role="switch" aria-checked={checked} aria-label={title} onClick={() => updateSettings(settingKey)} data-focus-key={`setting-${settingKey}`} /></div>
+}
+
+function KernelSetting() {
+  const { showToast } = useApp()
+  const [kernel, setKernel] = useState(() => refreshKernelState())
+  const [error, setError] = useState('')
+  const needsRestart = kernel.preference === 'x5' ? kernel.x5Installed && kernel.active !== 'x5' : kernel.active === 'x5'
+  const running = kernel.active === 'x5' ? `腾讯 X5 内核${kernel.x5Version ? ` ${kernel.x5Version}` : ''}` : '内置内核'
+  const detail = kernel.downloading
+    ? `正在下载 X5 内核 ${kernel.progress}%…`
+    : kernel.active === 'x5'
+      ? '当前使用腾讯 X5 内核播放，视频解码与全屏兼容更稳定。'
+      : kernel.x5Installed
+        ? `X5 内核${kernel.x5Version ? ` ${kernel.x5Version}` : ''} 已安装，重启客户端后切换。`
+        : '当前使用系统内置内核，可下载 X5 内核后切换。'
+  const envNote = kernel.preview
+    ? '预览模式：可查看内核设置与首次安装提示。'
+    : !kernel.bridge || !kernel.supported
+      ? '腾讯 X5 内核仅在支持内核管理的 TV 客户端内可用，当前环境无法切换。'
+      : '切换内核后需要重启客户端生效，网站账号与观看记录不受影响。'
+
+  useEffect(() => {
+    refreshKernelState()
+    return subscribeKernel(setKernel)
+  }, [])
+
+  const choose = (mode) => {
+    setError('')
+    if (!kernel.bridge && !kernel.preview) {
+      showToast('当前环境不支持切换播放内核')
+      return
+    }
+    const needRestart = setKernelMode(mode)
+    if (mode === 'system') showToast(needRestart ? '已选择内置内核，重启客户端后生效' : '已选择内置内核')
+    else showToast(kernel.x5Installed ? '已选择 X5 内核，重启客户端后生效' : '已选择 X5 内核，请先下载安装')
+  }
+
+  const install = () => {
+    setError('')
+    try {
+      installKernel()
+    } catch (err) {
+      const message = err.message || '内核下载失败，请稍后重试'
+      setError(message)
+      showToast(message)
+    }
+  }
+
+  const restart = () => {
+    if (!restartKernelApp()) showToast('请完全关闭并重新打开 TV 客户端完成内核切换')
+  }
+
+  return <div className="setting-row kernel-setting-row">
+    <div className="setting-copy">
+      <h2>播放内核</h2>
+      <div className="kernel-status-line"><span className={`kernel-status${kernel.active === 'x5' ? '' : ' is-system'}`}>{running}</span></div>
+      <p>{detail}</p>
+      {kernel.downloading ? <div className="kernel-progress" role="progressbar" aria-valuenow={kernel.progress} aria-valuemin="0" aria-valuemax="100"><span style={{ width: `${kernel.progress}%` }} /></div> : null}
+      {kernel.message && !error ? <p className="kernel-message">{kernel.message}</p> : null}
+      {error ? <p className="kernel-message is-error">{error}</p> : null}
+      <p className="kernel-message">{envNote}</p>
+    </div>
+    <div className="kernel-actions">
+      <div className="segmented" role="group" aria-label="播放内核">{[['system', '内置内核'], ['x5', '腾讯 X5']].map(([value, label]) => <button type="button" key={value} className={`segment-button focusable${kernel.preference === value ? ' is-selected' : ''}`} onClick={() => choose(value)} data-focus-key={`kernel-${value}`} aria-pressed={kernel.preference === value}>{label}</button>)}</div>
+      {!kernel.x5Installed ? <button className="btn btn-primary btn-small focusable" type="button" onClick={install} disabled={kernel.downloading} data-focus-key="settings-install-kernel"><Icon name={kernel.downloading ? 'refresh' : 'download'} />{kernel.downloading ? `下载中 ${kernel.progress}%` : '下载并安装'}</button> : null}
+      {needsRestart && kernel.bridge ? <button className="btn btn-quiet btn-small focusable" type="button" onClick={restart} data-focus-key="settings-restart-kernel"><Icon name="refresh" />重启应用</button> : null}
+      <button className="btn btn-quiet btn-small focusable" type="button" onClick={() => refreshKernelState()} data-focus-key="settings-check-kernel">重新检测</button>
+    </div>
+  </div>
 }
 
 export default function Settings() {
@@ -39,6 +109,7 @@ export default function Settings() {
   return <div className="page-container">
     <div className="page-intro"><div><span className="eyebrow">PREFERENCES</span><h1 style={{ marginTop: 14 }}>设置</h1><p>让播放与浏览更符合电视观看习惯。</p></div></div>
     <div className="settings-list">
+      <KernelSetting />
       <Switch settingKey="autoRotate" title="首页自动轮播" description="主视觉每 8 秒切换；遥控器焦点位于轮播区域或页面滚动后暂停。" checked={settings.autoRotate} />
       <Switch settingKey="autoplayNext" title="自动连播下一集" description="当前剧集播放结束后自动进入同线路下一集；电影不会跳转。" checked={settings.autoplayNext} />
       <Switch settingKey="reduceMotion" title="减少界面动态效果" description="关闭页面过渡、海报缩放与平滑滚动，并尊重系统减弱动态效果设置。" checked={settings.reduceMotion} />
