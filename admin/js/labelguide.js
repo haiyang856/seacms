@@ -1119,6 +1119,7 @@
 						{ t: '{register:sso:wechat}', d: '单个渠道按钮' }
 					],
 					notes: [
+						'登录表单必须包含隐藏域 <input type="hidden" name="dopost" value="login" />，否则提交后只会重新显示登录页。',
 						'登录页模板位于 templets/主题/html/login.html，注册页模板位于 templets/主题/html/reg.html。',
 						'三方登录按钮 HTML 由系统生成，未开启的渠道不会输出任何内容。'
 					]
