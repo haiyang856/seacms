@@ -108,6 +108,46 @@ export function AppSplash({ splash, appName, onClose }) {
   </div>, document.getElementById('modal-root') || document.body)
 }
 
+const NOTICE_KEY = 'mujing.tv.notice.at'
+
+export function AppNotice({ notice }) {
+  const containerRef = useRef(null)
+  const [visible, setVisible] = useState(false)
+  const html = notice?.html || ''
+  const gap = Math.max(0, Math.min(8760, Number(notice?.gap) || 0))
+  const buttonText = notice?.close || '我知道了'
+
+  useEffect(() => {
+    if (!html) return
+    let last = 0
+    try { last = Number(localStorage.getItem(NOTICE_KEY) || 0) } catch (error) { last = 0 }
+    if (gap > 0 && last > 0 && Date.now() - last < gap * 3600000) return
+    setVisible(true)
+    try { localStorage.setItem(NOTICE_KEY, String(Date.now())) } catch (error) { /* 忽略存储异常 */ }
+  }, [html, gap])
+
+  useTrap(visible, containerRef, () => setVisible(false))
+
+  useEffect(() => {
+    if (!visible) return undefined
+    const timer = window.setTimeout(() => {
+      containerRef.current?.querySelector('button')?.focus({ preventScroll: true })
+    }, 30)
+    return () => window.clearTimeout(timer)
+  }, [visible])
+
+  if (!visible || !html) return null
+  return createPortal(<div ref={containerRef} className="tv-notice" role="dialog" aria-modal="true" aria-label="通知">
+    <div className="tv-notice__card">
+      <h2>通知</h2>
+      <div className="tv-notice__body" dangerouslySetInnerHTML={{ __html: html }} />
+      <button type="button" className="btn btn-primary tv-notice__action focusable" onClick={() => setVisible(false)} data-focus-key="notice-close">
+        {buttonText}
+      </button>
+    </div>
+  </div>, document.getElementById('modal-root') || document.body)
+}
+
 function adDocument(code) {
   const reporter = `<script>(function(){function report(){try{var h=Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0);parent.postMessage({__mujingTvAd:true,height:h},'*')}catch(e){}}report();setTimeout(report,300);setTimeout(report,1200);if(window.ResizeObserver&&document.body){new ResizeObserver(report).observe(document.body)}window.addEventListener('load',report)})()<\/script>`
   const base = '<style>*{box-sizing:border-box}html,body{margin:0;padding:0;background:#08090b;color:#f5f3ee;overflow:hidden}img{max-width:100%;height:auto;border:0}a{text-decoration:none}</style>'

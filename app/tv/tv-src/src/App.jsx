@@ -15,7 +15,7 @@ import MemberAvatar from './components/MemberAvatar'
 import { focusByKey, moveFocus, rememberFocus, restorePageFocus, setCurrentFocusPath, setPendingFocus } from './utils/focus'
 import { goBack, leavePlayer, previousRoute, recordRoute } from './utils/navigation'
 import { resolveAsset } from './api/client'
-import { AppCodeAd, AppSplash } from './components/Promotions'
+import { AppCodeAd, AppSplash, AppNotice } from './components/Promotions'
 import './styles-member.css'
 
 const META = {
@@ -69,8 +69,9 @@ function Chrome() {
   const activeNav = route.name === 'detail' ? 'library' : route.name
 
   useEffect(() => {
-    if (!appConfig || splashChecked || route.name !== 'home') return
+    if (!appConfig || splashChecked) return
     setSplashChecked(true)
+    if (route.name !== 'home') return
     const splash = appConfig.splash
     if (!splash?.image) return
     const gap = Math.max(0, Math.min(720, Number(splash.gap) || 0))
@@ -221,6 +222,7 @@ function Chrome() {
     </div> : <main id="view"><Routes><Route path="/play/:id/:source/:episode" element={<Player />} /><Route path="*" element={<Player />} /></Routes></main>}
     <div className={`toast${toast ? ' is-visible' : ''}`} role="status" aria-live="polite" style={bottomAdHeight ? { bottom: `calc(2.4rem + ${bottomAdHeight}px)` } : undefined}>{toast}</div>
     {splashVisible && appConfig?.splash?.image ? <AppSplash splash={appConfig.splash} appName={brandName} onClose={() => setSplashVisible(false)} /> : null}
+    {splashChecked && !splashVisible && !isPlayer && appConfig?.notice?.html ? <AppNotice notice={appConfig.notice} /> : null}
   </>
 }
 

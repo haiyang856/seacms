@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import TabBar from './components/TabBar'
 import SplashAd from './components/SplashAd'
+import Notice from './components/Notice'
 import PwaPrompt from './components/PwaPrompt'
 import AdCode from './components/AdCode'
 import PullToRefresh from './components/PullToRefresh'
@@ -88,6 +89,7 @@ export default function App() {
   const [appCfg, setAppCfg] = useState(null)
   const [bootError, setBootError] = useState(null)
   const [retryKey, setRetryKey] = useState(0)
+  const [bootReady, setBootReady] = useState(false)
   const [topAdHeight, setTopAdHeight] = useState(0)
   const [bottomAdHeight, setBottomAdHeight] = useState(0)
 
@@ -107,6 +109,7 @@ export default function App() {
         if (splashData && splashData.image) {
           setSplash(splashData)
         }
+        setBootReady(true)
       })
       .catch((err) => {
         if (alive) setBootError(err)
@@ -212,6 +215,9 @@ export default function App() {
           closable={splash.closable}
           onClose={closeSplash}
         />
+      ) : null}
+      {bootReady && !splash && appCfg && appCfg.notice && appCfg.notice.html ? (
+        <Notice notice={appCfg.notice} />
       ) : null}
       {bootError ? (
         <div className="boot-error">

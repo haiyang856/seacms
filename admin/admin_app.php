@@ -24,6 +24,10 @@ function app_cfg_defaults()
 		'app_ad_play_video'   => '',
 		'app_ad_play_link'    => '',
 		'app_ad_play_skip'    => '5',
+		'app_about_html'      => '',
+		'app_notice_html'     => '',
+		'app_notice_gap'      => '24',
+		'app_notice_close'    => '我知道了',
 	);
 }
 
@@ -83,6 +87,11 @@ function app_cfg_clean_link($value)
 function app_cfg_clean_code($value)
 {
 	return trim((string)$value);
+}
+
+function app_cfg_clean_html($value)
+{
+	return mb_substr(trim((string)$value), 0, 20000, 'UTF-8');
 }
 
 if ($action === 'upload') {
@@ -160,6 +169,17 @@ if ($action === 'save') {
 	$cfg['app_ad_play_video']   = isset($_POST['app_ad_play_video']) ? app_cfg_clean_url($_POST['app_ad_play_video']) : $old['app_ad_play_video'];
 	$cfg['app_ad_play_link']    = isset($_POST['app_ad_play_link']) ? app_cfg_clean_link($_POST['app_ad_play_link']) : $old['app_ad_play_link'];
 	$cfg['app_ad_play_skip']    = isset($_POST['app_ad_play_skip']) ? max(0, min(60, (int)$_POST['app_ad_play_skip'])) : $old['app_ad_play_skip'];
+	$cfg['app_about_html']      = isset($_POST['app_about_html']) ? app_cfg_clean_html($_POST['app_about_html']) : $old['app_about_html'];
+	$cfg['app_notice_html']     = isset($_POST['app_notice_html']) ? app_cfg_clean_html($_POST['app_notice_html']) : $old['app_notice_html'];
+	$noticeGap = isset($_POST['app_notice_gap']) ? (int)$_POST['app_notice_gap'] : (int)$old['app_notice_gap'];
+	if ($noticeGap < 0 || $noticeGap > 8760) {
+		$noticeGap = 24;
+	}
+	$cfg['app_notice_gap'] = (string)$noticeGap;
+	$cfg['app_notice_close'] = isset($_POST['app_notice_close']) ? app_cfg_clean_text($_POST['app_notice_close'], 12) : $old['app_notice_close'];
+	if ($cfg['app_notice_close'] === '') {
+		$cfg['app_notice_close'] = '我知道了';
+	}
 
 	$str = '<?php  ';
 	foreach ($cfg as $key => $value) {
@@ -464,6 +484,62 @@ $configWritable = (is_file(app_cfg_file()) && is_writable(app_cfg_file())) || (!
 				<div class="appcfg-control">
 					<input type="number" class="appcfg-input appcfg-input--sm" name="app_ad_play_skip" min="0" max="60" value="<?php echo htmlspecialchars($cfg['app_ad_play_skip'], ENT_QUOTES); ?>" />
 					<p class="appcfg-note">单位：秒，范围 0-60；设置为多少秒后可以点击「跳过广告」，0 表示广告开始即可跳过（默认 5 秒）。</p>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="appcfg-card">
+		<div class="appcfg-card-head">
+			<div class="appcfg-ico">
+				<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="8" x2="12" y2="8.01"/></svg>
+			</div>
+			<div>
+				<h2>关于内容</h2>
+				<p>手机 APP「我的」页面点击「关于」时弹出的内容，支持 HTML</p>
+			</div>
+		</div>
+		<div class="appcfg-card-body">
+			<div class="appcfg-field">
+				<label>关于内容</label>
+				<div class="appcfg-control">
+					<textarea class="appcfg-textarea" name="app_about_html" style="height:170px" placeholder="&lt;p&gt;本应用为影视点播客户端，内容均来自网络公开资源。&lt;/p&gt;"><?php echo htmlspecialchars($cfg['app_about_html'], ENT_QUOTES); ?></textarea>
+					<p class="appcfg-note">支持 HTML 标签，可填写应用介绍、版本说明、联系方式等；留空时手机 APP 显示「暂无内容」。</p>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="appcfg-card">
+		<div class="appcfg-card-head">
+			<div class="appcfg-ico">
+				<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+			</div>
+			<div>
+				<h2>通知信息</h2>
+				<p>手机 APP 与 TV 进入时弹出的通知窗口，支持 HTML，可按周期重复显示</p>
+			</div>
+		</div>
+		<div class="appcfg-card-body">
+			<div class="appcfg-field">
+				<label>通知内容</label>
+				<div class="appcfg-control">
+					<textarea class="appcfg-textarea" name="app_notice_html" style="height:140px" placeholder="&lt;p&gt;欢迎使用本应用，如有问题请前往留言板反馈。&lt;/p&gt;"><?php echo htmlspecialchars($cfg['app_notice_html'], ENT_QUOTES); ?></textarea>
+					<p class="appcfg-note">支持 HTML 标签，留空则不弹窗。手机 APP 与 TV 分别记录展示时间。</p>
+				</div>
+			</div>
+			<div class="appcfg-field">
+				<label>显示周期</label>
+				<div class="appcfg-control">
+					<input type="number" class="appcfg-input appcfg-input--sm" name="app_notice_gap" min="0" max="8760" value="<?php echo htmlspecialchars($cfg['app_notice_gap'], ENT_QUOTES); ?>" />
+					<p class="appcfg-note">单位：小时，范围 0-8760；0 表示每次进入都弹窗，默认 24 小时。</p>
+				</div>
+			</div>
+			<div class="appcfg-field">
+				<label>关闭按钮文字</label>
+				<div class="appcfg-control">
+					<input type="text" class="appcfg-input appcfg-input--sm" name="app_notice_close" value="<?php echo htmlspecialchars($cfg['app_notice_close'], ENT_QUOTES); ?>" maxlength="12" placeholder="我知道了" />
+					<p class="appcfg-note">最多 12 个字，留空则使用「我知道了」。</p>
 				</div>
 			</div>
 		</div>

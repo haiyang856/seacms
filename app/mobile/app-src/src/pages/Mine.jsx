@@ -5,7 +5,8 @@ import { useRemote } from '../api/hooks'
 import PosterCard from '../components/PosterCard'
 import SafeImage from '../components/SafeImage'
 import SectionHeader from '../components/SectionHeader'
-import { ChevronRight, ClockIcon, HeartIcon, UserIcon } from '../components/Icons'
+import { ChevronRight, ClockIcon, HeartIcon, UserIcon, AlertIcon } from '../components/Icons'
+import InfoDialog from '../components/InfoDialog'
 import { clearHistory, getHistory, historyLabel, historyPlayLink, historyProgress } from '../utils/storage'
 import { initialOf } from '../utils/format'
 import {
@@ -22,6 +23,8 @@ export default function Mine() {
   const [cacheBytes, setCacheBytes] = useState(0)
   const [cacheBusy, setCacheBusy] = useState(false)
   const [cacheTip, setCacheTip] = useState('')
+  const [aboutHtml, setAboutHtml] = useState(null)
+  const [aboutBusy, setAboutBusy] = useState(false)
   const cacheSupported = isCacheSupported()
   const { data: me, loading, reload } = useRemote(
     () =>
@@ -76,6 +79,19 @@ export default function Mine() {
     if (!window.confirm('确定清空全部观看记录吗？')) return
     clearHistory()
     setHistory([])
+  }
+
+  const openAbout = async () => {
+    if (aboutBusy) return
+    setAboutBusy(true)
+    try {
+      const cfg = await apiGet('appconfig', {}, { cache: 60 })
+      setAboutHtml((cfg && cfg.about && cfg.about.html) || '<p>暂无内容</p>')
+    } catch (err) {
+      setAboutHtml('<p>内容加载失败，请稍后再试</p>')
+    } finally {
+      setAboutBusy(false)
+    }
   }
 
   return (
@@ -241,13 +257,19 @@ export default function Mine() {
           <button type="button" className="menu-row menu-row--danger" onClick={logout}>
             退出登录
           </button>
-        ) : (
-          <button type="button" className="menu-row" onClick={() => navigate('/login')}>
-            登录 / 注册
-            <ChevronRight size={15} />
-          </button>
-        )}
+        ) : null}
+        <button type="button" className="menu-row" onClick={openAbout} disabled={aboutBusy}>
+          <span className="menu-row__icon">
+            <AlertIcon size={17} />
+          </span>
+          关于
+          <ChevronRight size={15} />
+        </button>
       </section>
+
+      {aboutHtml !== null ? (
+        <InfoDialog title="关于" html={aboutHtml} onClose={() => setAboutHtml(null)} />
+      ) : null}
     </div>
   )
 }

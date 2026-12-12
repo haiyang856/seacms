@@ -256,7 +256,11 @@ function api_app_config() {
         'ad_bottom_code' => '',
         'ad_play_video' => '',
         'ad_play_link' => '',
-        'ad_play_skip' => '5'
+        'ad_play_skip' => '5',
+        'about_html' => '',
+        'notice_html' => '',
+        'notice_gap' => '24',
+        'notice_close' => '我知道了'
     ];
     $file = dirname(__DIR__) . '/data/admin/app.php';
     if (is_file($file)) {
@@ -279,7 +283,11 @@ function api_app_config() {
             'ad_bottom_code' => 'app_ad_bottom_code',
             'ad_play_video' => 'app_ad_play_video',
             'ad_play_link' => 'app_ad_play_link',
-            'ad_play_skip' => 'app_ad_play_skip'
+            'ad_play_skip' => 'app_ad_play_skip',
+            'about_html' => 'app_about_html',
+            'notice_html' => 'app_notice_html',
+            'notice_gap' => 'app_notice_gap',
+            'notice_close' => 'app_notice_close'
         ];
         foreach ($map as $key => $var) {
             if (isset($$var)) {
@@ -322,6 +330,14 @@ function api_app_public() {
                 'link' => $cfg['ad_play_link'],
                 'skip' => max(0, min(60, (int)$cfg['ad_play_skip']))
             ]
+        ],
+        'about' => [
+            'html' => $cfg['about_html']
+        ],
+        'notice' => [
+            'html' => $cfg['notice_html'],
+            'gap' => max(0, min(8760, (int)$cfg['notice_gap'])),
+            'close' => $cfg['notice_close'] !== '' ? $cfg['notice_close'] : '我知道了'
         ]
     ];
 }
