@@ -16,8 +16,6 @@ import { focusByKey, moveFocus, rememberFocus, restorePageFocus, setCurrentFocus
 import { goBack, leavePlayer, previousRoute, recordRoute } from './utils/navigation'
 import { resolveAsset } from './api/client'
 import { AppCodeAd, AppSplash } from './components/Promotions'
-import KernelInstallPrompt from './components/KernelInstallPrompt'
-import { shouldPromptKernelInstall } from './utils/kernel'
 import './styles-member.css'
 
 const META = {
@@ -62,7 +60,6 @@ function Chrome() {
   const { site, member, toast, appConfig, appDisabled, retrySite, brandName } = useApp()
   const [splashVisible, setSplashVisible] = useState(false)
   const [splashChecked, setSplashChecked] = useState(false)
-  const [kernelPrompt, setKernelPrompt] = useState(false)
   const [bottomAdHeight, setBottomAdHeight] = useState(0)
   const memberRef = useRef(member)
   memberRef.current = member
@@ -84,14 +81,6 @@ function Chrome() {
       setSplashVisible(true)
     }
   }, [appConfig, splashChecked, route.name])
-
-  useEffect(() => {
-    if (!appConfig || appDisabled || splashVisible || route.name === 'player') return undefined
-    const timer = window.setTimeout(() => {
-      if (shouldPromptKernelInstall()) setKernelPrompt(true)
-    }, 1200)
-    return () => window.clearTimeout(timer)
-  }, [appConfig, appDisabled, splashVisible, route.name])
 
   useEffect(() => {
     document.body.dataset.route = route.name
@@ -231,7 +220,7 @@ function Chrome() {
       <AppCodeAd code={appConfig?.ads?.bottom?.code} position="bottom" onHeight={setBottomAdHeight} />
     </div> : <main id="view"><Routes><Route path="/play/:id/:source/:episode" element={<Player />} /><Route path="*" element={<Player />} /></Routes></main>}
     <div className={`toast${toast ? ' is-visible' : ''}`} role="status" aria-live="polite" style={bottomAdHeight ? { bottom: `calc(2.4rem + ${bottomAdHeight}px)` } : undefined}>{toast}</div>
-    {splashVisible && appConfig?.splash?.image ? <AppSplash splash={appConfig.splash} appName={brandName} onClose={() => setSplashVisible(false)} /> : kernelPrompt ? <KernelInstallPrompt onClose={() => setKernelPrompt(false)} /> : null}
+    {splashVisible && appConfig?.splash?.image ? <AppSplash splash={appConfig.splash} appName={brandName} onClose={() => setSplashVisible(false)} /> : null}
   </>
 }
 

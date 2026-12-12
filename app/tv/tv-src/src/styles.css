@@ -588,22 +588,6 @@ body[data-route="player"] .workspace { margin: 0; }
 .cache-setting-row { grid-column: 1 / -1; flex-wrap: wrap; }
 .cache-setting-row .setting-copy { flex: 1 1 18rem; }
 .setting-row > .switch, .setting-row > .segmented, .setting-row > .btn { flex: 0 0 auto; }
-.kernel-setting-row { grid-column: 1 / -1; flex-wrap: wrap; align-items: flex-start; }
-.kernel-setting-row .setting-copy { flex: 1 1 26.0000rem; }
-.kernel-status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4500rem; margin-top: 0.5500rem; }
-.kernel-status { display: inline-flex; align-items: center; gap: 0.3500rem; padding: 0.2200rem 0.6000rem; border: 0.0500rem solid rgba(232,182,111,.28); border-radius: 5.0000rem; background: rgba(232,182,111,.12); color: var(--accent); font-size: 0.6400rem; line-height: 1.6; white-space: nowrap; }
-.kernel-status::before { content: ""; flex: 0 0 auto; width: 0.3600rem; height: 0.3600rem; border-radius: 50%; background: currentColor; }
-.kernel-status.is-system { border-color: var(--line); background: rgba(255,255,255,.04); color: var(--text-3); }
-.kernel-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6000rem; flex: 0 1 auto; }
-.kernel-progress { width: 100%; max-width: 28.0000rem; height: 0.3200rem; margin-top: 0.7000rem; border-radius: 5.0000rem; overflow: hidden; background: #2a2d34; }
-.kernel-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #c9944c, var(--accent-bright)); transition: width .3s var(--ease); }
-.kernel-message { margin-top: 0.4500rem; color: var(--text-3); font-size: 0.6200rem; line-height: 1.6; }
-.kernel-message.is-error { color: var(--danger); }
-.kernel-actions .btn:disabled, .modal-actions .btn:disabled { opacity: .6; cursor: default; }
-.kernel-benefits { display: grid; gap: 0.8500rem; }
-.kernel-benefit { display: flex; align-items: flex-start; gap: 0.8000rem; color: var(--text-2); font-size: 0.7000rem; line-height: 1.7; }
-.kernel-benefit > svg { width: 1.1500rem; height: 1.1500rem; margin-top: 0.1200rem; color: var(--accent); }
-.kernel-benefit strong { display: block; margin-bottom: 0.1500rem; color: var(--text); font-size: 0.7500rem; font-weight: 550; }
 .settings-actions { display: flex; flex-wrap: wrap; gap: 0.7000rem; width: 100%; max-width: none; margin-top: 1.6000rem; }
 .about-card { margin-top: 2.1000rem; padding: 1.2000rem; max-width: 49.0000rem; border: 0.0500rem solid var(--line); border-radius: 0.7500rem; color: var(--text-3); font-size: 0.6500rem; line-height: 1.9; }
 .about-card strong { color: var(--text-2); font-weight: 550; }
@@ -1259,7 +1243,7 @@ body[data-route] .workspace.has-top-ad { padding-top: var(--tv-header); }
 .hero-skeleton .hero-actions { margin-top: 2rem; }
 .hero-skeleton .hero-poster { opacity: .55; }
 
-/* 片库在桌面、1080p 与宽屏上均保持六列，小视口同样维持六列。 */
+/* 片库在桌面、1080p 与宽屏上均保持六列，仅小视口在文件末尾降列。 */
 .library-page .video-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .search-result-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (min-width: 100rem) {
@@ -1272,11 +1256,9 @@ body[data-route] .workspace.has-top-ad { padding-top: var(--tv-header); }
   .source-pill, .topbar-clock, .user-name { display: none; }
   .nav-item { padding: 0 .7rem; }
   .search-page { grid-template-columns: 23rem minmax(0, 1fr); gap: 1.5rem; }
-  .library-page .video-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .library-page .video-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .settings-list { grid-template-columns: 1fr; }
   .cache-setting-row { grid-column: auto; }
-  .kernel-setting-row { grid-column: auto; }
-  .kernel-actions { justify-content: flex-start; }
 }
 
 /* Low-power TV SoCs: keep focus and navigation responsive, drop decorative compositing. */
