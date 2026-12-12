@@ -4,9 +4,36 @@ import Icon from '../components/Icon'
 import Modal from '../components/Modal'
 import { clearImageCache, formatImageCacheSize, isImageCacheSupported, refreshImageCacheUsage, subscribeImageCache } from '../utils/imageCache'
 
-function Switch({ settingKey, title, description, checked }) {
-  const { updateSettings } = useApp()
-  return <div className="setting-row setting-row--switch"><div className="setting-copy"><h2>{title}</h2><p>{description}</p></div><button type="button" className="switch focusable" role="switch" aria-checked={checked} aria-label={title} onClick={() => updateSettings(settingKey)} data-focus-key={`setting-${settingKey}`} /></div>
+const QUALITY_OPTIONS = [['auto', '自动'], ['1080', '1080P'], ['4k', '4K']]
+const CACHE_OPTIONS = [[0, '关闭'], [100, '100MB'], [200, '200MB'], [500, '500MB'], [1024, '1GB']]
+
+function nextOption(options, value) {
+  const index = options.findIndex(([option]) => option === value)
+  return options[(index + 1) % options.length][0]
+}
+
+function SettingRow({ focusKey, title, description, pressed, onActivate, className = '', children }) {
+  const onKeyDown = (event) => {
+    if (!onActivate) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      onActivate()
+    }
+  }
+  return (
+    <div
+      className={`setting-row focusable${className ? ` ${className}` : ''}`}
+      role="button"
+      tabIndex={0}
+      data-focus-key={focusKey}
+      aria-pressed={pressed}
+      onClick={onActivate}
+      onKeyDown={onKeyDown}
+    >
+      <div className="setting-copy"><h2>{title}</h2><p>{description}</p></div>
+      {children}
+    </div>
+  )
 }
 
 export default function Settings() {
@@ -39,13 +66,28 @@ export default function Settings() {
   return <div className="page-container">
     <div className="page-intro"><div><span className="eyebrow">PREFERENCES</span><h1 style={{ marginTop: 14 }}>设置</h1><p>让播放与浏览更符合电视观看习惯。</p></div></div>
     <div className="settings-list">
-      <Switch settingKey="autoRotate" title="首页自动轮播" description="主视觉每 8 秒切换；遥控器焦点位于轮播区域或页面滚动后暂停。" checked={settings.autoRotate} />
-      <Switch settingKey="autoplayNext" title="自动连播下一集" description="当前剧集播放结束后自动进入同线路下一集；电影不会跳转。" checked={settings.autoplayNext} />
-      <Switch settingKey="reduceMotion" title="减少界面动态效果" description="关闭页面过渡、海报缩放与平滑滚动，并尊重系统减弱动态效果设置。" checked={settings.reduceMotion} />
-      <div className="setting-row"><div className="setting-copy"><h2>首选清晰度</h2><p>仅作为播放偏好保存，实际清晰度取决于采集片源和解析线路。</p></div><div className="segmented" role="group" aria-label="首选清晰度">{[['auto', '自动'], ['1080', '1080P'], ['4k', '4K']].map(([value, label]) => <button type="button" key={value} className={`segment-button focusable${settings.quality === value ? ' is-selected' : ''}`} onClick={() => updateSettings('quality', value)} data-focus-key={`quality-${value}`} aria-pressed={settings.quality === value}>{label}</button>)}</div></div>
-      {cacheSupported ? <div className="setting-row cache-setting-row"><div className="setting-copy"><h2>图片缓存</h2><p>当前占用 {formatImageCacheSize(cacheBytes)}{cacheLimit > 0 ? ` / 上限 ${cacheLimit} MB` : ' · 已关闭'}。再次浏览时优先读取本机图片，超出上限自动清理最久未使用的缓存。</p></div><div className="segmented cache-size-options" role="group" aria-label="图片缓存大小">{[[0, '关闭'], [100, '100MB'], [200, '200MB'], [500, '500MB'], [1024, '1GB']].map(([value, label]) => <button type="button" key={value} className={`segment-button focusable${cacheLimit === value ? ' is-selected' : ''}`} onClick={() => updateSettings('imageCacheSize', value)} data-focus-key={`image-cache-${value}`} aria-pressed={cacheLimit === value}>{label}</button>)}</div><button className="btn btn-quiet btn-small focusable" type="button" onClick={() => { if (cacheBytes > 0) setModal('image-cache'); else showToast('当前没有可清空的图片缓存') }} aria-disabled={cacheBytes <= 0 || clearingCache} data-focus-key="settings-clear-image-cache">清空缓存</button></div> : null}
-      <div className="setting-row"><div className="setting-copy"><h2>清除本机观看记录</h2><p>删除当前电视上的播放位置与线路记忆，不影响网站账号数据。</p></div><button className="btn btn-quiet btn-small focusable" type="button" onClick={() => setModal('history')} data-focus-key="settings-clear-history">清空记录</button></div>
-      <div className="setting-row"><div className="setting-copy"><h2>清除本机收藏</h2><p>{member ? '当前登录的是账号收藏，需在网站或账号中心管理；此按钮仅清理游客收藏。' : '仅删除当前设备保存的游客收藏，不影响账号收藏。'}</p></div><button className="btn btn-quiet btn-small focusable" type="button" onClick={() => setModal('favorites')} data-focus-key="settings-clear-favorites">清理游客收藏</button></div>
+      <SettingRow focusKey="setting-autoRotate" title="首页自动轮播" description="主视觉每 8 秒切换；遥控器焦点位于轮播区域或页面滚动后暂停。" pressed={settings.autoRotate} onActivate={() => updateSettings('autoRotate')}>
+        <span className="switch" aria-checked={settings.autoRotate} />
+      </SettingRow>
+      <SettingRow focusKey="setting-autoplayNext" title="自动连播下一集" description="当前剧集播放结束后自动进入同线路下一集；电影不会跳转。" pressed={settings.autoplayNext} onActivate={() => updateSettings('autoplayNext')}>
+        <span className="switch" aria-checked={settings.autoplayNext} />
+      </SettingRow>
+      <SettingRow focusKey="setting-reduceMotion" title="减少界面动态效果" description="关闭页面过渡、海报缩放与平滑滚动，并尊重系统减弱动态效果设置。" pressed={settings.reduceMotion} onActivate={() => updateSettings('reduceMotion')}>
+        <span className="switch" aria-checked={settings.reduceMotion} />
+      </SettingRow>
+      <SettingRow focusKey="setting-quality" title="首选清晰度" description="按确认键依次切换；仅作为播放偏好保存，实际清晰度取决于采集片源和解析线路。" onActivate={() => updateSettings('quality', nextOption(QUALITY_OPTIONS, settings.quality))}>
+        <span className="segmented" role="group" aria-label="首选清晰度">{QUALITY_OPTIONS.map(([value, label]) => <button type="button" key={value} tabIndex={-1} className={`segment-button${settings.quality === value ? ' is-selected' : ''}`} onClick={(event) => { event.stopPropagation(); updateSettings('quality', value) }} aria-pressed={settings.quality === value}>{label}</button>)}</span>
+      </SettingRow>
+      {cacheSupported ? <SettingRow focusKey="setting-imageCacheSize" className="cache-setting-row" title="图片缓存" description={`当前占用 ${formatImageCacheSize(cacheBytes)}${cacheLimit > 0 ? ` / 上限 ${cacheLimit} MB` : ' · 已关闭'}。按确认键切换上限，超出上限自动清理最久未使用的缓存。`} onActivate={() => updateSettings('imageCacheSize', nextOption(CACHE_OPTIONS, cacheLimit))}>
+        <span className="segmented cache-size-options" role="group" aria-label="图片缓存大小">{CACHE_OPTIONS.map(([value, label]) => <button type="button" key={value} tabIndex={-1} className={`segment-button${cacheLimit === value ? ' is-selected' : ''}`} onClick={(event) => { event.stopPropagation(); updateSettings('imageCacheSize', value) }} aria-pressed={cacheLimit === value}>{label}</button>)}</span>
+        <button className="btn btn-quiet btn-small focusable" type="button" onClick={(event) => { event.stopPropagation(); if (cacheBytes > 0) setModal('image-cache'); else showToast('当前没有可清空的图片缓存') }} aria-disabled={cacheBytes <= 0 || clearingCache} data-focus-key="settings-clear-image-cache">清空缓存</button>
+      </SettingRow> : null}
+      <SettingRow focusKey="setting-clear-history" title="清除本机观看记录" description="删除当前电视上的播放位置与线路记忆，不影响网站账号数据。" onActivate={() => setModal('history')}>
+        <span className="btn btn-quiet btn-small">清空记录</span>
+      </SettingRow>
+      <SettingRow focusKey="setting-clear-favorites" title="清除本机收藏" description={member ? '当前登录的是账号收藏，需在网站或账号中心管理；此按钮仅清理游客收藏。' : '仅删除当前设备保存的游客收藏，不影响账号收藏。'} onActivate={() => setModal('favorites')}>
+        <span className="btn btn-quiet btn-small">清理游客收藏</span>
+      </SettingRow>
     </div>
     <div className="settings-actions">
       <button className="btn btn-quiet focusable" type="button" onClick={() => { resetSettings(); showToast('已恢复默认设置') }} data-focus-key="reset-settings"><Icon name="refresh" />恢复默认设置</button>

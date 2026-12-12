@@ -19,8 +19,28 @@ function headerHeight() {
   return header ? header.getBoundingClientRect().height : 0
 }
 
+function revealInScrollContainer(element) {
+  const reduce = document.body.classList.contains('reduce-motion') || document.body.classList.contains('low-power')
+  let node = element.parentElement
+  while (node && node !== document.body) {
+    const style = getComputedStyle(node)
+    if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight - node.clientHeight > 2) {
+      const rect = element.getBoundingClientRect()
+      const box = node.getBoundingClientRect()
+      const pad = 14
+      let delta = 0
+      if (rect.top < box.top + pad) delta = rect.top - box.top - pad
+      else if (rect.bottom > box.bottom - pad) delta = rect.bottom - box.bottom + pad
+      if (delta) node.scrollBy({ top: delta, behavior: reduce ? 'auto' : 'smooth' })
+      return
+    }
+    node = node.parentElement
+  }
+}
+
 export function revealFocusedElement(element, smooth = false) {
   if (!element || element.closest('.tv-header')) return
+  revealInScrollContainer(element)
   const rect = element.getBoundingClientRect()
   if (rect.width < 2 || rect.height < 2) return
   const topBound = headerHeight() + HEADER_CLEARANCE
@@ -117,14 +137,19 @@ export function isVisible(element) {
 export function moveFocus(direction) {
   const modal = document.querySelector('.modal-backdrop')
   const root = modal || document
-  const candidates = Array.from(root.querySelectorAll('a[href], button, input, select, [tabindex="0"]')).filter((element) => {
+  const selector = 'a[href], button, input, select, [tabindex="0"]'
+  const candidates = Array.from(root.querySelectorAll(selector)).filter((element) => {
     if (element.disabled || element.tabIndex < 0 || element.type === 'hidden') return false
     return isVisible(element)
   })
   if (!candidates.length) return
   const active = document.activeElement
-  if (!active || !active.matches('a,button,input,select,[tabindex="0"]') || !isVisible(active)) {
-    candidates[0].focus()
+  if (!active || !active.matches(selector) || !isVisible(active)) {
+    // 焦点丢失时优先回到当前页面内容区，避免跳回顶部导航。
+    const view = modal || document.querySelector('#view')
+    const first = [...(view?.querySelectorAll(selector) || [])].find(isVisible) || candidates[0]
+    first.focus({ preventScroll: true })
+    revealFocusedElement(first)
     return
   }
   const from = active.getBoundingClientRect()
