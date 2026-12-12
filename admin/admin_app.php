@@ -496,7 +496,7 @@ $configWritable = (is_file(app_cfg_file()) && is_writable(app_cfg_file())) || (!
 			</div>
 			<div>
 				<h2>关于内容</h2>
-				<p>手机 APP「我的」页面点击「关于」时弹出的内容，支持 HTML</p>
+				<p>手机 APP 与 TV「我的」页面点击「关于」时弹出的内容，支持 HTML</p>
 			</div>
 		</div>
 		<div class="appcfg-card-body">
