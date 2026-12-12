@@ -616,6 +616,10 @@ body.using-keys .setting-row.focusable:focus {
 .modal-actions { display: flex; justify-content: flex-end; gap: 0.6000rem; margin-top: 1.5000rem; }
 .modal-about { color: var(--text-2); font-size: 0.7000rem; line-height: 1.9; }
 .modal-about p + p { margin-top: 0.6000rem; }
+.modal-about img { max-width: 100%; height: auto; border-radius: 0.5000rem; }
+.modal-about a { color: var(--accent); }
+.modal-about ul, .modal-about ol { padding-left: 1.3000rem; margin: 0.4000rem 0; }
+.modal-about h3, .modal-about h4 { margin: 0.7000rem 0 0.4000rem; color: var(--text); font-size: 0.8000rem; }
 .about-logo { display: flex; align-items: center; gap: 0.6500rem; color: var(--accent); margin-bottom: 1.1000rem; }
 .about-logo strong { color: var(--text); font-size: 1.5000rem; letter-spacing: .06em; }
 .episode-drawer { position: fixed; inset: auto 0 0; z-index: 410; max-height: 76dvh; padding: 1.5000rem 2.1000rem 2.0000rem; border-radius: 1.2000rem 1.2000rem 0 0; background: #14161b; border-top: 0.0500rem solid var(--line-strong); box-shadow: var(--shadow); animation: drawerIn .28s var(--ease); }

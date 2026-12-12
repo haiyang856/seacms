@@ -37,7 +37,8 @@ function SettingRow({ focusKey, title, description, pressed, onActivate, classNa
 }
 
 export default function Settings() {
-  const { settings, updateSettings, resetSettings, clearHistory, clearFavorites, member, showToast, brandName } = useApp()
+  const { settings, updateSettings, resetSettings, clearHistory, clearFavorites, member, showToast, brandName, appConfig } = useApp()
+  const aboutHtml = String(appConfig?.about?.html || '').trim()
   const [modal, setModal] = useState('')
   const [cacheBytes, setCacheBytes] = useState(0)
   const [clearingCache, setClearingCache] = useState(false)
@@ -96,7 +97,7 @@ export default function Settings() {
     </div>
     {modal ? <Modal title={modal === 'help' ? '遥控器使用帮助' : modal === 'about' ? `关于${brandName} TV` : modal === 'image-cache' ? '清空图片缓存？' : '确认清理本机数据？'} onClose={() => setModal('')} footer={modal === 'image-cache' || modal === 'history' || modal === 'favorites' ? null : <button className="btn btn-primary focusable" type="button" onClick={() => setModal('')} data-autofocus>知道了</button>}>
       {modal === 'help' ? <div className="modal-about"><p><strong>方向键</strong>：在导航、海报、筛选和按钮之间移动焦点；横向海报会自动滚动到可见区域。</p><p><strong>Enter / 确认</strong>：打开详情、播放或执行操作。</p><p><strong>返回</strong>：先关闭弹窗；普通页面返回上一级，首页返回顶部导航。</p><p><strong>播放器</strong>：返回键第一次隐藏控制栏，5 秒内再按一次退出播放；左右键快退/快进 10 秒并在画面中央显示时间，上/下键唤出控制栏。</p><p><strong>鼠标 / 触屏</strong>：可直接点击和横向滑动海报轨道。</p></div> : null}
-      {modal === 'about' ? <div className="modal-about"><p>{brandName} TV 为您提供影片浏览、搜索、收藏、选集与观看进度续播服务。</p><p>登录后，账号收藏可与其他设备同步；游客收藏、搜索历史、偏好设置与播放进度仅保存在当前电视浏览器。</p><p>如遇视频无法播放，请切换线路或稍后重试。</p></div> : null}
+      {modal === 'about' ? (aboutHtml ? <div className="modal-about" dangerouslySetInnerHTML={{ __html: aboutHtml }} /> : <div className="modal-about"><p>{brandName} TV 为您提供影片浏览、搜索、收藏、选集与观看进度续播服务。</p><p>登录后，账号收藏可与其他设备同步；游客收藏、搜索历史、偏好设置与播放进度仅保存在当前电视浏览器。</p><p>如遇视频无法播放，请切换线路或稍后重试。</p></div>) : null}
       {modal === 'image-cache' ? <div className="modal-about"><p>将删除本机已保存的海报和背景图片副本，当前页面不受影响；下次浏览时需要重新加载图片。收藏、观看记录和账号信息不会被删除。</p></div> : null}
       {modal === 'history' || modal === 'favorites' ? <div className="modal-about"><p>仅清除当前电视浏览器中的{modal === 'history' ? '观看进度与线路记忆' : '游客收藏'}，此操作无法撤销。</p></div> : null}
       {modal === 'image-cache' || modal === 'history' || modal === 'favorites' ? <div className="modal-actions"><button className="btn btn-quiet focusable" onClick={() => setModal('')} data-autofocus>取消</button><button className="btn btn-danger focusable" disabled={clearingCache} data-focus-key="confirm-clear-data" onClick={() => { if (modal === 'image-cache') clearCache(); else { if (modal === 'history') clearHistory(); else clearFavorites(); setModal(''); showToast('本机数据已清空') } }}>{modal === 'image-cache' && clearingCache ? '正在清空…' : '确认清空'}</button></div> : null}
