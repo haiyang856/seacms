@@ -69,6 +69,7 @@ export default function Member() {
     { label: '基本资料', to: '/member/profile', icon: <UserIcon size={17} /> },
     { label: '我的收藏', to: '/member/favorites', icon: <StarIcon size={16} />, count: counts.favorite },
     { label: '我的评论', to: '/member/comments', icon: <MicIcon size={16} />, count: counts.comment },
+    { label: '我的弹幕', to: '/member/danmaku', icon: <SendIcon size={16} /> },
     { label: '回复我的', to: '/member/replies', icon: <SendIcon size={16} /> },
     { label: '我的留言', to: '/member/guestbook', icon: <ClockIcon size={16} />, count: counts.guestbook },
     { label: '我的报错', to: '/member/errors', icon: <AlertIcon size={16} />, count: counts.error },

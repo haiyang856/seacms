@@ -2,7 +2,7 @@ import { formatEpisodeName } from '../api/client'
 
 export function parsePlaySources(raw) {
   if (!raw) return []
-  return String(raw).split('$$$').filter((group) => group !== '').map((group, groupIndex) => {
+  return String(raw).split('$$$').map((group, groupIndex) => {
     const parts = group.split('$$')
     const name = (parts[0] || `线路${groupIndex + 1}`).trim()
     const rest = parts[1] || ''
@@ -15,7 +15,7 @@ export function parsePlaySources(raw) {
         player: (fields[2] || '').trim()
       }
     }).filter((episode) => episode.url)
-    return { name: name || `线路${groupIndex + 1}`, episodes }
+    return { name: name || `线路${groupIndex + 1}`, episodes, source_no: groupIndex }
   }).filter((source) => source.episodes.length)
 }
 

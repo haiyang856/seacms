@@ -1,9 +1,13 @@
 <?php 
 require_once(dirname(__FILE__)."/config.php");
 require_once(sea_INC."/charset.func.php");
+require_once(sea_INC."/danmaku.php");
+require_once(sea_INC."/player_ads.php");
 
 
 CheckPurview();
+dm_ensure_schema();
+ads_ensure_schema();
 if(empty($action))
 {
 	$action = '';
@@ -11,8 +15,107 @@ if(empty($action))
 global $cfg_ismakeplay,$cfg_alertwinw,$cfg_alertwinh;
 $m_file = sea_ROOT."/js/play.js";
 $playerKindsfile = sea_DATA."/admin/playerKinds.xml";
+if ($action === 'save_danmaku') {
+    $allowedGids = isset($_POST['allowed_gids']) && is_array($_POST['allowed_gids']) ? array_map('intval', $_POST['allowed_gids']) : array();
+    $config = array(
+        'enabled' => isset($_POST['enabled']) && $_POST['enabled'] === 'on' ? 'on' : 'off',
+        'terminals' => array(
+            'web' => !empty($_POST['terminal_web']) ? 1 : 0,
+            'mobile' => !empty($_POST['terminal_mobile']) ? 1 : 0,
+            'tv' => !empty($_POST['terminal_tv']) ? 1 : 0
+        ),
+        'guest_send' => !empty($_POST['guest_send']) ? 1 : 0,
+        'allowed_gids' => $allowedGids,
+        'interval' => intval($_POST['interval'] ?? 5),
+        'rate_limit' => intval($_POST['rate_limit'] ?? 20),
+        'rate_window' => intval($_POST['rate_window'] ?? 60),
+        'max_length' => intval($_POST['max_length'] ?? 50),
+        'banned_words' => trim((string)($_POST['banned_words'] ?? '')),
+        'banned_users' => trim((string)($_POST['banned_users'] ?? '')),
+        'audit_mode' => (string)($_POST['audit_mode'] ?? 'open'),
+        'report_auto_hide' => intval($_POST['report_auto_hide'] ?? 5),
+        'quick_phrases' => array_values(array_filter(array_map('trim', preg_split('/[\r\n]+/', (string)($_POST['quick_phrases'] ?? ''))), 'strlen')),
+        'sync_interval' => intval($_POST['sync_interval'] ?? 15),
+        'window_seconds' => intval($_POST['window_seconds'] ?? 180)
+    );
+    if (!dm_save_config($config)) {
+        ShowMsg('保存失败，请检查 data/admin 目录写入权限', '-1');
+    }
+    ShowMsg('弹幕设置已保存', 'admin_player.php?tab=danmaku');
+    exit;
+}
+if ($action === 'ad_stats') {
+    $adId = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($_GET['id'] ?? ''));
+    $stats = array();
+    if ($adId !== '') {
+        $safeAd = dm_escape($adId);
+        $dsql->SetQuery("SELECT * FROM sea_player_ad_stat_daily WHERE ad_id='$safeAd' ORDER BY stat_date DESC LIMIT 30");
+        $dsql->Execute('admin_ad_stats');
+        while ($row = $dsql->GetArray('admin_ad_stats')) { $stats[] = $row; }
+    }
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($stats, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($action === 'save_ads') {
+    $adsConfig = ads_load_config(true);
+    $adsConfig['enabled'] = !empty($_POST['ads_enabled']) ? 1 : 0;
+    $ads = isset($_POST['ads']) && is_array($_POST['ads']) ? $_POST['ads'] : array();
+    $normalized = array();
+    foreach ($ads as $id => $input) {
+        if (!is_array($input)) continue;
+        $input['id'] = preg_match('/^[A-Za-z0-9_\-]{3,40}$/', (string)$id) ? (string)$id : '';
+        $current = null;
+        foreach ($adsConfig['ads'] as $oldAd) {
+            if ($oldAd['id'] === $id) { $current = $oldAd; break; }
+        }
+        $input['enabled'] = !empty($input['enabled']) ? 1 : 0;
+        foreach (array('web', 'mobile', 'tv') as $terminal) {
+            $input['terminals'][$terminal] = !empty($input['terminals'][$terminal]) ? 1 : 0;
+        }
+        $ad = ads_normalize_ad($input, $current);
+        if ($input['id'] === '') continue;
+        $ad['id'] = $input['id'];
+        $normalized[] = $ad;
+    }
+    $adsConfig['ads'] = $normalized;
+    if (!ads_save_config($adsConfig)) {
+        ShowMsg('广告配置保存失败，请检查 data/admin 目录写入权限', '-1');
+    }
+    ShowMsg('广告设置已保存', 'admin_player.php?tab=ads');
+    exit;
+}
+if ($action === 'ad_migrate_app') {
+    if (ads_migrate_app_pre()) {
+        ShowMsg('旧 App 播放前广告已导入，默认关闭，请确认素材后手动启用', 'admin_player.php?tab=ads');
+    } else {
+        ShowMsg('没有可迁移的 App 播放前视频，或已经迁移', 'admin_player.php?tab=ads');
+    }
+    exit;
+}
+if ($action === 'ad_delete') {
+    $id = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($_POST['id'] ?? ''));
+    $config = ads_load_config(true);
+    $config['ads'] = array_values(array_filter($config['ads'], function ($ad) use ($id) { return $ad['id'] !== $id; }));
+    ads_save_config($config);
+    ShowMsg('广告已删除', 'admin_player.php?tab=ads');
+    exit;
+}
+if ($action === 'ad_add') {
+    $config = ads_load_config(true);
+    $slot = (string)($_POST['slot'] ?? 'pre');
+    $ad = ads_default_ad($slot);
+    $ad['name'] = '新广告（请编辑）';
+    $config['ads'][] = $ad;
+    ads_save_config($config);
+    header('Location: admin_player.php?tab=ads&edit=' . urlencode($ad['id']));
+    exit;
+}
+
 if($action=="edit")
 {
+	$forcejx = (string)($forcejx ?? 'dm');
+	if (in_array($forcejx, array('ck', 'dp'), true)) { $forcejx = 'dm'; $_POST['forcejx'] = 'dm'; }
 	$fp = fopen($m_file,'r');
 	$player = fread($fp,filesize($m_file));
 	fclose($fp);
@@ -78,6 +181,8 @@ elseif($action=="save")
 			$player['sort']=intval(${'sort'.$i});
 			$player['postfix']=$postfix;
 			$player['flag']=gb2utf8(stripslashes(${'flag'.$i}));
+			if ($postfix === 'dm') { $player['flag'] = 'Video.js 弹幕播放'; }
+			if ($postfix === 'jplayer') { $player['flag'] = 'Video.js 音频播放'; }
 			$player->intro=gb2utf8(stripslashes(${'info'.$i}));
 			$found++;
 			}
@@ -297,6 +402,23 @@ else
 	
 	$forcejx=getrulevalue($player,"forcejx=\"","\";");
 	$unforcejx=getrulevalue($player,"unforcejx=\"","\";");
+	if (in_array($forcejx, array('ck', 'dp'), true)) {
+		$forcejx = 'dm';
+		$player = preg_replace('/forcejx="(ck|dp)";/', 'forcejx="dm";', $player);
+		@file_put_contents($m_file, $player, LOCK_EX);
+	}
+	$dmConfig = dm_load_config(true);
+	$playerAdsConfig = ads_load_config(true);
+	$adStats = array();
+	$dsql->SetQuery('SELECT ad_id,SUM(impressions) AS impressions,SUM(completes) AS completes,SUM(skips) AS skips,SUM(clicks) AS clicks FROM sea_player_ad_stat_daily GROUP BY ad_id');
+	$dsql->Execute('admin_ad_totals');
+	while ($stat = $dsql->GetArray('admin_ad_totals')) { $adStats[$stat['ad_id']] = $stat; }
+	$memberGroups = array();
+	$dsql->SetQuery('SELECT gid,gname FROM sea_member_group ORDER BY gid ASC');
+	$dsql->Execute('admin_player_groups');
+	while ($group = $dsql->GetArray('admin_player_groups')) { $memberGroups[] = $group; }
+	$activeTab = preg_replace('/[^a-z]/', '', (string)($_GET['tab'] ?? 'player')) ?: 'player';
+	$editAdId = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($_GET['edit'] ?? ''));
 	
 	include(sea_ADMIN.'/templets/admin_player.htm');
 	exit();

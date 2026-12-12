@@ -849,6 +849,12 @@ function upd_action_upgrade()
 		exit();
 	}
 	upd_emit('success', '数据库升级完成：新建表 '.$dbStats['created'].'，变更表 '.$dbStats['altered'].'，新增列 '.$dbStats['cols_add'].'，修改列 '.$dbStats['cols_mod'].'，新增索引 '.$dbStats['idx_add'].'，优化表 '.$dbStats['optimized']);
+	// 旧举报表主键更换、历史池/UID回填等操作无法由通用结构比对器完整处理。
+	require_once sea_ROOT . '/include/danmaku.php';
+	dm_ensure_schema();
+	require_once sea_ROOT . '/include/player_ads.php';
+	ads_ensure_schema();
+	upd_emit('success', '弹幕与播放器广告专用迁移检查完成');
 	if (!empty($dbStats['errors'])) {
 		foreach ($dbStats['errors'] as $e) upd_emit('error', $e);
 		upd_emit('error', '数据库升级存在错误，升级包已保留以便排查');

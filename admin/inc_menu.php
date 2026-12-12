@@ -179,7 +179,7 @@ $menu=array (
 		4=>"<a target='I2' href='admin_oss.php'>对象存储设置</a>",
 		5=>"",
 		6=>"<a target='I2' href='admin_player.php'>播放器设置</a>",
-		7=>"<a target='I2' href='../js/player/dmplayer/admin/'>弹幕播放管理</a>",
+		7=>"<a target='I2' href='admin_dm.php'>弹幕管理</a>",
 		8=>"<a target='I2' href='admin_player.php?action=boardsource'>播放来源管理</a>",
 		9=>"<a target='I2' href='admin_playerdown.php?action=boardsource'>下载来源管理</a>",
 		10=>"",

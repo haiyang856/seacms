@@ -180,6 +180,7 @@ export default function App() {
           <Route path="/member/profile" element={<MemberProfile />} />
           <Route path="/member/favorites" element={<MemberList type="favorites" />} />
           <Route path="/member/comments" element={<MemberList type="comments" />} />
+          <Route path="/member/danmaku" element={<MemberList type="danmaku" />} />
           <Route path="/member/replies" element={<MemberList type="replies" />} />
           <Route path="/member/guestbook" element={<MemberList type="guestbook" />} />
           <Route path="/member/errors" element={<MemberList type="errors" />} />

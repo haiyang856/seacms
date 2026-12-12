@@ -6,6 +6,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const tvRoot = path.resolve(here, '..')
 const staging = path.join(tvRoot, 'assets', '.tv-build')
 
+await rm(path.join(tvRoot, 'assets', 'tv-chunks'), { recursive: true, force: true })
 await cp(path.join(staging, 'assets'), path.join(tvRoot, 'assets'), { recursive: true, force: true })
 let html = await readFile(path.join(staging, 'index.html'), 'utf8')
 const version = Date.now().toString(36)

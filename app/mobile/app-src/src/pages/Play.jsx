@@ -4,7 +4,8 @@ import { apiGet, apiPost, getBootInfo, proxyImageUrl } from '../api/client'
 import { useRemote } from '../api/hooks'
 import { AlertIcon, BackIcon, ChevronRight, HeartIcon, PlayIcon, RefreshIcon, StarIcon } from '../components/Icons'
 import LoadState from '../components/LoadState'
-import PlayerAd from '../components/PlayerAd'
+import DanmakuPanel from '../components/DanmakuPanel'
+import { createVideoPlayer, setMediaSource, createDanmaku, createAdScheduler, destroyPlayer } from '../utils/playerBridge'
 import { EpisodeGateBadge, PasswordGate, PurchaseGate } from '../components/PlaybackGate'
 import { parsePlaySources, isHls, isNativeVideo } from '../utils/play'
 import { addHistory, getHistory, updateHistoryProgress } from '../utils/storage'
@@ -34,6 +35,14 @@ export default function Play() {
   const restartRequested = Boolean(location.state && location.state.restart)
   const [params] = useSearchParams()
   const videoRef = useRef(null)
+  const mediaHostRef = useRef(null)
+  const playerRef = useRef(null)
+  const danmakuRef = useRef(null)
+  const adsRef = useRef(null)
+  const [dmEngine, setDmEngine] = useState(null)
+  const [dmPanelOpen, setDmPanelOpen] = useState(false)
+  const [dmEnabled, setDmEnabled] = useState(true)
+  const [me, setMe] = useState(null)
   const tipTimer = useRef(0)
   const resumeRef = useRef(0)
   const progressRef = useRef({ si: 0, ei: 0, epName: '', time: 0, duration: 0 })
@@ -75,7 +84,7 @@ export default function Play() {
   const bootInfo = getBootInfo()
   const playAds = (bootInfo && bootInfo.app && bootInfo.app.ads) || {}
   const preAd = playAds.player_pre
-  const hasPreAd = Boolean(preAd && preAd.video)
+  const hasPreAd = false
 
   const { data, loading, error } = useRemote(
     () => apiGet('videodetail', { id }, { cache: 30 }),
@@ -167,6 +176,10 @@ export default function Play() {
       alive = false
     }
   }, [id])
+
+  useEffect(() => {
+    apiGet('myprofile', {}, { cache: 0 }).then(setMe).catch(() => setMe(null))
+  }, [])
 
   useEffect(() => {
     setPlayerError(false)
@@ -262,7 +275,8 @@ export default function Play() {
     const routeKey = `${id}:${sourceIndex}:${epIndex}`
     const restartNow = restartRequested && restartConsumedRef.current !== routeKey
     if (restartNow) restartConsumedRef.current = routeKey
-    const position = trialGate || restartNow ? 0 : historyPosition
+    const dmTime = Math.max(0, Number(params.get('dmtime')) || 0)
+    const position = dmTime > 0 ? dmTime : (trialGate || restartNow ? 0 : historyPosition)
     resumeRef.current = position
     progressRef.current = {
       si: sourceIndex,
@@ -272,7 +286,7 @@ export default function Play() {
       duration: sameEpisode ? Math.max(0, Number(hist.duration) || 0) : 0
     }
     lastSaveRef.current = 0
-  }, [id, sourceIndex, epIndex, episode && episode.name, trialGate, trialLimit, restartRequested])
+  }, [id, sourceIndex, epIndex, episode && episode.name, trialGate, trialLimit, restartRequested, params])
 
   const lockTrialPlayback = useCallback((el) => {
     if (!el) return
@@ -295,14 +309,19 @@ export default function Play() {
   }, [])
 
   useEffect(() => {
-    const el = videoRef.current
-    if (!el || !url || !playbackAllowed) return undefined
+    const host = mediaHostRef.current
+    if (!host || !url || !playbackAllowed) return undefined
 
     // 播放前广告未关闭时不加载片源，密码/购买门未解除时同样不加载。
     if (!preAdDone && hasPreAd) return undefined
 
-    let hls = null
     let cancelled = false
+    let mediaExtras = {}
+    if (!playerRef.current) {
+      playerRef.current = createVideoPlayer(host, { controls: true, onMediaElement: (media) => { videoRef.current = media } })
+    }
+    const player = playerRef.current
+    const el = videoRef.current
 
     const start = () => {
       if (cancelled || !el || trialLockedRef.current) return
@@ -333,31 +352,14 @@ export default function Play() {
     }
     el.addEventListener('loadedmetadata', applyResume)
 
-    if (isHls(url)) {
-      if (el.canPlayType('application/vnd.apple.mpegurl')) {
-        el.src = url
-        start()
-      } else {
-        import('hls.js').then(({ default: Hls }) => {
-          if (cancelled || !Hls.isSupported()) {
-            setPlayerError(true)
-            return
-          }
-          hls = new Hls({ maxBufferLength: 30 })
-          hls.loadSource(url)
-          hls.attachMedia(el)
-          hls.on(Hls.Events.MANIFEST_PARSED, () => start())
-          hls.on(Hls.Events.ERROR, (_event, info) => {
-            if (info && info.fatal) setPlayerError(true)
-          })
-        }).catch(() => setPlayerError(true))
-      }
-    } else if (isNativeVideo(url)) {
-      el.src = url
+    setMediaSource(player, url).then((extras) => {
+      if (cancelled) return
+      mediaExtras = extras || {}
       start()
-    } else {
-      setPlayerError(true)
-    }
+    }).catch((mediaError) => {
+      console.error('[SeaPlayer] media source failed', mediaError)
+      if (!cancelled) setPlayerError(true)
+    })
 
     return () => {
       const current = Number(el.currentTime) || 0
@@ -368,10 +370,12 @@ export default function Play() {
         saveProgressRef.current()
       }
       cancelled = true
-      if (hls) hls.destroy()
+      if (mediaExtras.flv) mediaExtras.flv.destroy()
+      if (mediaExtras.dash) mediaExtras.dash.reset()
       el.removeEventListener('loadedmetadata', applyResume)
-      el.removeAttribute('src')
-      el.load()
+      player.pause()
+      player.reset()
+      videoRef.current = null
     }
   }, [
     url,
@@ -384,6 +388,54 @@ export default function Play() {
     accessEpisode.accessible,
     lockTrialPlayback
   ])
+
+  useEffect(() => () => {
+    if (danmakuRef.current) danmakuRef.current.destroy()
+    if (adsRef.current) adsRef.current.destroy()
+    if (playerRef.current) destroyPlayer(playerRef.current)
+  }, [])
+
+  useEffect(() => {
+    const el = videoRef.current
+    const container = mediaHostRef.current?.closest('.player')
+    if (!el || !container || !playbackAllowed || !episode) return undefined
+    let cancelled = false
+    const sourceNo = Number(source?.source_no ?? sourceIndex)
+    const uid = Number(me?.id || 0)
+    const pool = { vid: Number(id), source_no: sourceNo, episode_no: originalEpisodeIndex }
+    createDanmaku({ ...pool, api: 'danmaku', terminal: 'mobile', video: el, container, uid, currentUser: me?.username || '' }).then((engine) => {
+      if (cancelled) { engine.destroy(); return }
+      danmakuRef.current = engine
+      setDmEngine(engine)
+    }).catch(() => {})
+    createAdScheduler({ ...pool, api: 'playerads', terminal: 'mobile', video: el, mediaContainer: container,
+      onNotice: showTip,
+      onResume: (_slot, state) => { if (state?.resume) el.play().catch(() => {}) },
+      onNavigate: (href) => { if (href.startsWith('/')) navigate(href) },
+      canPlay: () => !trialLockedRef.current && !passwordGate && !blockedByPurchase
+    }).then((scheduler) => {
+      if (cancelled) { scheduler.destroy(); return }
+      adsRef.current = scheduler
+      scheduler.load(pool)
+    }).catch(() => {})
+    const onSeeked = () => danmakuRef.current?.seek()
+    el.addEventListener('seeked', onSeeked)
+    return () => {
+      cancelled = true
+      el.removeEventListener('seeked', onSeeked)
+      if (danmakuRef.current) danmakuRef.current.destroy()
+      if (adsRef.current) adsRef.current.destroy()
+      danmakuRef.current = null
+      adsRef.current = null
+      setDmEngine(null)
+    }
+  }, [id, sourceIndex, originalEpisodeIndex, url, playbackAllowed, Boolean(episode), me?.id, playerError, retryKey])
+
+  useEffect(() => {
+    if (playerRef.current && !videoRef.current) {
+      videoRef.current = playerRef.current.el().querySelector('video')
+    }
+  }, [playerError, retryKey, url])
 
   const saveProgress = () => {
     const prev = progressRef.current
@@ -691,20 +743,7 @@ export default function Play() {
 
       <div className="player">
         {playbackAllowed && !playerError ? (
-          <video
-            ref={videoRef}
-            className="player__video"
-            controls
-            muted
-            playsInline
-            preload="auto"
-            poster={pic}
-            onTimeUpdate={handleTimeUpdate}
-            onSeeked={handleSeeked}
-            onPlay={handlePlay}
-            onPause={saveProgress}
-            onEnded={handleEnded}
-          />
+          <div ref={mediaHostRef} className="player-media-host" />
         ) : (
           <div className="player__fallback">
             <PlayIcon size={22} />
@@ -721,6 +760,18 @@ export default function Play() {
             </p>
           </div>
         )}
+
+        <div className="player-dm-tools">
+          <button type="button" className={dmEnabled ? 'on' : ''} onClick={() => {
+            if (!dmEngine) return
+            const next = dmEngine.prefs.settings.show ? 0 : 1
+            dmEngine.prefs.settings.show = next
+            dmEngine.saveLocalPrefs()
+            setDmEnabled(Boolean(next))
+          }}>弹幕 {dmEnabled ? '开' : '关'}</button>
+          <button type="button" onClick={() => setDmPanelOpen(true)}>弹幕设置</button>
+        </div>
+        <DanmakuPanel engine={dmEngine} visible={dmPanelOpen} onClose={() => setDmPanelOpen(false)} onNotice={showTip} onLogin={goLogin} canFullPlay={Boolean(accessEpisode.accessible && !passwordGate)} />
 
         {trialGate && !accessEpisode.accessible && !trialLocked && trialRemaining > 0 ? (
           <span className="player-trial-countdown">
@@ -753,9 +804,7 @@ export default function Play() {
           />
         ) : null}
 
-        {!preAdDone && hasPreAd && !passwordGate && !blockedByPurchase ? (
-          <PlayerAd ad={preAd} onClose={closePreAd} />
-        ) : null}
+
 
         {tapToPlay && playbackAllowed && !playerError && !passwordGate && !blockedByPurchase ? (
           <button type="button" className="player__tap" onClick={startPlayback}>

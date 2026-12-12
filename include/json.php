@@ -372,12 +372,13 @@ function api_rate_hit($bucket, $limit, $window = 60) {
 }
 
 function api_is_write_ac($ac) {
-    if ($ac === 'distwithdraw') {
-        // 同一 action 兼具 GET 列表与 POST 写操作，仅对 POST 校验签名
+    if ($ac === 'distwithdraw' || $ac === 'danmakeprefs') {
+        // 同一 action 兼具 GET 列表/配置与 POST 写操作，仅对 POST 校验签名
         return isset($_SERVER['REQUEST_METHOD']) && strtoupper((string)$_SERVER['REQUEST_METHOD']) === 'POST';
     }
     if (in_array($ac, [
         'login', 'register', 'logout', 'ai', 'guestbook', 'comment', 'score', 'errand',
+        'danmakusend', 'danmakureport', 'danmakeprefs', 'playeradevent',
         'saveprofile', 'delmessage', 'delmycomment', 'delmyguestbook', 'delmyerror', 'replycomment',
         'buyvip', 'buyvideo', 'unlockplaypassword', 'rechargecard', 'paycreate', 'distbind', 'oauthunbind'
     ], true)) {
@@ -400,6 +401,18 @@ function api_rate_limit($ac) {
     }
     if ($ac === 'unlockplaypassword') {
         return api_rate_hit('playpassword', 12);
+    }
+    if ($ac === 'danmakulist' || $ac === 'danmakusync') {
+        return api_rate_hit('danmaku_read', 300);
+    }
+    if ($ac === 'danmakusend') {
+        return api_rate_hit('danmaku_send', 60);
+    }
+    if ($ac === 'danmakureport') {
+        return api_rate_hit('danmaku_report', 30);
+    }
+    if ($ac === 'playeradevent') {
+        return api_rate_hit('player_ad_event', 120);
     }
     if (api_is_write_ac($ac)) {
         return api_rate_hit('write:' . $ac, API_RATE_WRITE);
@@ -721,7 +734,7 @@ function api_play_source_groups($playdata) {
         return [];
     }
     $groups = [];
-    foreach (explode('$$$', $playdata) as $group) {
+    foreach (explode('$$$', $playdata) as $sourceNo => $group) {
         if ($group === '') {
             continue;
         }
@@ -742,7 +755,7 @@ function api_play_source_groups($playdata) {
         }
         $rawCount = count($rawEpisodes);
         if ($episodes) {
-            $groups[] = ['index' => count($groups), 'name' => (string)$parts[0], 'count' => $rawCount, 'episodes' => $episodes];
+            $groups[] = ['index' => count($groups), 'source_no' => intval($sourceNo), 'name' => (string)$parts[0], 'count' => $rawCount, 'episodes' => $episodes];
         }
     }
     return $groups;
@@ -1785,6 +1798,64 @@ function api_check_captcha($validate) {
         ResetVdValue();
     }
     return true;
+}
+
+// ==================== 弹幕与播放器广告 ====================
+if (in_array($ac, ['danmakuconfig','danmakulist','danmakusync','danmakusend','danmakureport','danmakemine','danmakeprefs','playerads','playeradevent'], true)) {
+    require_once sea_INC . '/danmaku.php';
+    require_once sea_INC . '/player_ads.php';
+    dm_ensure_schema();
+    dm_cleanup();
+    $params = api_params();
+    $uid = api_current_uid();
+    $clientHeader = strtolower((string)($_SERVER['HTTP_X_APP_CLIENT'] ?? ''));
+    $terminal = strpos($clientHeader, 'tv') === 0 ? 'tv' : 'mobile';
+    if ($ac === 'danmakuconfig') {
+        json_output(dm_public_config($uid, $terminal));
+    }
+    if ($ac === 'danmakulist') {
+        json_output(dm_list($params, $uid));
+    }
+    if ($ac === 'danmakusync') {
+        json_output(dm_sync($params, $uid));
+    }
+    if ($ac === 'danmakusend') {
+        $result = dm_send($params, $uid, $terminal);
+        if (empty($result['ok'])) {
+            $code = intval($result['code'] ?? 400);
+            json_output(['reason' => $result['reason'] ?? 'rejected'], $code, $result['msg'] ?? '发送失败');
+        }
+        json_output($result, 200, $result['result'] === 'pending' ? '已提交审核，通过后展示' : '发送成功');
+    }
+    if ($ac === 'danmakureport') {
+        $result = dm_report($params, $uid);
+        if (empty($result['ok'])) {
+            json_output(['reason' => $result['reason'] ?? 'rejected'], intval($result['code'] ?? 400), $result['msg'] ?? '举报失败');
+        }
+        json_output($result, 200, $result['msg'] ?? '举报成功');
+    }
+    if ($ac === 'danmakemine') {
+        api_require_member();
+        json_output(dm_mine($uid, intval($params['page'] ?? 1), intval($params['limit'] ?? 20), intval($params['status'] ?? -1)));
+    }
+    if ($ac === 'danmakeprefs') {
+        api_require_member();
+        $result = dm_preferences($uid, ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' ? $params : null);
+        if (empty($result['ok'])) {
+            json_output(null, intval($result['code'] ?? 400), $result['msg'] ?? '读取失败');
+        }
+        json_output($result);
+    }
+    if ($ac === 'playerads') {
+        json_output(ads_for_playback($params, $uid, $terminal));
+    }
+    if ($ac === 'playeradevent') {
+        $result = ads_record_event($params, $uid, $terminal);
+        if (empty($result['ok'])) {
+            json_output(null, intval($result['code'] ?? 400), $result['msg'] ?? '上报失败');
+        }
+        json_output($result);
+    }
 }
 
 // API路由处理

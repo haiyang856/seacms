@@ -667,19 +667,30 @@ CREATE TABLE IF NOT EXISTS `sea_hyzbuy` (
 
 DROP TABLE IF EXISTS `sea_danmaku_report`;
 CREATE TABLE IF NOT EXISTS `sea_danmaku_report` (
+  `rid` int unsigned NOT NULL AUTO_INCREMENT,
   `cid` int(12) NOT NULL COMMENT '弹幕ID',
+  `uid` int unsigned NOT NULL DEFAULT 0,
+  `reporter_key` varchar(190) NOT NULL,
+  `reason` varchar(60) NOT NULL,
+  `detail` varchar(255) NOT NULL,
   `id` varchar(128) NOT NULL COMMENT '弹幕池id',
-  `text` varchar(128) NOT NULL COMMENT '举报内容',
+  `text` varchar(255) NOT NULL COMMENT '举报内容',
   `type` varchar(128) NOT NULL COMMENT '举报类型',
-  `time` varchar(10) NOT NULL COMMENT '举报时间',
-  `ip` varchar(16) NOT NULL COMMENT '发送弹幕的IP地址',
-  PRIMARY KEY (`text`),
-  KEY `id` (`id`)
+  `time` varchar(20) NOT NULL COMMENT '举报时间',
+  `ip` varchar(64) NOT NULL COMMENT '举报者IP',
+  `status` tinyint NOT NULL DEFAULT 0,
+  `handle_time` int unsigned NOT NULL DEFAULT 0,
+  `handle_admin` varchar(60) NOT NULL,
+  PRIMARY KEY (`rid`),
+  UNIQUE KEY `uk_cid_reporter` (`cid`,`reporter_key`),
+  KEY `id` (`id`),
+  KEY `idx_cid` (`cid`),
+  KEY `idx_status` (`status`,`rid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 DROP TABLE IF EXISTS `sea_danmaku_ip`;
 CREATE TABLE IF NOT EXISTS `sea_danmaku_ip` (
-  `ip` varchar(16) NOT NULL COMMENT '发送弹幕的IP地址',
+  `ip` varchar(64) NOT NULL COMMENT '发送弹幕的IP地址',
   `c` int(5) NOT NULL DEFAULT '1' COMMENT '规定时间内的发送次数',
   `time` int(10) NOT NULL,
   PRIMARY KEY (`ip`)
@@ -688,18 +699,112 @@ CREATE TABLE IF NOT EXISTS `sea_danmaku_ip` (
 DROP TABLE IF EXISTS `sea_danmaku_list`;
 CREATE TABLE IF NOT EXISTS `sea_danmaku_list` (
   `id` varchar(128) NOT NULL COMMENT '弹幕池id',
+  `vid` int unsigned NOT NULL DEFAULT 0,
+  `source_no` int NOT NULL DEFAULT 0,
+  `episode_no` int NOT NULL DEFAULT 0,
   `cid` int(12) NOT NULL AUTO_INCREMENT COMMENT '弹幕id',
-  `type` varchar(128) NOT NULL COMMENT '弹幕类型',
+  `uid` int unsigned NOT NULL DEFAULT 0,
+  `type` varchar(32) NOT NULL COMMENT '弹幕类型',
   `text` varchar(128) NOT NULL COMMENT '弹幕内容',
-  `color` varchar(128) NOT NULL COMMENT '弹幕颜色',
-  `size` varchar(128) NOT NULL COMMENT '弹幕大小',
-  `videotime` float(24,3) NOT NULL COMMENT '时间点',
-  `ip` varchar(16) NOT NULL COMMENT '用户ip',
+  `color` varchar(32) NOT NULL COMMENT '弹幕颜色',
+  `size` varchar(32) NOT NULL COMMENT '弹幕大小',
+  `videotime` float NOT NULL COMMENT '时间点',
+  `ip` varchar(64) NOT NULL COMMENT '用户ip',
   `time` int(10) NOT NULL COMMENT '发送时间',
-  `user` varchar(20) NOT NULL COMMENT '用户名',
+  `user` varchar(60) NOT NULL COMMENT '用户名',
+  `status` tinyint NOT NULL DEFAULT 1 COMMENT '0待审1通过2驳回3举报隐藏',
+  `report_count` int unsigned NOT NULL DEFAULT 0,
+  `client_msg_id` varchar(64) DEFAULT NULL,
+  `source` varchar(16) NOT NULL DEFAULT 'web',
+  `audit_time` int unsigned NOT NULL DEFAULT 0,
+  `update_time` int unsigned NOT NULL DEFAULT 0,
+  `hidden_reason` varchar(255) NOT NULL,
   PRIMARY KEY (`cid`),
-  KEY `id` (`id`)
+  KEY `id` (`id`),
+  KEY `idx_pool_time` (`vid`,`source_no`,`episode_no`,`status`,`videotime`),
+  KEY `idx_uid_status` (`uid`,`status`,`time`),
+  KEY `idx_status_time` (`status`,`time`),
+  KEY `idx_report_count` (`report_count`,`status`),
+  UNIQUE KEY `uk_uid_client_msg` (`uid`,`client_msg_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=0 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `sea_danmaku_mute` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `uid` int unsigned NOT NULL DEFAULT 0,
+  `username` varchar(60) NOT NULL,
+  `actor_key` varchar(190) NOT NULL,
+  `scope` varchar(20) NOT NULL DEFAULT 'all',
+  `until` int unsigned NOT NULL DEFAULT 0,
+  `reason` varchar(255) NOT NULL,
+  `admin_name` varchar(60) NOT NULL,
+  `addtime` int unsigned NOT NULL DEFAULT 0,
+  `updatetime` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_uid_until` (`uid`,`until`),
+  KEY `idx_actor` (`actor_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `sea_danmaku_send_state` (
+  `actor_key` varchar(190) NOT NULL,
+  `last_send` int unsigned NOT NULL DEFAULT 0,
+  `window_start` int unsigned NOT NULL DEFAULT 0,
+  `window_count` int unsigned NOT NULL DEFAULT 0,
+  `update_time` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`actor_key`),
+  KEY `idx_update` (`update_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `sea_danmaku_event` (
+  `event_id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `cid` int NOT NULL DEFAULT 0,
+  `pool_key` varchar(190) NOT NULL,
+  `action` varchar(16) NOT NULL DEFAULT 'upsert',
+  `addtime` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`event_id`),
+  KEY `idx_pool_event` (`pool_key`,`event_id`),
+  KEY `idx_addtime` (`addtime`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `sea_danmaku_preference` (
+  `uid` int unsigned NOT NULL,
+  `settings_json` text,
+  `blocked_words_json` text,
+  `blocked_users_json` text,
+  `settings_revision` int unsigned NOT NULL DEFAULT 0,
+  `settings_update_time` bigint NOT NULL DEFAULT 0,
+  `blocks_revision` int unsigned NOT NULL DEFAULT 0,
+  `blocks_update_time` bigint NOT NULL DEFAULT 0,
+  `updatetime` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `sea_player_ad_log` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `event_uuid` varchar(64) NOT NULL,
+  `ad_id` varchar(40) NOT NULL,
+  `vid` int unsigned NOT NULL DEFAULT 0,
+  `terminal` varchar(16) NOT NULL DEFAULT 'web',
+  `event_type` varchar(20) NOT NULL DEFAULT 'impression',
+  `actor_key` varchar(190) NOT NULL,
+  `episode_key` varchar(190) NOT NULL,
+  `addtime` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_event_uuid` (`event_uuid`),
+  KEY `idx_freq` (`actor_key`,`ad_id`,`addtime`),
+  KEY `idx_episode` (`actor_key`,`ad_id`,`episode_key`,`addtime`),
+  KEY `idx_addtime` (`addtime`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `sea_player_ad_stat_daily` (
+  `stat_date` date NOT NULL,
+  `ad_id` varchar(40) NOT NULL,
+  `terminal` varchar(16) NOT NULL DEFAULT '',
+  `impressions` int unsigned NOT NULL DEFAULT 0,
+  `completes` int unsigned NOT NULL DEFAULT 0,
+  `skips` int unsigned NOT NULL DEFAULT 0,
+  `clicks` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`stat_date`,`ad_id`,`terminal`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 三级分销数据表（v1.2）
 -- 存量库升级：若 sea_paylog 缺少 parent_uid/dist_level/dist_rate，请执行：

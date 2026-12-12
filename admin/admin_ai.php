@@ -611,9 +611,9 @@ function censor_fetch_item($src, $rid)
 	}
 	if($src === 'danmaku')
 	{
-		$r = $dsql->GetOne("SELECT dm.cid,dm.id,dm.text,dm.ip,d.v_name AS title FROM sea_danmaku_list dm LEFT JOIN sea_data d ON d.v_id=dm.id WHERE dm.cid={$rid}");
+		$r = $dsql->GetOne("SELECT dm.cid,dm.id,dm.vid,dm.text,dm.ip,d.v_name AS title FROM sea_danmaku_list dm LEFT JOIN sea_data d ON d.v_id=dm.vid WHERE dm.cid={$rid}");
 		if(!is_array($r)) return null;
-		return array('rid'=>$rid,'v_id'=>intval($r['id']),'stype'=>'弹幕','title'=>$r['title'],'content'=>$r['text'],'ip'=>$r['ip']);
+		return array('rid'=>$rid,'v_id'=>intval($r['vid']),'stype'=>'弹幕','title'=>$r['title'] ?: ('弹幕池 '.$r['id']),'content'=>$r['text'],'ip'=>$r['ip']);
 	}
 	if($src === 'erradd')
 	{
@@ -652,7 +652,13 @@ function censor_delete_source($src, $rid)
 	}
 	elseif($src === 'danmaku')
 	{
-		$dsql->ExecuteNoneQuery("DELETE FROM sea_danmaku_list WHERE cid={$rid}");
+		$dmRow = $dsql->GetOne("SELECT id FROM sea_danmaku_list WHERE cid={$rid}");
+		if (is_array($dmRow)) {
+			require_once sea_INC . '/danmaku.php';
+			dm_add_event($rid, (string)$dmRow['id'], 'delete');
+			$dsql->ExecuteNoneQuery("DELETE FROM sea_danmaku_report WHERE cid={$rid}");
+			$dsql->ExecuteNoneQuery("DELETE FROM sea_danmaku_list WHERE cid={$rid}");
+		}
 	}
 	elseif($src === 'erradd')
 	{
@@ -733,10 +739,10 @@ if($action=="censor_scan_list")
 	}
 	elseif($src === 'danmaku')
 	{
-		$sql = "SELECT dm.cid AS rid,dm.id AS v_id,dm.text AS content,dm.ip,d.v_name AS title "
+		$sql = "SELECT dm.cid AS rid,dm.vid AS v_id,dm.text AS content,dm.ip,d.v_name AS title "
 			."FROM sea_danmaku_list dm "
 			."LEFT JOIN sea_ai_censor a ON a.src='danmaku' AND a.rid=dm.cid "
-			."LEFT JOIN sea_data d ON d.v_id=dm.id "
+			."LEFT JOIN sea_data d ON d.v_id=dm.vid "
 			."WHERE a.id IS NULL AND dm.text<>'' ORDER BY dm.cid ASC LIMIT {$limit}";
 	}
 	else

@@ -1,0 +1,27 @@
+{seacms:top}
+<div class="row member-layout">
+  <div class="col-md-3 col-sm-12">{seacms:load menu.html}</div>
+  <div class="col-md-9 col-sm-12">
+    <section class="member-card">
+      <div class="card-head"><h2>我的弹幕</h2><span class="card-sub">共 {member:total} 条弹幕</span></div>
+      <div class="card-body">
+        {member:danmaku}
+        <div class="panel panel-info member-panel">
+          <div class="panel-heading">
+            [danmaku:title]
+            <span class="panel-time">[danmaku:time] · 播放点 [danmaku:playtime]</span>
+          </div>
+          <div class="panel-body">
+            <p>[danmaku:msg]</p>
+            <p><span class="label label-default">[danmaku:status]</span> [danmaku:reason]</p>
+            [danmaku:linkhtml]
+          </div>
+        </div>
+        {/member:danmaku}
+        {member:danmaku-empty}<p class="text-center text-muted">还没有发送过弹幕</p>{/member:danmaku-empty}
+        [member:pager len=5]
+      </div>
+    </section>
+  </div>
+</div>
+{seacms:foot}

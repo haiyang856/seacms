@@ -64,6 +64,18 @@
     <button class="primary" id="search-send" type="submit" style="margin-top:14px">发送到电视</button>
   </form>
 
+  <form id="danmaku-form" class="search-box" hidden>
+    <label for="danmaku-text">发送弹幕到电视</label>
+    <textarea id="danmaku-text" maxlength="128" placeholder="输入弹幕内容，电视会以当前登录会员身份发送"></textarea>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <select id="danmaku-mode" style="height:40px;border-radius:10px;padding:0 10px;background:#0e1014;color:#fff;border:1px solid #ffffff20"><option value="right">滚动</option><option value="top">顶部</option><option value="bottom">底部</option></select>
+      <select id="danmaku-size" style="height:40px;border-radius:10px;padding:0 10px;background:#0e1014;color:#fff;border:1px solid #ffffff20"><option value="small">小字</option><option value="normal" selected>标准</option><option value="large">大字</option></select>
+      <input id="danmaku-color" type="color" value="#ffffff" style="width:52px;height:40px;background:none;border:0">
+    </div>
+    <button class="primary" id="danmaku-send" type="submit" style="margin-top:14px">发送到电视</button>
+    <p class="message" id="danmaku-message" role="status"></p>
+  </form>
+
   <form id="auth-form" class="auth-only">
     <label id="account-label">用户名<input id="userid" maxlength="60" autocomplete="username" placeholder="请输入用户名"></label>
     <label>密码<input id="password" type="password" maxlength="128" autocomplete="current-password" placeholder="请输入密码"></label>
@@ -105,15 +117,16 @@
     }
   }
 
-  if (scope === 'search') {
+  if (scope === 'search' || scope === 'danmaku') {
     document.body.className = 'scope-search'
     $('auth-form').hidden = true
     document.querySelector('.tabs').hidden = true
-    $('search-form').hidden = false
-    $('search-examples').hidden = false
-    $('page-title').textContent = '在手机上输入'
-    $('page-intro').textContent = '输入片名、演员或导演，发送后电视自动搜索。'
-    document.querySelector('.tips strong').nextSibling.textContent = '配对有效期 10 分钟，搜索指令读取一次后立即清除。'
+    $('search-form').hidden = true
+    $('danmaku-form').hidden = scope !== 'danmaku'
+    $('search-examples').hidden = true
+    $('page-title').textContent = scope === 'danmaku' ? '发送弹幕到电视' : '在手机上输入'
+    $('page-intro').textContent = scope === 'danmaku' ? '输入文字并发送，电视使用当前登录会员身份发布。' : '输入片名、演员或导演，发送后电视自动搜索。'
+    document.querySelector('.tips strong').nextSibling.textContent = '配对有效期 10 分钟，指令读取一次后立即清除；手机不会获得电视账号会话。'
   }
 
   function setStatus(text, error) {
@@ -127,6 +140,7 @@
     $('expired').textContent = text || '配对已失效，请在电视上重新扫码。'
     $('auth-send').disabled = true
     $('search-send').disabled = true
+    $('danmaku-send').disabled = true
     setStatus('配对已失效', true)
   }
   async function request(action, options = {}) {
@@ -183,6 +197,23 @@
     catch (error) { $('message').className = 'message error'; $('message').textContent = error.message }
     finally { $('search-send').disabled = false }
   })
+  $('danmaku-form').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const text = $('danmaku-text').value.trim()
+    if (!text) { $('danmaku-message').className = 'message error'; $('danmaku-message').textContent = '请先输入弹幕内容'; return }
+    $('danmaku-send').disabled = true
+    try {
+      await post({ text, mode: $('danmaku-mode').value, size: $('danmaku-size').value, color: $('danmaku-color').value })
+      $('danmaku-message').className = 'message'
+      $('danmaku-message').textContent = '已发送到电视，可继续输入下一条。'
+      $('danmaku-text').value = ''
+      setStatus('电视正在处理')
+      resultTimer = setTimeout(pollResult, 1200)
+    } catch (error) {
+      $('danmaku-message').className = 'message error'
+      $('danmaku-message').textContent = error.message
+    } finally { $('danmaku-send').disabled = false }
+  })
   $('auth-form').addEventListener('submit', async (event) => {
     event.preventDefault()
     const payload = {
@@ -221,6 +252,11 @@
     $('auth-send').disabled = !!result.ok
     $('auth-send').textContent = result.ok ? '已完成' : '重新发送'
     if (!result.ok) { $('validate').value = ''; if (captchaEnabled) loadCaptcha() }
+    if (scope === 'danmaku') {
+      $('danmaku-message').className = result.ok ? 'message' : 'message error'
+      $('danmaku-message').textContent = result.ok ? '弹幕已发布。' : `电视返回：${result.message}`
+      if (!result.ok) setStatus('发送失败', true)
+    }
     setStatus(result.ok ? '操作成功' : '需要修改后重试', !result.ok)
     return true
   }

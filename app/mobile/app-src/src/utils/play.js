@@ -2,8 +2,7 @@ export function parsePlaySources(raw) {
   if (!raw) return []
   return String(raw)
     .split('$$$')
-    .filter((group) => group !== '')
-    .map((group) => {
+    .map((group, sourceNo) => {
       const parts = group.split('$$')
       const name = (parts[0] || '线路').trim()
       const rest = parts[1] || ''
@@ -19,7 +18,7 @@ export function parsePlaySources(raw) {
           }
         })
         .filter((ep) => ep.url)
-      return { name, episodes }
+      return { name, episodes, source_no: sourceNo }
     })
     .filter((source) => source.episodes.length > 0)
 }

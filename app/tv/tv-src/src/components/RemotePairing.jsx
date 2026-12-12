@@ -14,7 +14,7 @@ function remoteUrl(action, session, token, extra = {}) {
   return url
 }
 
-export default function RemotePairing({ onClose, onCommand, showToast }) {
+export default function RemotePairing({ onClose, onCommand, showToast, scope = 'search', pool = null, continuous = false, onResult = null }) {
   const [pair, setPair] = useState(null)
   const [qr, setQr] = useState('')
   const [error, setError] = useState('')
@@ -44,12 +44,13 @@ export default function RemotePairing({ onClose, onCommand, showToast }) {
 
     const create = async () => {
       try {
-        const response = await fetch(remoteUrl('create'), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'scope=search' })
+        const response = await fetch(remoteUrl('create'), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: new URLSearchParams({ scope, ...(pool || {}) }).toString() })
         const json = await response.json()
         if (json.code !== 200) throw new Error(json.msg || '创建配对失败')
         if (!aliveRef.current) return
         const data = json.data
         sessionRef.current = data
+        if (scope === 'danmaku') window.dispatchEvent(new CustomEvent('sea-dm-pair', { detail: data }))
         setPair(data)
         setExpires(data.expires_in || 600)
 
@@ -61,8 +62,8 @@ export default function RemotePairing({ onClose, onCommand, showToast }) {
         }
         url.searchParams.set('s', data.session)
         url.searchParams.set('t', data.phone_token)
-        url.searchParams.set('scope', 'search')
-        url.searchParams.set('mode', 'search')
+        url.searchParams.set('scope', scope)
+        url.searchParams.set('mode', scope === 'danmaku' ? 'danmaku' : 'search')
         const qrData = url.toString()
         const image = await QRCode.toDataURL(qrData, {
           width: 420,
@@ -83,10 +84,16 @@ export default function RemotePairing({ onClose, onCommand, showToast }) {
               return
             }
             if (json.code === 200 && json.data?.command) {
-              commandRef.current(json.data.command)
-              showToast(`已收到手机输入：${json.data.command}`)
+              await commandRef.current(json.data.command)
+              if (continuous && scope === 'danmaku') {
+                pollTimer = window.setTimeout(poll, 1000)
+                return
+              }
               closePairing()
               return
+            }
+            if (continuous && scope === 'danmaku' && json.data?.result) {
+              onResult?.(json.data.result)
             }
           } catch (pollError) {
             // 单次轮询失败不打断配对，下一轮继续。
@@ -133,14 +140,14 @@ export default function RemotePairing({ onClose, onCommand, showToast }) {
         <h3><span>01</span>打开手机相机扫码</h3>
         <p>使用手机浏览器打开输入页，无需安装 App。</p>
         <h3><span>02</span>输入并发送</h3>
-        <p>支持中文、全拼、首字母；发送后电视自动显示搜索结果。</p>
+        <p>{scope === 'danmaku' ? '输入弹幕后发送，电视以当前登录会员身份发布，可连续发送。' : '支持中文、全拼、首字母；发送后电视自动显示搜索结果。'}</p>
         {['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname) ? <div className="remote-address-tip">
           <strong>当前使用的是本机地址，手机无法直接访问。</strong>
           <span>请使用电脑的局域网 IP 地址打开当前 TV 页面，再重新扫码。</span>
         </div> : null}
         {phoneUrl ? <div className="remote-manual"><span>无法扫码？在手机浏览器打开</span><code>{phoneUrl}</code></div> : null}
         {error ? <p className="form-error">{error}</p> : null}
-        <div className="remote-security"><Icon name="shield" size={16} />配对仅用于本次搜索，10 分钟后自动失效，不读取账号信息。</div>
+        <div className="remote-security"><Icon name="shield" size={16} />{scope === 'danmaku' ? '配对仅用于弹幕文字中继，不转移手机登录态，10 分钟后自动失效。' : '配对仅用于本次搜索，10 分钟后自动失效，不读取账号信息。'}</div>
       </div>
     </div>
   </Modal>

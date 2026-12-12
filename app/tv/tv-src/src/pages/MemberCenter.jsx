@@ -49,12 +49,39 @@ export default function MemberCenter() {
       <div className="tv-wallet-balance"><span>当前{pointsName}</span><strong>{balance.toLocaleString('zh-CN')}</strong><small>{member.vipendtime ? `VIP 至 ${new Date(member.vipendtime * 1000).toLocaleDateString('zh-CN')}` : '尚未开通 VIP'}</small></div>
     </div>
     <div className="member-center-tabs" role="tablist" aria-label="会员与充值功能">
-      {[['vip', '会员组购买', 'trophy'], ['card', '卡密充值', 'shield'], ['online', '在线充值', 'plus']].map(([key, label, icon]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={`focusable${tab === key ? ' is-selected' : ''}`} onClick={() => setTab(key)} data-focus-key={`member-tab-${key}`}><Icon name={icon} size={19} />{label}</button>)}
+      {[['vip', '会员组购买', 'trophy'], ['danmaku', '我的弹幕', 'comment'], ['card', '卡密充值', 'shield'], ['online', '在线充值', 'plus']].map(([key, label, icon]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={`focusable${tab === key ? ' is-selected' : ''}`} onClick={() => setTab(key)} data-focus-key={`member-tab-${key}`}><Icon name={icon} size={19} />{label}</button>)}
     </div>
     {tab === 'vip' ? <VipPanel pointsName={pointsName} balance={balance} onBalance={updateBalance} onPurchased={syncMember} showToast={showToast} /> : null}
+    {tab === 'danmaku' ? <MyDanmakuPanel navigate={navigate} /> : null}
     {tab === 'card' ? <CardPanel pointsName={pointsName} onBalance={syncMember} showToast={showToast} /> : null}
     {tab === 'online' ? <OnlinePanel pointsName={pointsName} balance={balance} onBalance={updateBalance} onPurchased={syncMember} showToast={showToast} /> : null}
   </div>
+}
+
+function MyDanmakuPanel({ navigate }) {
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
+    let alive = true
+    setLoading(true); setError('')
+    apiGet('danmakemine', { page, limit: 20 }, { cache: 0 }).then((result) => { if (alive) setData(result) }).catch((err) => { if (alive) setError(err.message || '读取失败') }).finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [page])
+  const status = ['待审核', '已通过', '已驳回', '举报隐藏']
+  return <section className="member-panel">
+    <div className="member-panel-head"><div><h2>我的弹幕</h2><p>共 {data?.total || 0} 条，审核状态仅自己可见。</p></div></div>
+    {loading ? <div className="empty-state"><span className="spinner" /></div> : null}
+    {error ? <p className="form-error">{error}</p> : null}
+    {!loading && !data?.items?.length ? <div className="empty-state"><h3>还没有发送过弹幕</h3></div> : null}
+    <div className="tv-my-danmaku-list">{(data?.items || []).map((item) => <article key={item.cid} className="tv-my-danmaku-row">
+      <div><h3>{item.video_title || '影片已删除'}</h3><p>{item.text}</p><small>{new Date(item.send_time * 1000).toLocaleString('zh-CN')} · 播放点 {Math.floor(item.time / 60)}:{String(Math.floor(item.time % 60)).padStart(2, '0')}</small>{item.reason && item.status !== 1 ? <small>原因：{item.reason}</small> : null}</div>
+      <span className={`m-tag${item.status === 1 ? ' is-ok' : ' is-wait'}`}>{status[item.status] || '未知'}</span>
+      {item.vid > 0 ? <button className="btn btn-quiet focusable" type="button" onClick={() => navigate(`/play/${item.vid}/${item.source_no || 0}/${item.episode_no || 0}?dmtime=${Math.round(item.time)}`)}>跳转播放</button> : null}
+    </article>)}</div>
+    {data?.pages > 1 ? <div className="tv-pager"><button className="btn focusable" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>上一页</button><span>{page} / {data.pages}</span><button className="btn focusable" disabled={page >= data.pages} onClick={() => setPage((p) => Math.min(data.pages, p + 1))}>下一页</button></div> : null}
+  </section>
 }
 
 function VipPanel({ pointsName, balance, onBalance, onPurchased, showToast }) {

@@ -25,6 +25,11 @@ const CONFIG = {
     empty: '还没有发表过评论',
     remove: (id) => apiPost('delmycomment', { id })
   },
+  danmaku: {
+    title: '我的弹幕',
+    endpoint: 'danmakemine',
+    empty: '还没有发送过弹幕'
+  },
   replies: {
     title: '回复我的',
     endpoint: 'myreplies',
@@ -206,6 +211,22 @@ export default function MemberList({ type = 'favorites' }) {
                   删除
                 </button>
               </div>
+            </article>
+          )
+        }
+        if (type === 'danmaku') {
+          const status = Number(item.status)
+          const statusText = ['待审核', '已通过', '已驳回', '举报隐藏'][status] || '未知'
+          return (
+            <article className="m-item" key={item.id}>
+              <div className="m-item__head"><strong>{item.name || '影片'}</strong><span>{formatTime(item.dtime)}</span></div>
+              <p className="m-item__text">{item.msg}</p>
+              <div className="m-item__foot">
+                <span className={`m-tag${status === 1 ? ' is-ok' : ' is-wait'}`}>{statusText}</span>
+                <span className="muted">{Math.floor(Number(item.time || 0) / 60)}:{String(Math.floor(Number(item.time || 0) % 60)).padStart(2, '0')}</span>
+                {item.vid > 0 ? <Link className="m-link" to={`/play/${item.vid}?s=${item.source_no || 0}&e=${item.episode_no || 0}&dmtime=${Math.round(item.time || 0)}`}>继续播放</Link> : null}
+              </div>
+              {item.reason && status !== 1 ? <p className="m-item__quote">原因：{item.reason}</p> : null}
             </article>
           )
         }

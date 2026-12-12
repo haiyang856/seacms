@@ -92,7 +92,7 @@ if ($action === 'create' && $method === 'POST') {
         remoteRespond(500, '无法创建配对目录');
     }
     $scope = (string)($_POST['scope'] ?? $_GET['scope'] ?? 'search');
-    if (!in_array($scope, ['search', 'auth'], true)) remoteRespond(400, '配对用途无效');
+    if (!in_array($scope, ['search', 'auth', 'danmaku'], true)) remoteRespond(400, '配对用途无效');
 
     $phpSessionId = '';
     if ($scope === 'auth') {
@@ -122,6 +122,12 @@ if ($action === 'create' && $method === 'POST') {
     remoteWrite($storageDir . '/' . hash('sha256', $session) . '.php', [
         'session' => $session,
         'scope' => $scope,
+        'pool' => $scope === 'danmaku' ? [
+            'vid' => max(0, intval($_POST['vid'] ?? 0)),
+            'source_no' => max(0, intval($_POST['source_no'] ?? 0)),
+            'episode_no' => max(0, intval($_POST['episode_no'] ?? 0)),
+            'episode_name' => remoteClean((string)($_POST['episode_name'] ?? ''), 80)
+        ] : null,
         'dist_enabled' => $distEnabled,
         'captcha_enabled' => $captchaEnabled,
         'php_session_id' => $phpSessionId,
@@ -197,6 +203,7 @@ if ($action === 'status' && $method === 'GET') {
             'result' => $result,
             'dist_enabled' => !empty($data['dist_enabled']),
             'captcha_enabled' => !empty($data['captcha_enabled']),
+            'pool' => $data['pool'] ?? null,
             'brand_name' => $remoteAppName
         ]);
     }
@@ -216,6 +223,22 @@ if ($action === 'send' && $method === 'POST') {
         $keyword = remoteClean((string)($_POST['keyword'] ?? ''));
         if ($keyword === '') remoteRespond(400, '请输入搜索内容');
         $data['command'] = $keyword;
+    } elseif ($scope === 'danmaku') {
+        $text = remoteClean((string)($_POST['text'] ?? ''), 128);
+        if ($text === '') remoteRespond(400, '请输入弹幕内容');
+        if (!in_array(($_POST['mode'] ?? 'right'), ['right', 'top', 'bottom'], true)) {
+            $_POST['mode'] = 'right';
+        }
+        $data['command'] = [
+            'type' => 'danmaku',
+            'payload' => [
+                'text' => $text,
+                'mode' => (string)($_POST['mode'] ?? 'right'),
+                'color' => preg_match('/^#[0-9A-Fa-f]{6}$/', (string)($_POST['color'] ?? '')) ? strtoupper($_POST['color']) : '#FFFFFF',
+                'size' => in_array(($_POST['size'] ?? 'normal'), ['small', 'normal', 'large'], true) ? $_POST['size'] : 'normal',
+                'client_msg_id' => preg_match('/^[A-Za-z0-9_\-]{8,64}$/', (string)($_POST['client_msg_id'] ?? '')) ? $_POST['client_msg_id'] : remoteToken(16)
+            ]
+        ];
     } else {
         if (!in_array($mode, ['login', 'register'], true)) remoteRespond(400, '账号操作类型无效');
         $payload = [
@@ -249,7 +272,7 @@ if ($action === 'send' && $method === 'POST') {
     remoteWrite($file, $data);
     remoteRespond(200, '已发送到电视', $scope === 'search'
         ? ['keyword' => $data['command']]
-        : ['sent' => true]);
+        : ['sent' => true, 'command' => $data['command']]);
 }
 
 if ($action === 'result' && $method === 'POST') {

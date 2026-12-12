@@ -1,62 +1,205 @@
-﻿
-<html xmlns="http://www.w3.org/1999/xhtml">
+<!DOCTYPE html>
+<html>
 <head>
-<meta http-equiv="X-UA-Compatible" content="IE=EmulateIE9" />
-<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-<SCRIPT LANGUAGE="JavaScript1.2">
-adTime=parent.adsTime; 
-
-chanceAd=1;
-var ns=(document.layers);
-var ie=(document.all);
-var w3=(document.getElementById  &&  !ie);
-adCount=0;
-function initAd(){
-        if(!ns  &&  !ie  &&  !w3) return;
-        if(ie)             adDiv=eval('document.all.sponsorAdDiv.style');
-        else if(ns)        adDiv=eval('document.layers["sponsorAdDiv"]');
-        else if(w3)        adDiv=eval('document.getElementById("sponsorAdDiv").style');
-        randAd=Math.ceil(Math.random()*chanceAd);
-        if (ie||w3)
-        adDiv.visibility="visible";
-        else
-        adDiv.visibility ="show";
-        if(randAd==1) showAd();
-		document.getElementById("zzzif").src=parent.adsPage; 
-		document.getElementById("zzzif").height=parent.playerh;
-		document.getElementById("zzzif").width=parent.playerw; 		
-}
-function showAd(){
-if(adCount<adTime*10){adCount+=1;
-        if (ie){documentWidth  =document.body.offsetWidth/2+document.body.scrollLeft-20;
-        documentHeight =document.body.offsetHeight/2+document.body.scrollTop-20;}
-        else if (ns){documentWidth=window.innerWidth/2+window.pageXOffset-20;
-        documentHeight=window.innerHeight/2+window.pageYOffset-20;}
-        else if (w3){documentWidth=self.innerWidth/2+window.pageXOffset-20;
-        documentHeight=self.innerHeight/2+window.pageYOffset-20;}
-        adDiv.left=documentWidth-200;adDiv.top =documentHeight-200;
-        setTimeout("showAd()",100);}else closeAd();
-}
-function closeAd(){
-if (ie||w3)
-adDiv.display="none";
-else
-adDiv.visibility ="hide";
-}
-onload=initAd;
-</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Video.js 弹幕播放</title>
+<link rel="stylesheet" href="videojs/video-js.min.css?v=8.23.9">
+<link rel="stylesheet" href="videojs/sea-player.css?v=20261212">
+<style>html,body{margin:0;width:100%;height:100%;background:#08090c;overflow:hidden}#seaPlayer{width:100%;height:100%}</style>
 </head>
-<body style="margin:0px;padding:0px;">
-<div id="sponsorAdDiv" style="visibility:hidden; z-index:999; height:105%; width:100%;">
-<iframe id="zzzif" name="zzzif" src="" scrolling="no" frameborder="0"></iframe>
+<body>
+<div id="seaPlayer" class="sea-player-shell">
+  <video id="seaVideo" class="video-js vjs-big-play-centered" playsinline webkit-playsinline></video>
+  <div class="sea-player-toolbar">
+    <button type="button" class="sea-player-tool on" id="dmToggle">弹幕开</button>
+    <button type="button" class="sea-player-tool" id="dmListBtn">列表</button>
+    <button type="button" class="sea-player-tool" id="dmSettingBtn">设置</button>
+  </div>
+  <aside class="sea-player-panel" id="dmPanel">
+    <div class="sea-panel-head"><strong id="dmPanelTitle">发送弹幕</strong><button type="button" class="sea-panel-close" id="dmPanelClose">×</button></div>
+    <div class="sea-panel-tabs"><button type="button" data-tab="send" class="on">发送</button><button type="button" data-tab="list">列表</button><button type="button" data-tab="settings">设置</button></div>
+    <div class="sea-panel-body" id="dmPanelBody"></div>
+    <div class="sea-dm-entry" id="dmEntry"><input id="dmText" maxlength="50" placeholder="发个弹幕，见证当下…"><button id="dmSend">发送</button></div>
+  </aside>
 </div>
-
-<div id="player"></div>
-
+<script src="videojs/video.min.js?v=8.23.9"></script>
+<script src="videojs/lang/zh-CN.js?v=8.23.9"></script>
+<script src="videojs/sea-danmaku.js?v=20261212"></script>
+<script src="videojs/sea-ads.js?v=20261212"></script>
 <script>
+(function(){
+  'use strict';
+  function qs(name){var m=new RegExp('(^|&)'+name+'=([^&]*)(&|$)').exec(location.search.slice(1));return m?decodeURIComponent(m[2]):'';}
+  function cookie(name){var m=document.cookie.match(new RegExp('(^|; )'+name+'=([^;]*)'));return m?decodeURIComponent(m[2]):'';}
+  function setCookie(name,value,hours){var d=new Date();d.setTime(d.getTime()+hours*3600000);document.cookie=name+'='+encodeURIComponent(value)+';expires='+d.toUTCString()+';path=/';}
+  var rawUrl = window.parent && parent.now ? parent.now : qs('url');
+  if(rawUrl.indexOf('%')>=0){try{rawUrl=decodeURIComponent(rawUrl);}catch(e){}}
+  var urlParts=String(rawUrl).split('|');
+  var mediaUrl=urlParts[0];
+  var subtitle=urlParts[1]||'';
+  var vid=Number(window.parent.vid||qs('vid'))||0;
+  var sourceNo=Number(window.parent.vfrom!=null?parent.vfrom:qs('vfrom'))||0;
+  var episodeNo=Number(window.parent.vpart!=null?parent.vpart:qs('vpart'))||0;
+  var nextPage=window.parent.nextPage||'';
+  var member={uid:0,username:''};
+  try{member=JSON.parse(localStorage.getItem('sea_member')||'null')||member;}catch(e){}
+  if(window.parent.seaMember){member=window.parent.seaMember;}
+  var shell=document.getElementById('seaPlayer');
+  var videoEl=document.getElementById('seaVideo');
+  var player=videojs(videoEl,{controls:true,autoplay:true,preload:'auto',fluid:false,fill:true,language:'zh-CN',playbackRates:[.5,.75,1,1.25,1.5,2],html5:{vhs:{withCredentials:false}}});
+  var dm=null, ads=null, access=null, panelTab='send', selectedColor='#FFFFFF', selectedMode='right', selectedSize='normal';
+  var did='sea_'+btoa(unescape(encodeURIComponent(mediaUrl))).slice(0,40);
+  var parentDmTime=0;
+  try{parentDmTime=Number(new URLSearchParams(parent.location.search).get('dmtime'))||0;}catch(e){}
+  var resume=Number(qs('dmtime')||parentDmTime||0)||Number(cookie(did)||0);
+  var trialLimit=0;
 
-var playerh=parent.playerh;
-document.getElementById('player').innerHTML  = '<iframe width="100%" height='+playerh+' src="dmplayer/player/index.php?url='+parent.now + '&next='+parent.nextPage+'&vid='+parent.vid+'-'+parent.vfrom+'-'+parent.vpart+'&nextdz='+parent.next +'" frameborder="0" border="0" marginwidth="0" marginheight="0" scrolling="no" allowfullscreen="allowfullscreen" mozallowfullscreen="mozallowfullscreen" msallowfullscreen="msallowfullscreen" oallowfullscreen="oallowfullscreen" webkitallowfullscreen="webkitallowfullscreen"></iframe>';
-</script>   
+  function notice(msg){if(!msg)return;var el=document.createElement('div');el.className='sea-dm-notice';el.textContent=msg;var body=document.getElementById('dmPanelBody');if(body){body.prepend(el);setTimeout(function(){el.remove();},4500);}}
+  function apiLegacy(){return '/include/ass.php?url=dm&vid='+vid+'&vfrom='+sourceNo+'&vpart='+episodeNo+'&cb=?';}
+  function loadAccess(){
+    if(!vid)return;
+    fetch('/include/ass.php?url=dm&vid='+vid+'&vfrom='+sourceNo+'&vpart='+episodeNo+'&cb=seaCb',{credentials:'same-origin'}).catch(function(){});
+    window.seaCb=function(data){access=data&&data.s;if(!access)return;trialLimit=Number(access.try||0);};
+    var script=document.createElement('script');script.src='/include/ass.php?url=dm&vid='+vid+'&vfrom='+sourceNo+'&vpart='+episodeNo+'&cb=seaCb';document.body.appendChild(script);
+  }
+  function isHls(url){return /\.m3u8(\?|$)/i.test(url);}
+  function isFlv(url){return /\.flv(\?|$)/i.test(url);}
+  function isDash(url){return /\.mpd(\?|$)/i.test(url);}
+
+  function addSubtitle(){
+    if(!subtitle)return;
+    try{player.addRemoteTextTrack({src:subtitle,kind:'subtitles',srclang:'zh',label:'字幕',default:true},false);}catch(e){}
+  }
+
+  function setupMedia(){
+    if(!mediaUrl){notice('播放地址无效');return;}
+    if(isFlv(mediaUrl)){
+      var s=document.createElement('script');s.src='videojs/libs/flv.min.js';s.onload=function(){
+        if(!window.flvjs||!flvjs.isSupported()){player.error({message:'当前浏览器不支持 FLV，请切换线路'});return;}
+        var flv=flvjs.createPlayer({type:'flv',url:mediaUrl,isLive:false});flv.attachMediaElement(videoEl);flv.load();flv.play().catch(function(){});
+      };document.body.appendChild(s);
+    }else if(isDash(mediaUrl)){
+      var d=document.createElement('script');d.src='videojs/libs/dash.all.min.js';d.onload=function(){
+        var dash=window.dashjs&&dashjs.MediaPlayer().create();if(!dash)return;dash.initialize(videoEl,mediaUrl,true);
+      };document.body.appendChild(d);
+    }else{
+      player.src({src:mediaUrl,type:isHls(mediaUrl)?'application/x-mpegURL':(/\.webm/i.test(mediaUrl)?'video/webm':'video/mp4')});
+    }
+    player.ready(function(){
+      addSubtitle();
+      if(resume>1)player.one('loadedmetadata',function(){try{player.currentTime(resume);}catch(e){}});
+      player.play().catch(function(){});
+    });
+  }
+
+  function checkTrial(){
+    if(!access||!trialLimit||trialLimit<=0)return;
+    var vipParts=Array.isArray(access.vipp)?access.vipp:Object.values(access.vipp||{});
+    var currentPart=Math.max(0,Number(access.part)-1);
+    if(vipParts.indexOf(currentPart)<0||access.isauth==='y')return;
+    if(player.currentTime()>=trialLimit){
+      player.pause();
+      if(!shell.querySelector('.sea-trial-gate')){
+        var gate=document.createElement('div');gate.className='sea-ad-layer sea-trial-gate';
+        gate.innerHTML='<div style="text-align:center;padding:24px"><h3>试看结束</h3><p>购买或开通会员后观看完整内容</p><a class="sea-ad-skip" style="display:inline-block;line-height:32px;text-decoration:none" href="/member/index.php" target="_blank">开通会员</a></div>';
+        shell.appendChild(gate);
+      }
+    }else if(player.currentTime()>trialLimit){player.currentTime(trialLimit);}
+  }
+
+  player.on('timeupdate',function(){
+    if(player.currentTime()>0)setCookie(did,player.currentTime(),24);
+    checkTrial();
+  });
+  player.on('pause',function(){if(player.currentTime()>0)setCookie(did,player.currentTime(),24);});
+  player.on('ended',function(){
+    setCookie(did,'',-1);
+    if(access&&access.video&&Number(access.part)+1<access.video.length){setTimeout(function(){if(window.parent.video_next)parent.video_next();else if(nextPage)location.href=nextPage;},600);}
+    else if(nextPage){setTimeout(function(){top.location.href=nextPage;},600);}
+  });
+  player.on('error',function(){notice('视频加载失败，可切换线路或稍后重试');});
+
+  function initDanmaku(){
+    dm=new SeaDanmakuEngine({api:'/include/player_api.php',vid:vid,sourceNo:sourceNo,episodeNo:episodeNo,terminal:'web',video:videoEl,container:shell,uid:Number(member.uid||0),currentUser:member.username||'',onNotice:notice});
+    dm.init().then(function(){renderPanel();});
+    videoEl.addEventListener('seeked',function(){if(dm)dm.seek();});
+    var downX=0,downY=0;
+    shell.addEventListener('click',function(e){
+      if(!dm||!dm.canvas||e.target!==dm.canvas)return;
+      var rect=dm.canvas.getBoundingClientRect();var item=dm.hitTest(e.clientX-rect.left,e.clientY-rect.top);
+      if(item)showContext(e.clientX-rect.left,e.clientY-rect.top,item);
+    });
+    shell.addEventListener('touchstart',function(e){var t=e.touches[0];downX=t.clientX;downY=t.clientY;},{passive:true});
+    shell.addEventListener('touchend',function(e){
+      if(!dm||!dm.canvas)return;var t=e.changedTouches[0];if(Math.abs(t.clientX-downX)>8||Math.abs(t.clientY-downY)>8)return;
+      var rect=dm.canvas.getBoundingClientRect();var item=dm.hitTest(t.clientX-rect.left,t.clientY-rect.top);if(item)showContext(t.clientX-rect.left,t.clientY-rect.top,item);
+    },{passive:true});
+  }
+
+  function showContext(x,y,item){
+    var old=shell.querySelector('.sea-dm-context');if(old)old.remove();
+    var menu=document.createElement('div');menu.className='sea-dm-context';menu.style.left=Math.min(x,shell.clientWidth-170)+'px';menu.style.top=Math.min(y,shell.clientHeight-180)+'px';
+    function btn(label,fn){var b=document.createElement('button');b.textContent=label;b.onclick=function(){menu.remove();fn();};menu.appendChild(b);}
+    if(member.uid>0)btn('举报',function(){var reason=prompt('举报原因：违法违禁/色情低俗/广告诈骗/人身攻击/侵犯隐私/剧透/引战/恶意刷屏','广告诈骗');if(reason)dm.report(item.cid,reason).then(function(){notice('举报成功');}).catch(function(err){notice(err.message);});});
+    btn('复制文本',function(){if(navigator.clipboard)navigator.clipboard.writeText(item.text);else{var i=document.createElement('textarea');i.value=item.text;document.body.appendChild(i);i.select();document.execCommand('copy');i.remove();}notice('已复制');});
+    btn('屏蔽关键词',function(){var word=prompt('输入要屏蔽的关键词',item.text.slice(0,20));if(word){dm.prefs.blocked_words.push(word);dm.saveLocalPrefs();dm.seek();}});
+    if(item.user&&item.user!=='游客')btn('屏蔽该用户',function(){dm.prefs.blocked_users.push(item.user);dm.saveLocalPrefs();dm.seek();});
+    shell.appendChild(menu);setTimeout(function(){document.addEventListener('click',function close(){menu.remove();document.removeEventListener('click',close);});},0);
+  }
+
+  function openPanel(tab){panelTab=tab||'send';document.getElementById('dmPanel').classList.add('open');document.querySelectorAll('[data-tab]').forEach(function(b){b.classList.toggle('on',b.dataset.tab===panelTab);});document.getElementById('dmEntry').style.display=panelTab==='send'?'flex':'none';renderPanel();}
+  function closePanel(){document.getElementById('dmPanel').classList.remove('open');}
+  function fmtTime(t){t=Math.max(0,Math.round(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
+  function renderPanel(){
+    var body=document.getElementById('dmPanelBody');if(!body)return;
+    if(panelTab==='send'){
+      var cfg=dm&&dm.config;
+      var html='<div class="sea-dm-notice" id="dmPermission">'+(cfg&&!cfg.can_send?'当前账号或游客身份不能发送，仍可浏览弹幕。':'发送时间：'+fmtTime(player.currentTime()))+'</div>';
+      html+='<div class="sea-dm-colors">';
+      (cfg?cfg.colors:['#FFFFFF']).forEach(function(c){html+='<button type="button" class="sea-dm-color'+(c===selectedColor?' on':'')+'" data-color="'+c+'" style="background:'+c+'"></button>';});
+      html+='</div><div class="sea-dm-seg" id="dmModes"><button data-v="right" class="'+(selectedMode==='right'?'on':'')+'">滚动</button><button data-v="top" class="'+(selectedMode==='top'?'on':'')+'">顶部</button><button data-v="bottom" class="'+(selectedMode==='bottom'?'on':'')+'">底部</button></div>';
+      html+='<div class="sea-dm-seg" id="dmSizes"><button data-v="small" class="'+(selectedSize==='small'?'on':'')+'">小</button><button data-v="normal" class="'+(selectedSize==='normal'?'on':'')+'">标准</button><button data-v="large" class="'+(selectedSize==='large'?'on':'')+'">大</button></div>';
+      if(cfg&&cfg.quick_phrases&&cfg.quick_phrases.length){html+='<div class="sea-dm-seg" style="flex-wrap:wrap">';cfg.quick_phrases.forEach(function(p){html+='<button data-phrase="'+SeaDanmaku.escapeHtml(p)+'">'+SeaDanmaku.escapeHtml(p)+'</button>';});html+='</div>';}
+      body.innerHTML=html;
+      body.querySelectorAll('[data-color]').forEach(function(b){b.onclick=function(){selectedColor=b.dataset.color;renderPanel();};});
+      body.querySelectorAll('#dmModes button').forEach(function(b){b.onclick=function(){selectedMode=b.dataset.v;renderPanel();};});
+      body.querySelectorAll('#dmSizes button').forEach(function(b){b.onclick=function(){selectedSize=b.dataset.v;renderPanel();};});
+      body.querySelectorAll('[data-phrase]').forEach(function(b){b.onclick=function(){document.getElementById('dmText').value=b.dataset.phrase;};});
+    }else if(panelTab==='list'){
+      var items=dm?dm.itemsNear(60):[];
+      body.innerHTML=items.length?items.map(function(item){return '<div class="sea-dm-row"><time>'+fmtTime(item.time)+'</time>'+SeaDanmaku.escapeHtml(item.text)+'<small>'+SeaDanmaku.escapeHtml(item.user)+'</small><div class="sea-dm-row-actions"><button data-jump="'+item.time+'">跳到此处</button>'+(member.uid?'<button data-report="'+item.cid+'">举报</button>':'')+'<button data-copy="'+SeaDanmaku.escapeHtml(item.text)+'">复制</button></div></div>';}).join(''):'<div class="sea-dm-notice">当前时间附近还没有弹幕</div>';
+      body.querySelectorAll('[data-jump]').forEach(function(b){b.onclick=function(){player.currentTime(Number(b.dataset.jump));closePanel();};});
+      body.querySelectorAll('[data-report]').forEach(function(b){b.onclick=function(){var reason=prompt('举报原因','广告诈骗');if(reason)dm.report(Number(b.dataset.report),reason).then(function(){notice('举报成功');}).catch(function(e){notice(e.message);});};});
+      body.querySelectorAll('[data-copy]').forEach(function(b){b.onclick=function(){if(navigator.clipboard)navigator.clipboard.writeText(b.dataset.copy);};});
+    }else{
+      var p=dm?dm.prefs.settings:{show:1,opacity:.9,font_scale:1,area:.75,speed:1,density:'standard'};
+      body.innerHTML='<div class="sea-dm-field"><label>透明度</label><input id="dmOpacity" type="range" min="0.25" max="1" step="0.25" value="'+p.opacity+'"></div><div class="sea-dm-field"><label>字号</label><input id="dmFont" type="range" min="0.75" max="1.5" step="0.25" value="'+p.font_scale+'"></div><div class="sea-dm-field"><label>显示区域</label><input id="dmArea" type="range" min="0.25" max="1" step="0.25" value="'+p.area+'"></div><div class="sea-dm-field"><label>速度</label><input id="dmSpeed" type="range" min="0.5" max="2" step="0.25" value="'+p.speed+'"></div><div class="sea-dm-field"><label>密度</label><select id="dmDensity"><option value="compact">简洁</option><option value="standard">标准</option><option value="dense">密集</option></select></div><button class="btn" id="dmClearBlocks">清空本地屏蔽词/用户</button>';
+      ['Opacity','Font','Area','Speed'].forEach(function(name){var key={Opacity:'opacity',Font:'font_scale',Area:'area',Speed:'speed'}[name];var input=document.getElementById('dm'+name);input.oninput=function(){dm.prefs.settings[key]=Number(input.value);dm.saveLocalPrefs();};});
+      document.getElementById('dmDensity').value=p.density;document.getElementById('dmDensity').onchange=function(e){dm.prefs.settings.density=e.target.value;dm.saveLocalPrefs();};
+      document.getElementById('dmClearBlocks').onclick=function(){if(confirm('确定清空屏蔽列表？')){dm.prefs.blocked_words=[];dm.prefs.blocked_users=[];dm.saveLocalPrefs();}};
+    }
+  }
+
+  document.getElementById('dmToggle').onclick=function(){if(!dm)return;dm.prefs.settings.show=dm.prefs.settings.show?0:1;dm.saveLocalPrefs();this.textContent=dm.prefs.settings.show?'弹幕开':'弹幕关';this.classList.toggle('on',!!dm.prefs.settings.show);};
+  document.getElementById('dmListBtn').onclick=function(){openPanel('list');};
+  document.getElementById('dmSettingBtn').onclick=function(){openPanel('settings');};
+  document.getElementById('dmPanelClose').onclick=closePanel;
+  document.querySelectorAll('[data-tab]').forEach(function(b){b.onclick=function(){openPanel(b.dataset.tab);};});
+  document.getElementById('dmSend').onclick=function(){
+    var input=document.getElementById('dmText');var text=input.value.trim();if(!text||!dm)return;
+    this.disabled=true;
+    dm.send({text:text,mode:selectedMode,color:selectedColor,size:selectedSize}).then(function(res){input.value='';notice(res.result==='pending'?'已提交审核，通过后展示':'发送成功');}).catch(function(err){notice(err.message);}).finally(function(){document.getElementById('dmSend').disabled=false;});
+  };
+  document.getElementById('dmText').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();document.getElementById('dmSend').click();}});
+
+  ads=new SeaAdScheduler({api:'/include/player_api.php',terminal:'web',video:videoEl,mediaContainer:shell,csrf:'',onPause:function(){},onResume:function(slot,state){if(state.resume)player.play().catch(function(){});},onNavigate:function(href){if(/^https?:\/\//i.test(href))window.open(href,'_blank','noopener');else top.location.href=href;},canPlay:function(){return !shell.querySelector('.sea-trial-gate');}});
+  var originalInit=dm?null:null;
+  loadAccess();setupMedia();initDanmaku();
+  // 广告配置与弹幕配置共用 CSRF；从弹幕配置完成后注入。
+  var waitCsrf=setInterval(function(){if(dm&&dm.csrf){ads.options.csrf=dm.csrf;clearInterval(waitCsrf);ads.load({vid:vid,source_no:sourceNo,episode_no:episodeNo});}},100);
+  setTimeout(function(){clearInterval(waitCsrf);},10000);
+})();
+</script>
 </body>
 </html>

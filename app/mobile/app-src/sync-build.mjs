@@ -12,7 +12,7 @@ const previousAssets = await readdir(assetsRoot, { withFileTypes: true }).catch(
 await cp(path.join(staging, 'assets'), assetsRoot, { recursive: true, force: true })
 const freshAssets = new Set(await readdir(path.join(staging, 'assets')))
 for (const entry of previousAssets) {
-  if (entry.isFile() && !freshAssets.has(entry.name) && /^(?:index|hls)-.+\.(?:js|css)$/.test(entry.name)) {
+  if (entry.isFile() && !freshAssets.has(entry.name) && /^(?:index|hls|flv|dash\.all\.min)-.+\.(?:js|css)$/.test(entry.name)) {
     await rm(path.join(assetsRoot, entry.name), { force: true })
   }
 }

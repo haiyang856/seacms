@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiGet, apiPost, formatTime, normalizeVideo } from '../api/client'
 import { parsePlaySources, isHls, isNativeVideo, playableUrl } from '../utils/play'
 import { useApp } from '../context/AppContext'
@@ -8,7 +8,9 @@ import Icon from '../components/Icon'
 import Modal from '../components/Modal'
 import { focusByKey, moveFocus } from '../utils/focus'
 import { leavePlayer, replaceEpisode } from '../utils/navigation'
-import { PlayerPreAd } from '../components/Promotions'
+import TvDanmakuPanel from '../components/TvDanmakuPanel'
+import RemotePairing from '../components/RemotePairing'
+import { createVideoPlayer, setMediaSource, createDanmaku, createAdScheduler, destroyPlayer } from '../utils/playerBridge'
 import { PasswordModal, PurchaseModal, TrialCountdown, EpisodeAccessBadge } from '../components/PlaybackAccess'
 import { episodeAccess, normalizeAccess, trialSeconds } from '../utils/access'
 
@@ -17,6 +19,7 @@ export default function Player() {
   const requestedSourceIndex = Math.max(0, Number(sourceParam) || 0)
   const requestedEpisodeIndex = Math.max(0, Number(episodeParam) || 0)
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { history, saveProgress, settings, showToast, appConfig, member, refreshMember } = useApp()
   const { data, loading, error, reload } = useRemote(() => apiGet('videodetail', { id }, { cache: 30 }), [id])
   const video = useMemo(() => data ? normalizeVideo(data) : null, [data])
@@ -48,6 +51,14 @@ export default function Player() {
 
   const shellRef = useRef(null)
   const videoRef = useRef(null)
+  const mediaHostRef = useRef(null)
+  const playerRef = useRef(null)
+  const danmakuRef = useRef(null)
+  const adsRef = useRef(null)
+  const [dmEngine, setDmEngine] = useState(null)
+  const [dmPanelOpen, setDmPanelOpen] = useState(false)
+  const [dmRemoteOpen, setDmRemoteOpen] = useState(false)
+  const dmPairRef = useRef(null)
   const hlsRef = useRef(null)
   const lastSaveRef = useRef(0)
   const endedRef = useRef(false)
@@ -65,10 +76,7 @@ export default function Player() {
   const [attempt, setAttempt] = useState(0)
   const [exitPrompt, setExitPrompt] = useState(false)
   const [seekFeedback, setSeekFeedback] = useState(null)
-  const playAd = appConfig?.ads?.player_pre || null
-  const adKey = `${id}:${sourceIndex}:${episodeIndex}:${playAd?.video || ''}`
-  const [adFinishedKey, setAdFinishedKey] = useState('')
-  const adVisible = !!playAd?.video && adFinishedKey !== adKey
+  const adVisible = false
   const idleTimer = useRef(0)
   const nextTimer = useRef(0)
   const exitTimer = useRef(0)
@@ -94,7 +102,8 @@ export default function Player() {
   useEffect(() => {
     const saved = history[id]
     const remembered = saved?.source === sourceIndex && saved?.episode === episodeIndex && saved.position > 5 && (!saved.duration || saved.position < saved.duration * .94) ? saved.position : 0
-    resumeRef.current = accessRef.current.needsPurchase && accessRef.current.trialLimit > 0 ? 0 : remembered
+    const dmTime = Math.max(0, Number(searchParams.get('dmtime')) || 0)
+    resumeRef.current = dmTime > 0 ? dmTime : (accessRef.current.needsPurchase && accessRef.current.trialLimit > 0 ? 0 : remembered)
     endedRef.current = false
     trialEndedRef.current = false
     setPurchaseOpen(false)
@@ -197,6 +206,7 @@ export default function Player() {
   }, [id, sourceIndex, episodeIndex]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleBack = useCallback(() => {
+    if (dmPanelOpen) { setDmPanelOpen(false); requestAnimationFrame(() => focusByKey('player-danmaku')); return true }
     if (showEpisodes || document.querySelector('.modal-backdrop') || adVisible || passwordLocked || purchaseOpen) return false
     if (!idle) {
       setIdle(true)
@@ -215,7 +225,7 @@ export default function Player() {
     save(true)
     leavePlayer(navigate, id)
     return true
-  }, [idle, showEpisodes, adVisible, passwordLocked, purchaseOpen, armExit, navigate, id, save])
+  }, [idle, showEpisodes, adVisible, passwordLocked, purchaseOpen, armExit, navigate, id, save, dmPanelOpen])
 
   useEffect(() => {
     const onBack = (event) => {
@@ -230,9 +240,13 @@ export default function Player() {
   }, [handleBack])
 
   useEffect(() => {
-    const el = videoRef.current
-    if (!el || !url || adVisible || !canPlayMedia) return undefined
+    const host = mediaHostRef.current
+    if (!host || !url || adVisible || !canPlayMedia) return undefined
     let cancelled = false
+    let mediaExtras = {}
+    if (!playerRef.current) playerRef.current = createVideoPlayer(host, { controls: false, onMediaElement: (media) => { videoRef.current = media } })
+    const player = playerRef.current
+    const el = videoRef.current
     setPlayerError('')
     setReady(false)
     const onLoaded = () => {
@@ -298,20 +312,12 @@ export default function Player() {
     el.addEventListener('error', onError)
     el.addEventListener('ended', onEnded)
 
-    if (isHls(url) && !el.canPlayType('application/vnd.apple.mpegurl')) {
-      import('hls.js').then(({ default: Hls }) => {
-        if (cancelled || !Hls.isSupported()) { if (!cancelled) onError(); return }
-        const hls = new Hls({ maxBufferLength: 30, enableWorker: true })
-        hlsRef.current = hls
-        hls.loadSource(url)
-        hls.attachMedia(el)
-        hls.on(Hls.Events.MANIFEST_PARSED, () => { setReady(true); el.play().catch(() => {}) })
-        hls.on(Hls.Events.ERROR, (event, info) => { if (info?.fatal && !cancelled) setPlayerError('视频加载失败，可能是线路失效或跨域限制，请切换线路。') })
-      }).catch(() => onError())
-    } else {
-      el.src = url
-      el.load()
-    }
+    setMediaSource(player, url).then((extras) => {
+      if (cancelled) return
+      mediaExtras = extras || {}
+      setReady(true)
+      el.play().catch(() => {})
+    }).catch(() => { if (!cancelled) onError() })
     const onVisibility = () => { if (document.hidden) { el.pause(); save(true) } }
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
@@ -340,15 +346,60 @@ export default function Player() {
       el.removeEventListener('error', onError)
       el.removeEventListener('ended', onEnded)
       if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null }
+      if (mediaExtras.flv) mediaExtras.flv.destroy()
+      if (mediaExtras.dash) mediaExtras.dash.reset()
       window.clearTimeout(nextTimer.current)
       el.pause()
-      el.removeAttribute('src')
-      el.load()
+      player.reset()
+      videoRef.current = null
     }
   }, [url, attempt, adVisible, canPlayMedia]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => () => {
+    danmakuRef.current?.destroy()
+    adsRef.current?.destroy()
+    if (playerRef.current) destroyPlayer(playerRef.current)
+  }, [])
+
+  useEffect(() => {
+    const el = videoRef.current
+    const container = shellRef.current
+    if (!el || !container || !canPlayMedia || !episode) return undefined
+    let cancelled = false
+    const pool = { vid: Number(id), source_no: Number(source?.source_no ?? sourceIndex), episode_no: originalEpisodeIndex }
+    createDanmaku({ ...pool, api: 'danmaku', terminal: 'tv', video: el, container, uid: Number(member?.id || 0), currentUser: member?.username || '' }).then((engine) => {
+      if (cancelled) { engine.destroy(); return }
+      danmakuRef.current = engine
+      setDmEngine(engine)
+    }).catch(() => {})
+    createAdScheduler({ ...pool, api: 'playerads', terminal: 'tv', video: el, mediaContainer: container,
+      onResume: (_slot, state) => { if (state?.resume) el.play().catch(() => {}) },
+      onNavigate: (href) => { if (href.startsWith('/')) navigate(href) },
+      canPlay: () => !passwordLocked && !purchaseOpen && !trialEndedRef.current
+    }).then((scheduler) => {
+      if (cancelled) { scheduler.destroy(); return }
+      adsRef.current = scheduler
+      scheduler.load(pool)
+    }).catch(() => {})
+    const onSeeked = () => danmakuRef.current?.seek()
+    const onPair = (event) => { dmPairRef.current = event.detail || null }
+    window.addEventListener('sea-dm-pair', onPair)
+    el.addEventListener('seeked', onSeeked)
+    return () => {
+      cancelled = true
+      window.removeEventListener('sea-dm-pair', onPair)
+      el.removeEventListener('seeked', onSeeked)
+      danmakuRef.current?.destroy()
+      adsRef.current?.destroy()
+      danmakuRef.current = null
+      adsRef.current = null
+      setDmEngine(null)
+    }
+  }, [id, sourceIndex, originalEpisodeIndex, url, canPlayMedia, Boolean(episode), member?.id])
+
   useEffect(() => {
     const onKey = (event) => {
+      if (dmPanelOpen) return
       if (event.defaultPrevented || showEpisodes || adVisible || document.querySelector('.modal-backdrop')) return
       const isBack = ['Escape', 'GoBack', 'BrowserBack', 'MediaBack'].includes(event.key) || event.key === 'Backspace'
       if (exitArmedRef.current && !isBack) disarmExit()
@@ -391,7 +442,7 @@ export default function Player() {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [showEpisodes, showControls, showToast, adVisible, idle, seekBy, disarmExit, armExit])
+  }, [showEpisodes, showControls, showToast, adVisible, idle, seekBy, disarmExit, armExit, dmPanelOpen])
 
   const togglePlay = () => {
     const el = videoRef.current
@@ -503,7 +554,7 @@ export default function Player() {
   if (!sources.length || !episode) return <div className="player-error player-error-static"><Icon name="film" size={42} /><h2>暂无可播放地址</h2><p>该影片还没有添加播放数据，请返回详情选择其他影片。</p><div><button className="btn btn-primary focusable" onClick={goDetail}>返回详情</button></div></div>
 
   return <div ref={shellRef} className={`player-shell${idle ? ' is-idle' : ''}`} onMouseMove={showControls}>
-    <video ref={videoRef} id="player-video" className="player-video" poster={video.pic} preload={adVisible ? 'none' : 'metadata'} playsInline webkit-playsinline="true" />
+    <div ref={mediaHostRef} id="player-media-host" className="player-media-host" />
     <div className="player-shade" />
     {needsPurchase && trialLimit > 0 && !purchaseOpen ? <TrialCountdown seconds={Math.max(0, trialLimit - currentTime)} /> : null}
     {seekFeedback ? <div className="player-seek-feedback" role="status" aria-live="polite">
@@ -528,6 +579,7 @@ export default function Player() {
           <button className="player-control focusable" type="button" onClick={() => episodeIndex < source.episodes.length - 1 && replaceEpisode(navigate, `/play/${id}/${sourceIndex}/${episodeIndex + 1}`)} data-focus-key="player-next" disabled={episodeIndex >= source.episodes.length - 1} aria-label="下一集"><Icon name="next" /></button>
           <button className="player-control focusable" type="button" onClick={() => setShowEpisodes(true)} data-focus-key="player-episodes"><Icon name="list" /><span className="control-label">选集</span></button>
         </> : null}
+        <button className="player-control focusable" type="button" onClick={() => { setDmPanelOpen(true); showControls() }} data-focus-key="player-danmaku" aria-label="弹幕"><Icon name="comment" /><span className="control-label">弹幕</span></button>
         <button className="player-control focusable" type="button" onClick={toggleMute} data-focus-key="player-mute" aria-label="静音"><Icon name={muted || volume === 0 ? 'mute' : 'volume'} /></button>
         <button className="player-control focusable" type="button" onClick={cycleSpeed} data-focus-key="player-speed"><span id="player-speed">{speed.toFixed(2).replace(/0$/, '')}×</span></button>
         <span className="player-control-spacer" />
@@ -537,7 +589,29 @@ export default function Player() {
       </div>
     </div>
     {playerError ? <div className="player-error"><Icon name="film" size={38} /><h2>暂时无法播放</h2><p>{playerError}</p><div><button className="btn btn-primary focusable" onClick={retry} data-focus-key="player-retry">重新加载</button>{sources.length > 1 ? <button className="btn btn-quiet focusable" onClick={() => replaceEpisode(navigate, `/play/${id}/${(sourceIndex + 1) % sources.length}/0`)}>切换下一线路</button> : null}<button className="btn btn-quiet focusable" onClick={goDetail}>返回详情</button></div></div> : null}
-    {adVisible ? <PlayerPreAd ad={playAd} onClose={() => setAdFinishedKey(adKey)} /> : null}
+    <TvDanmakuPanel engine={dmEngine} visible={dmPanelOpen && !dmRemoteOpen} onClose={() => { setDmPanelOpen(false); requestAnimationFrame(() => focusByKey('player-danmaku')) }} onToast={showToast} onScan={() => setDmRemoteOpen(true)} />
+    {dmRemoteOpen ? <RemotePairing scope="danmaku" continuous pool={{ vid: id, source_no: source?.source_no ?? sourceIndex, episode_no: originalEpisodeIndex, episode_name: episode?.name || '' }} showToast={showToast}
+      onClose={() => { setDmRemoteOpen(false); dmPairRef.current = null }}
+      onCommand={async (command) => {
+        if (command?.type !== 'danmaku' || !danmakuRef.current) return
+        let ok = false
+        let message = '发送失败'
+        try {
+          const result = await danmakuRef.current.send(command.payload)
+          ok = true
+          message = result.result === 'pending' ? '已提交审核' : '发送成功'
+          showToast(message)
+        } catch (err) { message = err.message || '发送失败'; showToast(message) }
+        const pair = dmPairRef.current
+        if (pair?.session && pair?.tv_token) {
+          const url = new URL('./remote.php', document.baseURI)
+          url.searchParams.set('action', 'result')
+          url.searchParams.set('session', pair.session)
+          url.searchParams.set('token', pair.tv_token)
+          const body = new URLSearchParams({ ok: ok ? '1' : '0', message })
+          fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body }).catch(() => {})
+        }
+      }} /> : null}
     {passwordLocked ? <PasswordModal videoId={id} access={access} password={password} setPassword={setPassword} busy={passwordBusy} error={passwordError} onSubmit={unlockPassword} onBack={goDetail} /> : null}
     {purchaseOpen && !passwordLocked ? <PurchaseModal videoId={id} episodeName={episode.name} access={access} price={accessEpisode.price || access?.money} busy={purchaseBusy} error={purchaseError} loggedIn={!!member} onBuy={buyEpisode} onRecharge={() => navigate('/member-center')} onVip={() => navigate('/member-center')} onLogin={() => { setPurchaseOpen(false); navigate('/mine') }} onBack={goDetail} onDismiss={() => setPurchaseOpen(false)} /> : null}
     {accessError && !access ? <div className="player-error"><Icon name="shield" size={38} /><h2>观看权限读取失败</h2><p>{accessError}</p><button className="btn btn-primary focusable" onClick={() => apiGet('videoaccess', { id }, { cache: 0 }).then(setAccess).catch((err) => showToast(err.message))}>重新检查</button></div> : null}
