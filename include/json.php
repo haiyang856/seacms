@@ -1945,6 +1945,14 @@ function add_guestbook($uid, $message) {
         return ['ok' => false, 'error' => '发布频繁，请稍后再操作！'];
     }
 
+    // 前台提交实时合规检测（后台开关开启时生效；接口无票据，服务端直接调 AI）
+    if (is_file(sea_INC . '/ai.php')) {
+        require_once sea_INC . '/ai.php';
+        if (!ai_input_censor_guard($message, 'gbook', '', '')) {
+            return ['ok' => false, 'error' => '检测到不合规内容', 'reason' => 'ai_rejected'];
+        }
+    }
+
     $uname = api_escape($member['username']);
     $msg = api_escape($message);
     $ip = api_escape(api_client_ip());
@@ -2129,6 +2137,14 @@ function add_errand($vid, $message) {
     $feedbackTimes = intval($GLOBALS['cfg_feedback_times'] ?? 0);
     if ($feedbackTimes > 0 && !sea_server_limit_hit('erradd:ip:' . api_client_ip(), 1, $feedbackTimes)) {
         return ['ok' => false, 'error' => '提交过快，歇会再来报错吧'];
+    }
+
+    // 前台提交实时合规检测（后台开关开启时生效；接口无票据，服务端直接调 AI）
+    if (is_file(sea_INC . '/ai.php')) {
+        require_once sea_INC . '/ai.php';
+        if (!ai_input_censor_guard($message, 'err', '', '')) {
+            return ['ok' => false, 'error' => '检测到不合规内容', 'reason' => 'ai_rejected'];
+        }
     }
 
     $uid = api_current_uid();
