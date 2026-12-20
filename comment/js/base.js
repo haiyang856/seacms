@@ -728,6 +728,40 @@ function getcaptcha(){
 	return false;
 }
 //submit
+function commentCheckCaptchaThen(next){
+	if(parseInt(param.iscaptcha)!=1){ next(); return; }
+	var form=document.getElementById('form2');
+	var syncCsrf=function(){
+		if(form && commentReportConfig && commentReportConfig.csrf_token && !form.querySelector('input[name=csrf_token]')){
+			var csrf=document.createElement('input');csrf.type='hidden';csrf.name='csrf_token';csrf.value=commentReportConfig.csrf_token;form.appendChild(csrf);
+		}
+	};
+	var doCheck=function(){
+		var fd=new FormData();
+		fd.append('gid', param.gid);
+		fd.append('ctype', param.type);
+		fd.append('captcha', $('#gcaptcha').val());
+		fd.append('csrf_token', commentReportConfig.csrf_token);
+		fetch('api/send.php?action=checkcaptcha',{method:'POST',body:fd,credentials:'same-origin'})
+			.then(function(r){return r.json();})
+			.then(function(d){
+				if(d && d.ok){ next(); }
+				else { alert((d && d.msg) ? d.msg : '验证码错误！'); }
+			})
+			.catch(function(){ next(); });
+	};
+	if(!commentReportConfig || !commentReportConfig.csrf_token){
+		fetch('api/report.php?ac=config',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(res){
+			commentReportConfig=res.data||{};
+			syncCsrf();
+			if(commentReportConfig && commentReportConfig.csrf_token){ doCheck(); }
+			else { alert('页面安全令牌获取失败，请刷新后重试'); }
+		}).catch(function(){ alert('页面安全令牌获取失败，请刷新后重试'); });
+	} else {
+		syncCsrf();
+		doCheck();
+	}
+}
 function submitform(){
 	var captchastr = trim($("#gcaptcha").val()),str=trim($("#talkwhat").val()),msgLen=str.length;
 	if(parseInt(param.iscaptcha)=='1'){
@@ -737,7 +771,9 @@ function submitform(){
 	if(msgLen < 2){alert("评论内容至少需要 2 个字符！");return false;}
 	if(msgLen > 500){alert("评论内容不能超过500字！");return false;}
 	else $("#captcha").val($("#gcaptcha").val());
-	seaAiCheckThen(parseInt(param.type,10) === 1 ? 'newscomment' : 'comment', str, function(){ submit_2(user.upfile || ""); });
+	commentCheckCaptchaThen(function(){
+		seaAiCheckThen(parseInt(param.type,10) === 1 ? 'newscomment' : 'comment', str, function(){ submit_2(user.upfile || ""); });
+	});
 }
 function submit_2(path){
 	if(!commentReportConfig || !commentReportConfig.csrf_token){

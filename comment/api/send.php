@@ -20,7 +20,7 @@ foreach (array('HTTP_ORIGIN', 'HTTP_REFERER') as $commentOriginHeader) {
 		}
 	}
 }
-if (in_array($action, array('send', '2', '3'), true)) {
+if (in_array($action, array('send', '2', '3', 'checkcaptcha'), true)) {
 	$cookieCommentToken = sea_member_csrf_cookie_token('sea_comment_csrf');
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		$expectedCommentCsrf = isset($_SESSION['comment_csrf_token']) ? (string)$_SESSION['comment_csrf_token'] : $cookieCommentToken;
@@ -40,6 +40,21 @@ if (in_array($action, array('send', '2', '3'), true)) {
 		$_SESSION['comment_csrf_token'] = $expectedCommentCsrf;
 	}
 	sea_member_csrf_persist('comment_csrf_token', 'sea_comment_csrf');
+}
+
+// 评论/新闻评论验证码 AJAX 预校验：不销毁验证码，仅返回校验结果
+if ($action === 'checkcaptcha') {
+	header('Content-Type: application/json; charset=utf-8');
+	header('Cache-Control: no-store');
+	if ($cfg_feedback_ck == '1') {
+		$validate = isset($_POST['captcha']) && is_string($_POST['captcha']) ? strtolower(trim($_POST['captcha'])) : '';
+		if (!SeaCheckVdValue($validate)) {
+			echo json_encode(array('ok'=>0, 'msg'=>'验证码错误！'), JSON_UNESCAPED_UNICODE);
+			exit();
+		}
+	}
+	echo json_encode(array('ok'=>1), JSON_UNESCAPED_UNICODE);
+	exit();
 }
 
 $ischeck = 1;
@@ -171,15 +186,18 @@ if($action=='send')
 	ci_delete_comment_cache($itype, $id);
 	echo "<script>parent.success();</script>";
 	exit();
-}elseif($action=='2')
+}elseif($action=='2' || $action=='3')
 {
-	$addagree = "update `sea_comment` set agree=agree+1 where id=".$id;
-	$dsql->ExecuteNoneQuery($addagree);
-	ci_delete_comment_caches(array($id));
-}
-elseif($action=='3')
-{
-	$addagree = "update `sea_comment` set anti=anti+1 where id=".$id;
-	$dsql->ExecuteNoneQuery($addagree);
-	ci_delete_comment_caches(array($id));
+	// 旧版顶踩入口统一走 ci_react_comment，复用去重、切换与限频逻辑
+	$uid = intval($_SESSION['sea_user_id'] ?? 0);
+	$result = ci_react_comment($id, $uid, $action == '2' ? 1 : -1);
+	header('Content-Type: application/json; charset=utf-8');
+	if (empty($result['ok'])) {
+		$code = intval($result['code'] ?? 400);
+		http_response_code($code >= 400 && $code <= 599 ? $code : 400);
+		echo json_encode(array('code' => $code, 'msg' => $result['msg'] ?? '操作失败'), JSON_UNESCAPED_UNICODE);
+	} else {
+		echo json_encode(array('code' => 200, 'msg' => $result['msg'] ?? '操作成功', 'data' => $result), JSON_UNESCAPED_UNICODE);
+	}
+	exit();
 }

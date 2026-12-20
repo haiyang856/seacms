@@ -20,6 +20,27 @@ $row1 = $dsql->GetOne("SELECT v_name FROM `sea_data` WHERE `v_id` = '$id' ORDER 
 $errtxt2=$_GET['errtxt'] ?? '';
 $id2 = intval($_GET['id'] ?? 0);
 if(empty($action)) $action = '';
+// 报错页验证码 AJAX 预校验：不销毁验证码，仅返回校验结果，避免错误提示依赖页面跳转
+if($action=='checkcaptcha')
+{
+	header('Content-Type: application/json; charset=utf-8');
+	header('Cache-Control: no-store');
+	if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST' || !sea_form_csrf_check('err')) {
+		echo json_encode(array('ok'=>0,'msg'=>'报错表单已过期或来源无效，请返回刷新后重试'), JSON_UNESCAPED_UNICODE);
+		exit();
+	}
+	if($cfg_feedback_ck=='1')
+	{
+		$validate = isset($_POST['validate']) ? $_POST['validate'] : '';
+		if(!SeaCheckVdValue($validate))
+		{
+			echo json_encode(array('ok'=>0,'msg'=>'验证码不正确!'), JSON_UNESCAPED_UNICODE);
+			exit();
+		}
+	}
+	echo json_encode(array('ok'=>1), JSON_UNESCAPED_UNICODE);
+	exit();
+}
 if($action=='add')
 {
 	$ip = GetIP();
@@ -31,13 +52,12 @@ if($action=='add')
 	//检查验证码是否正确；无论成败均一次性销毁。
 if($cfg_feedback_ck=='1')
 {
-	$validate = empty($validate) ? '' : strtolower(trim($validate));
-	$svali = $_SESSION['sea_ckstr'] ?? '';
-	$vdOk = is_scalar($svali) && (string)$svali !== '' && is_string($validate) && hash_equals(strtolower((string)$svali), $validate);
+	$validate = isset($validate) ? $validate : '';
+	$vdOk = SeaCheckVdValue($validate);
 	ResetVdValue();
 	if(!$vdOk)
 	{
-		ShowMsg('验证码不正确!','-1');
+		alertMsg('验证码不正确!');
 		exit();
 	}
 }
@@ -93,7 +113,7 @@ if($author=='' || $errtxt=='') {
     	<script src="/<?php echo $GLOBALS['cfg_cmspath'];?>js/ai_censor.js"></script>
         <script>
 			window.SEA_AI_CHECK_URL = "/<?php echo $GLOBALS['cfg_cmspath'];?>include/ai_censor_api.php";
-			function checkReportErr(){if (document.getElementById('author').value.length<1){alert('请填写报错者');return false;}; if (document.getElementById('errtxt').value.length<1){alert('请填写报错内容');return false;}<?php if($cfg_feedback_ck=='1'){echo "if (document.getElementById('vdcode').value.length<1){alert('请填写验证码');return false;};";} ?> seaAiCheckThen('err', document.getElementById('errtxt').value, function(){ seaAiFillTicket(document.getElementById('reporterr')); document.getElementById('reporterr').submit(); }); return false;}
+			function checkReportErr(){if (document.getElementById('author').value.length<1){alert('请填写报错者');return false;}; if (document.getElementById('errtxt').value.length<1){alert('请填写报错内容');return false;} var f=document.getElementById('reporterr'); var doSubmit=function(){ seaAiCheckThen('err', document.getElementById('errtxt').value, function(){ seaAiFillTicket(f); f.submit(); }); };<?php if($cfg_feedback_ck=='1'){ ?> if (document.getElementById('vdcode').value.length<1){alert('请填写验证码');return false;}; var tokenInput=f.querySelector('input[name="csrf_token"]'); var checkUrl=f.action.replace(/([?&])action=add\b/, '$1action=checkcaptcha'); if(checkUrl===f.action){checkUrl=f.action+(f.action.indexOf('?')>-1?'&':'?')+'action=checkcaptcha';} var fd=new FormData(); fd.append('validate', document.getElementById('vdcode').value); fd.append('csrf_token', tokenInput?tokenInput.value:''); fetch(checkUrl,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){if(d&&d.ok){doSubmit();}else{alert((d&&d.msg)?d.msg:'验证码不正确!');}}).catch(function(){doSubmit();});<?php }else{echo 'doSubmit();';} ?> return false;}
         </script>
 		<style>
 @charset "utf-8";
