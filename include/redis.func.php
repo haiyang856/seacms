@@ -17,7 +17,7 @@ require_once __DIR__ . '/cache/ttl.php';
 function redis_opt_defaults()
 {
     return array(
-        'enabled' => 'on',
+        'opt_enabled' => 'on',
         'connect_timeout_ms' => '300',
         'read_timeout_ms' => '500',
         'persistent' => 'off',
@@ -183,7 +183,7 @@ function redis_cache_master_enabled()
 function redis_opt_active($featureKey = null)
 {
     $cfg = redis_opt_config_read();
-    if ((isset($cfg['enabled']) ? $cfg['enabled'] : 'on') !== 'on') {
+    if ((isset($cfg['opt_enabled']) ? $cfg['opt_enabled'] : 'on') !== 'on') {
         return false;
     }
     if ($featureKey !== null && (isset($cfg[$featureKey]) ? $cfg[$featureKey] : 'on') !== 'on') {
@@ -631,7 +631,7 @@ function redis_opt_bump_version_admin($scope = 'videos')
         return false;
     }
     $cfg = redis_opt_config_read();
-    if ((isset($cfg['enabled']) ? $cfg['enabled'] : 'on') !== 'on') {
+    if ((isset($cfg['opt_enabled']) ? $cfg['opt_enabled'] : 'on') !== 'on') {
         return false;
     }
     $redis = sea_redis_client(false, true);

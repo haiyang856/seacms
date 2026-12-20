@@ -80,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $newOpt = $oldOpt;
-        $newOpt['enabled'] = !empty($_POST['opt_enabled']) ? 'on' : 'off';
+        $newOpt['opt_enabled'] = !empty($_POST['opt_enabled']) ? 'on' : 'off';
         $newOpt['connect_timeout_ms'] = (string)admin_redis_int('connect_timeout_ms', 300, 50, 5000);
         $newOpt['read_timeout_ms'] = (string)admin_redis_int('read_timeout_ms', 500, 50, 5000);
         $newOpt['persistent'] = !empty($_POST['persistent']) ? 'on' : 'off';
@@ -183,7 +183,7 @@ $cacheCfg = redis_cache_config_read(true);
 $optCfg = redis_opt_config_read(true);
 $cacheMasterEnabled = isset($cacheCfg['cfg_iscache']) && (string)$cacheCfg['cfg_iscache'] === '1';
 $cacheType = isset($cacheCfg['cfg_cachetype']) && $cacheCfg['cfg_cachetype'] === 'redis' ? 'redis' : 'file';
-$optEnabled = isset($optCfg['enabled']) ? $optCfg['enabled'] === 'on' : true;
+$optEnabled = isset($optCfg['opt_enabled']) ? $optCfg['opt_enabled'] === 'on' : true;
 $cacheTimeMinutes = isset($cacheCfg['cfg_cachetime']) ? intval($cacheCfg['cfg_cachetime']) : 5;
 if ($cacheTimeMinutes < 1 || $cacheTimeMinutes > 1440) {
     $cacheTimeMinutes = 5;
