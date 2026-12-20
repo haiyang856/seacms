@@ -14,6 +14,17 @@
 #cpcontainer .type-table textarea{ width:100%; box-sizing:border-box; height:26px; min-height:26px; padding:3px 4px; font-size:12px; line-height:18px; resize:vertical; }
 #cpcontainer .src-name{ display:flex; align-items:center; gap:6px; }
 #cpcontainer .type-table .op-links{ display:flex; align-items:center; justify-content:center; gap:8px; white-space:nowrap; }
+#cpcontainer .type-table .op-links a.op-btn{ display:inline-block; margin:3px 1px; padding:3px 8px; border:1px solid #dcdfe6; border-radius:4px; background:#fff; color:#333; font-size:13px; line-height:18px; text-decoration:none; vertical-align:middle; transition:background .18s,border-color .18s,color .18s; }
+#cpcontainer .type-table .op-links a.op-btn:hover{ background:#f3f6fb; border-color:#b9c6d8; color:#2f6fed; text-decoration:none; }
+#cpcontainer .type-table .op-links button.link-btn{ display:inline-block; margin:3px 1px; padding:3px 8px; border:1px solid #dcdfe6; border-radius:4px; background:#fff; font-size:13px; line-height:18px; cursor:pointer; transition:background .18s,border-color .18s,color .18s; }
+#cpcontainer .type-table .op-links .op-show{ border-color:#67C23A; color:#0a7d32; }
+#cpcontainer .type-table .op-links .op-show:hover{ background:#f0f9eb; }
+#cpcontainer .type-table .op-links .op-hide{ border-color:#E6A23C; color:#b45309; }
+#cpcontainer .type-table .op-links .op-hide:hover{ background:#fdf6ec; }
+#cpcontainer .type-table .op-links a.op-btn.op-edit{ border-color:#47a4db; color:#2f6fed; }
+#cpcontainer .type-table .op-links a.op-btn.op-edit:hover{ background:#ecf5ff; border-color:#47a4db; color:#2f6fed; text-decoration:none; }
+#cpcontainer .type-table .op-links .op-del{ border-color:#F56C6C; color:#c62828; }
+#cpcontainer .type-table .op-links .op-del:hover{ background:#fef0f0; }
 #cpcontainer .type-actions{ display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .player-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.player-tabs a{padding:8px 18px;border:1px solid #dce1e8;border-radius:6px;text-decoration:none;color:#5b6475;background:#fff;transition:background .18s,border-color .18s,color .18s}.player-tabs a:hover{border-color:#b9c6d8;background:#f3f6fb;color:#263650;text-decoration:none}.player-tabs a.on{background:#2f6fed;border-color:#2f6fed;color:#fff}.player-tabs a.on:hover{background:#245bca;border-color:#245bca;color:#fff}.dm-grid{display:grid;grid-template-columns:180px 1fr;gap:0}.dm-grid>label{padding:10px 8px;text-align:right;color:#5b6475}.dm-grid .dm-field{padding:8px 4px;min-width:0}.dm-field input[type=text],.dm-field input[type=number],.dm-field textarea,.dm-field select{max-width:680px;width:100%;padding:5px 8px;border:1px solid #d8dee8;border-radius:5px}.dm-field textarea{min-height:82px}.dm-checks{display:flex;gap:14px;flex-wrap:wrap}.dm-checks label{white-space:nowrap}.ad-card{border:1px solid #e2e7ee;border-radius:8px;margin:0 0 14px;background:#fff;overflow:hidden}.ad-card summary{cursor:pointer;padding:12px 15px;background:#f7f9fc;font-weight:600}.ad-body{padding:12px 15px}.ad-row{display:grid;grid-template-columns:150px 1fr;gap:10px;padding:8px 0;border-bottom:1px dashed #edf0f4}.ad-row>label{text-align:right;color:#5b6475;padding-top:5px}.ad-row input[type=text],.ad-row input[type=number],.ad-row input[type=datetime-local],.ad-row textarea,.ad-row select{max-width:620px;width:100%;padding:5px 8px;border:1px solid #d8dee8;border-radius:5px}.ad-material{display:grid;grid-template-columns:90px 1.4fr 1.2fr 110px 70px;gap:6px;margin-bottom:6px}.ad-material input{min-width:0;padding:5px;border:1px solid #d8dee8;border-radius:4px}.ad-stats{color:#0a7d32}.ad-tip{padding:9px 12px;background:#eef5f4;border-radius:5px;color:#526b66;line-height:20px;margin-bottom:12px}.ad-list-actions{display:flex;gap:8px;align-items:center}
 /* 播放器广告设置：仅作用于 .pa-shell，避免影响其他后台页面 */
@@ -274,9 +285,9 @@ if($action=="boardsource")
 		</td>
 		<td class="td_border">
 			<div class="op-links">
-				<form method="post" action="?action=modifysourceban" style="display:inline"><?php echo admin_csrf_field(); ?><input type="hidden" name="id" value="<?php echo $id; ?>"><button type="submit" class="link-btn" title="隐藏或显示"><?php echo $player['open']==1?'隐藏':'显示'; ?></button></form>
-				<a href="admin_editplayer.php?action=edit&filedir=../js/player/<?php  echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>.html">修改播放代码</a>
-				<form method="post" action="?action=delete" style="display:inline" onsubmit="return confirm('确定要删除吗')"><?php echo admin_csrf_field(); ?><input type="hidden" name="id" value="<?php echo $id; ?>"><input type="hidden" name="playerfile" value="<?php echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>"><button type="submit" class="link-btn">删除</button></form>
+				<button type="submit" class="link-btn <?php echo $player['open']==1?'op-hide':'op-show'; ?>" form="banForm<?php echo $id; ?>" title="隐藏或显示"><?php echo $player['open']==1?'隐藏':'显示'; ?></button>
+				<a class="op-btn op-edit" href="admin_editplayer.php?action=edit&filedir=../js/player/<?php  echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>.html">编辑</a>
+				<button type="submit" class="link-btn op-del" form="delForm<?php echo $id; ?>" onclick="return confirm('确定要删除吗')">删除</button>
 			</div>
 		</td>
 	</tr>
@@ -296,6 +307,17 @@ if($action=="boardsource")
 </tr>
 </table>
 </form>
+<?php
+// 行内操作表单必须放在外层保存表单之外，避免嵌套 form 导致提交到外层表单
+$rowFormIndex = 0;
+foreach($xml as $playerRow){
+	$rowFormIndex++;
+?>
+<form id="banForm<?php echo $rowFormIndex; ?>" method="post" action="?action=modifysourceban"><?php echo admin_csrf_field(); ?><input type="hidden" name="id" value="<?php echo $rowFormIndex; ?>" /></form>
+<form id="delForm<?php echo $rowFormIndex; ?>" method="post" action="?action=delete"><?php echo admin_csrf_field(); ?><input type="hidden" name="id" value="<?php echo $rowFormIndex; ?>" /></form>
+<?php
+}
+?>
 <form method="post" action="?action=addnew">
 <table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style type-table">
 	<colgroup>
