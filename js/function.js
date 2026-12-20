@@ -226,7 +226,20 @@ function leaveWordgbook(){
 	if(!(/.*[\u4e00-\u9fa5]+.*$/.test(obj)))
 	{alert("留言内容请包含中文！");return false;}
 	var f=document.getElementById("f_leaveword");
-	seaAiCheckThen('gbook', obj, function(){ seaAiFillTicket(f); f.submit(); });
+	var doSubmit=function(){ seaAiCheckThen('gbook', obj, function(){ seaAiFillTicket(f); f.submit(); }); };
+	var tokenInput=f.querySelector('input[name="csrf_token"]');
+	var checkUrl=f.action.replace(/([?&])action=add\b/, '$1action=checkcaptcha');
+	if(checkUrl===f.action){ checkUrl=f.action+(f.action.indexOf('?')>-1?'&':'?')+'action=checkcaptcha'; }
+	var fd=new FormData();
+	fd.append('validate', document.getElementById('vdcode').value);
+	fd.append('csrf_token', tokenInput ? tokenInput.value : '');
+	fetch(checkUrl, {method:'POST', body:fd, credentials:'same-origin'})
+		.then(function(r){ return r.json(); })
+		.then(function(d){
+			if(d && d.ok){ doSubmit(); }
+			else{ alert((d && d.msg) ? d.msg : '验证码不正确!'); }
+		})
+		.catch(function(){ doSubmit(); });
 	return false;
 }
 

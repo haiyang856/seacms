@@ -18,6 +18,27 @@ if($cfg_feedbackcheck=='1') $needCheck = 0;
 else $needCheck = 1;
 
 if(empty($action)) $action = '';
+// 留言页验证码 AJAX 预校验：不销毁验证码，仅返回校验结果，避免错误提示依赖页面刷新
+if($action=='checkcaptcha')
+{
+	header('Content-Type: application/json; charset=utf-8');
+	header('Cache-Control: no-store');
+	if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST' || !sea_form_csrf_check('guestbook')) {
+		echo json_encode(array('ok'=>0,'msg'=>'留言表单已过期或来源无效，请返回刷新后重试'), JSON_UNESCAPED_UNICODE);
+		exit();
+	}
+	if($cfg_feedback_ck=='1')
+	{
+		$validate = isset($_POST['validate']) ? $_POST['validate'] : '';
+		if(!SeaCheckVdValue($validate))
+		{
+			echo json_encode(array('ok'=>0,'msg'=>'验证码不正确!'), JSON_UNESCAPED_UNICODE);
+			exit();
+		}
+	}
+	echo json_encode(array('ok'=>1), JSON_UNESCAPED_UNICODE);
+	exit();
+}
 if($action=='add')
 {
 	$ip = GetIP();
@@ -34,7 +55,7 @@ if($cfg_feedback_ck=='1')
 	ResetVdValue();
 	if(!$vdOk)
 	{
-		ShowMsg('验证码不正确!','-1');
+		alertMsg('验证码不正确!');
 		exit();
 	}
 }
