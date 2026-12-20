@@ -29,9 +29,8 @@ if($action=='add')
 	//检查验证码是否正确；无论成败均一次性销毁。
 if($cfg_feedback_ck=='1')
 {
-	$validate = empty($validate) ? '' : strtolower(trim($validate));
-	$svali = $_SESSION['sea_ckstr'] ?? '';
-	$vdOk = is_scalar($svali) && (string)$svali !== '' && is_string($validate) && hash_equals(strtolower((string)$svali), $validate);
+	$validate = isset($validate) ? $validate : '';
+	$vdOk = SeaCheckVdValue($validate);
 	ResetVdValue();
 	if(!$vdOk)
 	{
@@ -161,7 +160,7 @@ else
 <div class="sea_main_5"><div class="sea_main_6">
 <div class="sea_posttxt"><textarea class="sea_main_8" placeholder="请输入留言内容..." name="m_content" id="m_content"></textarea></div>
 <div class="sea_postsub">
-{if:{gbook:captcha}==1}<img id="vdimgck" src="/{seacms:sitepath}include/vdimgck.php" alt="看不清？点击更换" align="absmiddle" style="cursor:pointer;display:none;" onClick="this.src='/{seacms:sitepath}include/vdimgck.php?get='+new Date()"/>&nbsp;<input name="validate" type="text" placeholder="验证码" class="sea_main_9" id="vdcode" style="text-transform:uppercase;" onClick="document.getElementById('vdimgck').style.display='inline';" tabindex="3"/>&nbsp;{end if}<input type="submit" value="提交留言" class="sea_main_11"/>
+{if:{gbook:captcha}==1}<img id="vdimgck" src="/{seacms:sitepath}include/vdimgck.php" alt="看不清？点击更换" align="absmiddle" style="cursor:pointer;display:none;" onClick="this.src='/{seacms:sitepath}include/vdimgck.php?get='+new Date().getTime()+'_'+Math.random()"/>&nbsp;<input name="validate" type="text" placeholder="验证码" class="sea_main_9" id="vdcode" style="text-transform:uppercase;" onClick="document.getElementById('vdimgck').style.display='inline';" tabindex="3"/>&nbsp;{end if}<input type="submit" value="提交留言" class="sea_main_11"/>
 </div></div></div></form>
 </div></div></div>
 <div class="sea_main_12"><ul class="sea_listul">

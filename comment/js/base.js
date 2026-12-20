@@ -715,12 +715,16 @@ function clk(o,i,n,t){
 	(new Image()).src='api/send.php?gid='+i+'&action='+t+'&csrf_token='+csrf+'&ran='+Math.random();
 	return false;
 }
+var _getcaptchaBusy = false;
 function getcaptcha(){
+	if(_getcaptchaBusy) return false;
+	_getcaptchaBusy = true;
 	var uri = "../include/vdimgck.php?r="+Math.random();;
 	$("#gcaptcha").val("");
 	$('#gcaptcha').focus();
 	$("#getcode").css('display','inline');
 	$("#codeimg").html("<img src=\""+uri+"\" align=\"middle\" />");
+	setTimeout(function(){_getcaptchaBusy = false;}, 150);
 	return false;
 }
 //submit

@@ -49,7 +49,7 @@
 										<div class="mt-gbook-form__actions">
 											{if:{gbook:captcha}==1}
 											<div class="mt-gbook-form__code">
-												<img loading="lazy" id="vdimgck" src="/{seacms:sitepath}include/vdimgck.php" alt="点击更换验证码" style="display:none;" onClick="this.src='/{seacms:sitepath}include/vdimgck.php?get='+new Date()"/>
+												<img loading="lazy" id="vdimgck" src="/{seacms:sitepath}include/vdimgck.php" alt="点击更换验证码" style="display:none;" onClick="this.src='/{seacms:sitepath}include/vdimgck.php?get='+new Date().getTime()+'_'+Math.random()"/>
 												<input name="validate" type="text" placeholder="验证码" class="mt-gbook-form__code-input" id="vdcode" maxlength="6" tabindex="3" onClick="document.getElementById('vdimgck').style.display='inline';"/>
 											</div>
 											{end if}

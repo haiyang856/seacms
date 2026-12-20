@@ -70,15 +70,14 @@ if($action=='send')
 	$validate = isset($captcha) && is_string($captcha) ? strtolower(trim($captcha)) : '';
 	if($cfg_feedback_ck=='1')
 	{
-		$svali = strtolower(trim(GetCkVdValue()));
-		if($validate === '' || $svali === '' || !hash_equals($svali, $validate))
+		$vdOk = SeaCheckVdValue($validate);
+		// 验证码使用一次后立即销毁，防止重复使用
+		ResetVdValue();
+		if(!$vdOk)
 		{
-			ResetVdValue();
 			echo "<script>alert('验证码错误！');</script>";
 			exit();
 		}
-		// 验证码使用一次后立即销毁，防止重复使用
-		ResetVdValue();
 	}
 	$tmpname = empty($tmpname) ? '' : $tmpname;
 	$ip = GetIP();

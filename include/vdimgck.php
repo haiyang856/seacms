@@ -14,6 +14,11 @@ if(function_exists("imagecreate"))
 {
 	//Firefox部份情况会多次请求的问题，5秒内刷新页面将不改变session
 	//$ntime = time();
+	// 并发/重复请求验证码时保留上一枚答案的短时容错，避免显示图片与会话答案错位
+	if (isset($_SESSION['sea_ckstr']) && (string)$_SESSION['sea_ckstr'] !== '') {
+		$_SESSION['sea_ckstr_prev'] = $_SESSION['sea_ckstr'];
+		$_SESSION['sea_ckstr_prev_at'] = time();
+	}
 	$_SESSION['sea_ckstr'] = $rndstring_R;
 	$_SESSION['sea_ckstr_last'] = '';
 	$rndcodelen = strlen($rndstring);
@@ -70,6 +75,10 @@ if(function_exists("imagecreate"))
 else
 {
 	//不支持GD，只输出字母 ABCD
+	if (isset($_SESSION['sea_ckstr']) && (string)$_SESSION['sea_ckstr'] !== '') {
+		$_SESSION['sea_ckstr_prev'] = $_SESSION['sea_ckstr'];
+		$_SESSION['sea_ckstr_prev_at'] = time();
+	}
 	$_SESSION['sea_ckstr'] = "abcd";
 	$_SESSION['sea_ckstr_last'] = '';
 	header("content-type:image/jpeg\r\n");

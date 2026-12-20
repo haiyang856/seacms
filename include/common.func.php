@@ -197,12 +197,28 @@ function GetCkVdValue()
 	return isset($_SESSION['sea_ckstr']) ? $_SESSION['sea_ckstr'] : '';
 }
 
+// 校验验证码：允许当前答案及短时保留的上一枚答案，兼容并发刷新验证码导致的错位
+function SeaCheckVdValue($input)
+{
+	if(session_status()!==PHP_SESSION_ACTIVE){sea_front_session_start();}
+	if(!is_scalar($input)) return false;
+	$input = strtolower(trim((string)$input));
+	if($input === '') return false;
+	$current = strtolower(trim((string)($_SESSION['sea_ckstr'] ?? '')));
+	if($current !== '' && hash_equals($current, $input)) return true;
+	$prev = strtolower(trim((string)($_SESSION['sea_ckstr_prev'] ?? '')));
+	$prevAt = intval($_SESSION['sea_ckstr_prev_at'] ?? 0);
+	if($prev !== '' && $prevAt > 0 && time() - $prevAt <= 300 && hash_equals($prev, $input)) return true;
+	return false;
+}
+
 //php某些版本有Bug，不能在同一作用域中同时读session并改注销它，因此调用后需执行本函数
 function ResetVdValue()
 {
 	if(session_status()!==PHP_SESSION_ACTIVE){sea_front_session_start();}
 	$_SESSION['sea_ckstr'] = '';
 	$_SESSION['sea_ckstr_last'] = '';
+	unset($_SESSION['sea_ckstr_prev'], $_SESSION['sea_ckstr_prev_at']);
 }
 
 function ExecTime()
