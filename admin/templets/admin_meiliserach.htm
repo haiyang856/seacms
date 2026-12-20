@@ -350,7 +350,7 @@
         <div class="meili-form-row">
           <label for="meili_api_key">API Key</label>
           <div class="meili-field">
-            <input type="password" id="meili_api_key" name="api_key" value="<?php echo meili_e($cfg['api_key'] ?? ''); ?>" autocomplete="new-password" placeholder="后台/Worker 访问密钥，可留空" />
+            <input type="text" id="meili_api_key" name="api_key" value="<?php echo meili_e($cfg['api_key'] ?? ''); ?>" autocomplete="off" placeholder="请填写 Meilisearch Admin API Key" />
             <p class="meili-field-hint">用于后台看板与同步请求；请勿填写 master key 并暴露到前台。密钥保存在 data/admin/meiliserach.php。</p>
           </div>
         </div>

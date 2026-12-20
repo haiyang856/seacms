@@ -292,6 +292,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $apiKey = trim(stripslashes((string)($_POST['api_key'] ?? '')));
         $apiKey = preg_replace('/[\r\n\t]+/', '', $apiKey);
+        if ($apiKey === '') {
+            ShowMsg('请填写 API Key（Meilisearch 的 Admin API Key），否则无法获取版本信息与同步数据', '-1');
+            exit;
+        }
         $connectTimeout = intval($_POST['connect_timeout_ms'] ?? 200);
         if ($connectTimeout < 50 || $connectTimeout > 5000) {
             $connectTimeout = 200;
