@@ -158,10 +158,8 @@ export default function Register() {
         setForm((prev) => ({ ...prev, validate: '' }))
         setStamp(Date.now())
       } else {
-        if ([1002, 1003, 1006, 1007].includes(data.code)) {
-          setForm((prev) => ({ ...prev, validate: '' }))
-          setStamp(Date.now())
-        }
+        setForm((prev) => ({ ...prev, validate: '' }))
+        setStamp(Date.now())
         throw new Error(data.msg || '发送失败')
       }
     } catch (err) {

@@ -573,18 +573,8 @@ if ($action === 'sendcode' && $method === 'POST') {
     if (!defined('sea_ROOT')) define('sea_ROOT', $root);
     require_once $root . '/include/state_store.php';
     require_once $root . '/include/messaging/service.php';
-    if (!msg_regverify_on($channel)) {
-        remoteRespond(400, $channel === 'sms' ? '短信注册验证未启用' : '邮件注册验证未启用');
-    }
-    if ($channel === 'sms') {
-        if (!msg_sms_enabled()) remoteRespond(400, '短信通道未启用');
-    } else {
-        if (!msg_mail_enabled()) remoteRespond(400, '邮件通道未启用');
-        if (trim((string)msg_cfg('smtpserver')) === '' || trim((string)msg_cfg('smtpusermail')) === '') {
-            remoteRespond(400, '邮件通道未配置');
-        }
-    }
     // 手机端无独立会话，图形验证码答案保存在电视端配对会话中。
+    // 先校验图形验证码，避免未验证请求探测开关、账号是否存在或触发发送。
     $sid = (string)($data['php_session_id'] ?? '');
     if ($sid === '' || !preg_match('/^[a-zA-Z0-9,-]{16,128}$/', $sid)) {
         remoteRespond(400, '验证码会话无效，请在电视上重新扫码');
@@ -603,6 +593,17 @@ if ($action === 'sendcode' && $method === 'POST') {
     session_write_close();
     if ($expect === '' || $validate === '' || !hash_equals($expect, strtolower($validate))) {
         remoteRespond(400, '图形验证码不正确');
+    }
+    if (!msg_regverify_on($channel)) {
+        remoteRespond(400, $channel === 'sms' ? '短信注册验证未启用' : '邮件注册验证未启用');
+    }
+    if ($channel === 'sms') {
+        if (!msg_sms_enabled()) remoteRespond(400, '短信通道未启用');
+    } else {
+        if (!msg_mail_enabled()) remoteRespond(400, '邮件通道未启用');
+        if (trim((string)msg_cfg('smtpserver')) === '' || trim((string)msg_cfg('smtpusermail')) === '') {
+            remoteRespond(400, '邮件通道未配置');
+        }
     }
     if (!isset($GLOBALS['dsql']) || !is_object($GLOBALS['dsql'])) {
         require_once $root . '/data/common.inc.php';

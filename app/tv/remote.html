@@ -301,10 +301,8 @@
       if (!data) throw new Error('服务器返回异常')
       if ([403, 410].includes(data.code)) { showExpired(data.msg); return }
       if (data.code !== 200) {
-        if (/图形验证码/.test(data.msg || '')) {
-          $('validate').value = ''
-          if (needCaptcha()) loadCaptcha()
-        }
+        $('validate').value = ''
+        if (needCaptcha()) loadCaptcha()
         throw new Error(data.msg || '发送失败')
       }
       const interval = (data.data && data.data.interval) || 60

@@ -30,7 +30,11 @@ if (!code_is_scene($scene) || !code_is_channel($channel) || $target === '') {
 }
 
 // 同源校验（存在 Origin/Referer 时必须与当前站点一致）
-$host = isset($_SERVER['SERVER_NAME']) ? strtolower($_SERVER['SERVER_NAME']) : '';
+$host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+if ($host === '') {
+    $host = strtolower((string)($_SERVER['SERVER_NAME'] ?? ''));
+}
+$host = preg_replace('/:\d+$/', '', $host);
 $checkHost = '';
 if (!empty($_SERVER['HTTP_ORIGIN'])) {
     $checkHost = strtolower((string)parse_url($_SERVER['HTTP_ORIGIN'], PHP_URL_HOST));
@@ -39,6 +43,11 @@ if (!empty($_SERVER['HTTP_ORIGIN'])) {
 }
 if ($host !== '' && $checkHost !== '' && $checkHost !== $host) {
     msg_json(1001, '请求来源不合法');
+}
+
+// 先校验图形验证码，避免未验证请求探测开关、账号是否存在或触发发送
+if (!msg_check_captcha($validate)) {
+    msg_json(1002, '图形验证码不正确');
 }
 
 // 业务开关与通道可用性
@@ -59,11 +68,6 @@ if ($channel === 'sms') {
     if (trim((string)msg_cfg('smtpserver')) === '' || trim((string)msg_cfg('smtpusermail')) === '') {
         msg_json(1004, '邮件通道未配置');
     }
-}
-
-// 先校验图形验证码，避免未验证请求探测账号是否存在
-if (!msg_check_captcha($validate)) {
-    msg_json(1002, '图形验证码不正确');
 }
 
 $uid = 0;

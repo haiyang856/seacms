@@ -211,10 +211,8 @@ export default function LoginForm({ onClose, onSuccess, initialMode = 'login' })
         setValues((prev) => ({ ...prev, validate: '' }))
         captcha.refresh()
       } else {
-        if ([1002, 1003, 1006, 1007].includes(data.code)) {
-          setValues((prev) => ({ ...prev, validate: '' }))
-          captcha.refresh()
-        }
+        setValues((prev) => ({ ...prev, validate: '' }))
+        captcha.refresh()
         throw new Error(data.msg || '发送失败')
       }
     } catch (err) {
