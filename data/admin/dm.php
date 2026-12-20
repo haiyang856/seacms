@@ -1,6 +1,6 @@
 <?php
 $dm_config = array (
-  'enabled' => 'off',
+  'enabled' => 'on',
   'terminals' => 
   array (
     'web' => 1,
@@ -11,12 +11,14 @@ $dm_config = array (
   'allowed_gids' => 
   array (
     0 => 2,
+    1 => 3,
+    2 => 969,
   ),
   'interval' => 5,
   'rate_limit' => 20,
   'rate_window' => 60,
   'max_length' => 50,
-  'banned_words' => '',
+  'banned_words' => 'bad1,bad2',
   'banned_users' => '',
   'audit_mode' => 'open',
   'report_auto_hide' => 5,
@@ -72,6 +74,6 @@ $dm_config = array (
     'speed' => 1,
     'density' => 'standard',
   ),
-  'migrated_old' => 0,
-  'updated_at' => 0,
+  'migrated_old' => 1797084557,
+  'updated_at' => 1797085520,
 );

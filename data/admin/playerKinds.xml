@@ -6,7 +6,7 @@
   <player open="1" sort="0" postfix="yunpan" flag="网盘下载" des="">
     <intro><![CDATA[网盘下载链接，如有密码用 , 隔开]]></intro>
   </player>
-  <player open="1" sort="0" postfix="dm" flag="弹幕播放" des="">
+  <player open="1" sort="0" postfix="dm" flag="海洋默认" des="">
     <intro><![CDATA[无需安装任何插件，支持弹幕交互]]></intro>
   </player>
   <player open="1" sort="0" postfix="url" flag="网页跳转" des="">
