@@ -89,12 +89,12 @@ if($action=='edit')
   ?>
   <tr>
   	<td><input type="checkbox" class="checkbox" name="custom[]" value="<?php echo $finfo['filename'];?>" />
-		<a href="<?php echo "?action=edit&filedir=".$folder; ?>"><img border=0 src='img/<?php echo $finfo['fileicon'];?>.gif'><?php echo $finfo['filename'];?></a></td>
+		<a href="<?php echo "?action=edit&filedir=".$folder; ?>"><?php echo fileIconSvg($finfo['fileicon']);?><?php echo $finfo['filename'];?></a></td>
     <td><?php echo $finfo['fileinfo'];?></td>
     <td><?php echo $finfo['filesize'];?></td>
     <td><span style='font-size:10px'><?php echo $finfo['filetime'];?></span></td>
     <td><span>
-      <?php if($finfo['filetype']=='folder'){echo "<a href=\"?path=".$folder."\"><img border=0 src='img/next.gif' />下一级目录</a>";}elseif($finfo['filetype']=='txt'){echo "<a href='?action=editCus&filedir=".$folder."' >编辑</a>&nbsp;&nbsp;&nbsp;<a href='?action=del&filedir=".$folder."' onClick=\"return confirm('确定要删除吗')\">删除</a>";}else{echo "<a href='".$folder."' target=_blank >浏览</a>&nbsp;&nbsp;&nbsp;<a href='?action=del&filedir=".$folder."' onClick=\"return confirm('确定要删除吗')\">删除</a>";}?>
+      <?php if($finfo['filetype']=='folder'){echo "<a href=\"?path=".$folder."\">".navIconSvg('next')."下一级目录</a>";}elseif($finfo['filetype']=='txt'){echo "<a href='?action=editCus&filedir=".$folder."' >编辑</a>&nbsp;&nbsp;&nbsp;<a href='?action=del&filedir=".$folder."' onClick=\"return confirm('确定要删除吗')\">删除</a>";}else{echo "<a href='".$folder."' target=_blank >浏览</a>&nbsp;&nbsp;&nbsp;<a href='?action=del&filedir=".$folder."' onClick=\"return confirm('确定要删除吗')\">删除</a>";}?>
     </span></td>
   </tr>
   <?php
@@ -128,7 +128,7 @@ if($path!=$dirTemplate){
 ?>
     <td height="30" class="td_border" colspan="5">当前目录：<?php echo $path;?></td>
    </tr> 
-  <tr align="left" > <td height="30" class="td_border" colspan="4"><a  href="?path=<?php echo $lastLevelPath;?>"><img border=0 src='img/last.gif' />上一级目录</a></td>
+  <tr align="left" > <td height="30" class="td_border" colspan="4"><a  href="?path=<?php echo $lastLevelPath;?>"><?php echo navIconSvg('last');?>上一级目录</a></td>
   <td class="td_border" colspan="1">&nbsp;
 	  <?php if($path == "../templets/".$cfg_df_style."/".$cfg_df_html){?>
         <a href="?action=add&filedir=<?php echo $path;?>"><div class="btn" style="width:95px;text-align:center;">添加自定义文件</div></a>
@@ -142,7 +142,7 @@ foreach($flist as $finfo)
 {
 $folder=$path."/".$finfo['filename'];
 ?>
-	<tr align="left" ><td height="30" class="td_border"><a href="<?php if($finfo['filetype']=='folder'){echo "?path=".$folder;}elseif($finfo['filetype']=='txt'){echo "?action=edit&filedir=".$folder;}else{echo $folder;}?>"><img border=0 src='img/<?php echo $finfo['fileicon'];?>.gif'><?php echo $finfo['filename'];?></a></td><td class="td_border"><?php echo $finfo['fileinfo'];?></td><td class="td_border"><?php echo $finfo['filesize'];?></td><td class="td_border"><span style='font-size:10px'><?php echo $finfo['filetime'];?></span></td> <td class="td_border"><?php if($finfo['filetype']=='folder'){echo "<a href=\"?path=".$folder."\"><img border=0 src='img/next.gif' />下一级目录</a>";}elseif($finfo['filetype']=='txt'){echo "<a href='?action=edit&filedir=".$folder."' >编辑</a>&nbsp;&nbsp;&nbsp;<a href='?action=del&filedir=".$folder."' onClick=\"return confirm('确定要删除吗')\">删除</a>";}else{echo "<a href='".$folder."' target=_blank >浏览</a>&nbsp;&nbsp;&nbsp;<a href='?action=del&filedir=".$folder."' onClick=\"return confirm('确定要删除吗')\">删除</a>";}?></td></tr>
+	<tr align="left" ><td height="30" class="td_border"><a href="<?php if($finfo['filetype']=='folder'){echo "?path=".$folder;}elseif($finfo['filetype']=='txt'){echo "?action=edit&filedir=".$folder;}else{echo $folder;}?>"><?php echo fileIconSvg($finfo['fileicon']);?><?php echo $finfo['filename'];?></a></td><td class="td_border"><?php echo $finfo['fileinfo'];?></td><td class="td_border"><?php echo $finfo['filesize'];?></td><td class="td_border"><span style='font-size:10px'><?php echo $finfo['filetime'];?></span></td> <td class="td_border"><?php if($finfo['filetype']=='folder'){echo "<a href=\"?path=".$folder."\">".navIconSvg('next')."下一级目录</a>";}elseif($finfo['filetype']=='txt'){echo "<a href='?action=edit&filedir=".$folder."' >编辑</a>&nbsp;&nbsp;&nbsp;<a href='?action=del&filedir=".$folder."' onClick=\"return confirm('确定要删除吗')\">删除</a>";}else{echo "<a href='".$folder."' target=_blank >浏览</a>&nbsp;&nbsp;&nbsp;<a href='?action=del&filedir=".$folder."' onClick=\"return confirm('确定要删除吗')\">删除</a>";}?></td></tr>
 <?php
 }
 }

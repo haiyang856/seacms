@@ -601,6 +601,29 @@ function viewIcon($filename)
 	}
 }
 
+function fileIconSvg($icon)
+{
+	$map = array(
+		'folder' => array('#E6A23C', '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>'),
+		'html'   => array('#47a4db', '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>'),
+		'js'     => array('#E6A23C', '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="10 12 7 15 10 18"/><polyline points="14 12 17 15 14 18"/>'),
+		'css'    => array('#8b5cf6', '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/>'),
+		'jpg'    => array('#67C23A', '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'),
+		'gif'    => array('#67C23A', '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'),
+		'file'   => array('#909399', '<path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/>'),
+	);
+	if(!isset($map[$icon])) $icon = 'file';
+	return '<svg class="file-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="'.$map[$icon][0].'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;">'.$map[$icon][1].'</svg>';
+}
+
+function navIconSvg($type)
+{
+	if($type == 'last'){
+		return '<svg class="nav-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#47a4db" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polyline points="14 9 9 4 4 9"/><path d="M20 20h-7a4 4 0 0 1-4-4V4"/></svg>';
+	}
+	return '<svg class="nav-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#67C23A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polyline points="10 15 15 20 20 15"/><path d="M4 4h7a4 4 0 0 1 4 4v12"/></svg>';
+}
+
 function getfileextend($filename)
 { 
 	$extend =explode(".", $filename);
