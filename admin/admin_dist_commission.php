@@ -86,21 +86,48 @@ if (isset($_GET['export'])) {
 
 $total = 0;
 $sum = 0.0;
-$row = $dsql->GetOne("SELECT COUNT(*) AS dd,SUM(c.amount) AS s FROM sea_dist_commission c LEFT JOIN sea_member m ON m.id=c.uid WHERE {$where}");
-if (is_array($row)) {
-    $total = intval($row['dd']);
-    $sum = floatval($row['s']);
-}
-$totalPage = max(1, (int)ceil($total / $perPage));
-$page = min($page, $totalPage);
-$offset = ($page - 1) * $perPage;
 $rows = array();
-$dsql->SetQuery("SELECT c.*,m.username AS uname,b.username AS bname FROM sea_dist_commission c
-    LEFT JOIN sea_member m ON m.id=c.uid LEFT JOIN sea_member b ON b.id=c.buyer_uid
-    WHERE {$where} ORDER BY c.id DESC LIMIT {$offset},{$perPage}");
-$dsql->Execute('dist_comms');
-while ($r = $dsql->GetArray('dist_comms')) {
-    $rows[] = $r;
+$meiliUsed = false;
+if ($kw !== '' && !ctype_digit($kw)) {
+    $meiliFilters = array();
+    if ($st >= 0 && $st <= 5) {
+        $meiliFilters[] = meili_filter_eq('status', $st, true);
+    }
+    if ($level >= 1 && $level <= 3) {
+        $meiliFilters[] = meili_filter_eq('level', $level, true);
+    }
+    $meiliRes = meili_generic_search_ids(meili_config_read(), 'dist_commission', $kw, $meiliFilters, array('id:desc'), $page, $perPage, array('channel' => 'admin_dist_commission', 'filter_summary' => implode(' AND ', $meiliFilters)));
+    if ($meiliRes['ok']) {
+        $total = intval($meiliRes['total']);
+        $totalPage = max(1, (int)ceil($total / $perPage));
+        if ($page > $totalPage) {
+            $page = $totalPage;
+            $meiliRes = meili_generic_search_ids(meili_config_read(), 'dist_commission', $kw, $meiliFilters, array('id:desc'), $page, $perPage, array('channel' => 'admin_dist_commission', 'filter_summary' => implode(' AND ', $meiliFilters)));
+            if ($meiliRes['ok']) {
+                $total = intval($meiliRes['total']);
+                $totalPage = max(1, (int)ceil($total / $perPage));
+            }
+        }
+        $rows = meili_hydrate_rows_by_ids($meiliRes['ids'], 'c.*,m.username AS uname,b.username AS bname', 'sea_dist_commission c LEFT JOIN sea_member m ON m.id=c.uid LEFT JOIN sea_member b ON b.id=c.buyer_uid', 'c.id');
+        $meiliUsed = true;
+    }
+}
+if (!$meiliUsed) {
+    $row = $dsql->GetOne("SELECT COUNT(*) AS dd,SUM(c.amount) AS s FROM sea_dist_commission c LEFT JOIN sea_member m ON m.id=c.uid WHERE {$where}");
+    if (is_array($row)) {
+        $total = intval($row['dd']);
+        $sum = floatval($row['s']);
+    }
+    $totalPage = max(1, (int)ceil($total / $perPage));
+    $page = min($page, $totalPage);
+    $offset = ($page - 1) * $perPage;
+    $dsql->SetQuery("SELECT c.*,m.username AS uname,b.username AS bname FROM sea_dist_commission c
+        LEFT JOIN sea_member m ON m.id=c.uid LEFT JOIN sea_member b ON b.id=c.buyer_uid
+        WHERE {$where} ORDER BY c.id DESC LIMIT {$offset},{$perPage}");
+    $dsql->Execute('dist_comms');
+    while ($r = $dsql->GetArray('dist_comms')) {
+        $rows[] = $r;
+    }
 }
 
 $baseQuery = array();

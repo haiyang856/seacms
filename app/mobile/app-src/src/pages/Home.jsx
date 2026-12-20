@@ -153,7 +153,7 @@ export default function Home() {
                 [hero.year, hero.area, hero.note].filter(Boolean).join(' · ') ||
                 hero.name}
             </p>
-            <button type="button" className="hero__play" onClick={() => navigate(`/detail/${hero.id}`)}>
+            <button type="button" className="hero__play" data-video-id={hero.id} data-return-token="home-hero" onClick={() => navigate(`/detail/${hero.id}`)}>
               <PlayIcon size={12} />
               立即观看
             </button>
@@ -189,7 +189,7 @@ export default function Home() {
         {feedItems.length ? (
           <div className="grid grid--3">
             {feedItems.map((item) => (
-              <PosterCard key={item.id} video={item} />
+              <PosterCard key={item.id} video={item} returnToken={`home-feed-${item.id}`} />
             ))}
           </div>
         ) : null}
@@ -204,6 +204,7 @@ export default function Home() {
                 key={item.id}
                 video={item}
                 variant="shelf"
+                returnToken={`home-history-${item.id}`}
                 showSub={false}
                 badge={historyLabel(item)}
                 progress={historyProgress(item)}
@@ -221,7 +222,7 @@ export default function Home() {
         ) : (
           <div className="grid grid--3">
             {newList.slice(0, 9).map((item) => (
-              <PosterCard key={item.id} video={item} />
+              <PosterCard key={item.id} video={item} returnToken={`home-new-${item.id}`} />
             ))}
           </div>
         )}
@@ -258,6 +259,8 @@ export default function Home() {
                 key={item.id}
                 type="button"
                 className="rank-shelf__item"
+                data-video-id={item.id}
+                data-return-token={`home-rank-${item.id}`}
                 onClick={() => navigate(`/detail/${item.id}`)}
               >
                 <span className="rank-shelf__no">{index + 1}</span>

@@ -106,9 +106,12 @@ class MemberClass_Template extends MainClass_Template
         foreach ($this->pageInfo as $k => $v) {
             $content = str_replace('{member:' . $k . '}', $v, $content);
         }
+        // Logout form token is available in every member template.
+        $content = str_replace('{member:csrf_logout}', sea_form_csrf_field('logout'), $content);
         //普通变量
         foreach ($this->tplVars as $k => $v) {
-            $content = str_replace('{member:' . $k . '}', $v, $content);
+            $safeVal = str_replace(array('{', '}'), array('&#123;', '&#125;'), (string)$v);
+            $content = str_replace('{member:' . $k . '}', $safeVal, $content);
         }
         //清理未解析的用户中心标签（如空值）
         $content = preg_replace('/\{member:[a-zA-Z0-9_\-]+\}/is', '', $content);
@@ -152,7 +155,8 @@ class MemberClass_Template extends MainClass_Template
                     $item = $tpl;
                     if (is_array($row)) {
                         foreach ($row as $fk => $fv) {
-                            $item = str_replace('[' . $name . ':' . $fk . ']', $fv, $item);
+                            $safeVal = str_replace(array('{', '}'), array('&#123;', '&#125;'), (string)$fv);
+                            $item = str_replace('[' . $name . ':' . $fk . ']', $safeVal, $item);
                         }
                     }
                     //清理未提供的字段

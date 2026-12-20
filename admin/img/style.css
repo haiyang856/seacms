@@ -300,6 +300,9 @@ body input[value^="执"],
 body input[value^="采"],
 body input[value^="搜"],
 body input[value^="查"],
+body input[value="审核留言"],
+body input[value="审核评论"],
+body input[value="标记处理"],
 body input[value^="上"],
 body input[value^="刷"],
 body input[value^="绑"],
@@ -322,6 +325,29 @@ body input[value*="导入"]{
 	--btn-fg:#FFFFFF;
 	--btn-bd:#1A73E8;
 	--btn-bd-h:#1667D1;
+}
+
+/* 评论列表行内操作：与“编辑 / 举报明细”一致的文字样式 */
+body button.comment-action-btn{
+	margin:0 4px;
+	padding:0;
+	border:0;
+	border-radius:0;
+	background:transparent none;
+	color:#3F628C;
+	font-size:13px;
+	line-height:22px;
+	box-shadow:none;
+	vertical-align:baseline;
+}
+body button.comment-action-btn:hover,
+body button.comment-action-btn:focus,
+body button.comment-action-btn:active{
+	border:0;
+	background:transparent none;
+	color:#1A73E8;
+	box-shadow:none;
+	text-decoration:underline;
 }
 
 /* 成功：审核通过 / 还原 / 恢复 / 启用 */
@@ -501,5 +527,15 @@ body input.layui-btn-warm{
 	--btn-fg:#FFFFFF;
 	--btn-bd:#B45309;
 	--btn-bd-h:#92400E;
+}
+
+/* 显式主操作按钮：使用全站统一主按钮蓝色 */
+body input.btn-primary[type="submit"]{
+	--btn-bg:#1A73E8;
+	--btn-bg-h:#1667D1;
+	--btn-bg-a:#1357B0;
+	--btn-fg:#FFFFFF;
+	--btn-bd:#1A73E8;
+	--btn-bd-h:#1667D1;
 }
 

@@ -42,12 +42,11 @@ if (!function_exists('code_is_channel')) {
 if (!function_exists('code_client_ip')) {
     function code_client_ip()
     {
-        if (function_exists('GetIP')) {
-            $ip = GetIP();
-        } else {
-            $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
+        $ip = function_exists('GetIP') ? GetIP() : (isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '');
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+            $ip = '0.0.0.0';
         }
-        return substr(preg_replace('/[^0-9a-fA-F\.\:]/', '', (string)$ip), 0, 16);
+        return substr($ip, 0, 45);
     }
 }
 

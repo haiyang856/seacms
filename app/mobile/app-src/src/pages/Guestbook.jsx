@@ -4,6 +4,7 @@ import { apiGet, apiPost } from '../api/client'
 import { useRemote } from '../api/hooks'
 import LoadState from '../components/LoadState'
 import { BackIcon } from '../components/Icons'
+import { stripHtml, splitAdminReply } from '../utils/format'
 
 function formatTime(ts) {
   const value = Number(ts)
@@ -88,15 +89,24 @@ export default function Guestbook() {
 
       <section className="section gbook-list">
         <LoadState loading={loading} error={error} empty={!list.length} emptyText="还没有留言，来抢沙发吧" onRetry={reload}>
-          {list.map((item) => (
-            <article className="gbook-item" key={item.id}>
-              <div className="gbook-item__head">
-                <strong>{item.uname || '匿名'}</strong>
-                <span>{formatTime(item.dtime || item.posttime)}</span>
-              </div>
-              <p>{item.msg}</p>
-            </article>
-          ))}
+          {list.map((item) => {
+            const { content, replies } = splitAdminReply(item.msg)
+            return (
+              <article className="gbook-item" key={item.id}>
+                <div className="gbook-item__head">
+                  <strong>{item.uname || '匿名'}</strong>
+                  <span>{formatTime(item.dtime || item.posttime)}</span>
+                </div>
+                <p>{stripHtml(content)}</p>
+                {replies.map((text, index) => (
+                  <div className="admin-reply" key={index}>
+                    <strong>管理员回复</strong>
+                    <p>{text}</p>
+                  </div>
+                ))}
+              </article>
+            )
+          })}
         </LoadState>
       </section>
     </div>

@@ -552,3 +552,54 @@ $(function(){
 	MyTheme.Other.Player();
 	MyTheme.Other.Close();
 });
+
+// 播放器页面级全屏：扩展播放器容器铺满视口，避免 iframe 内系统原生全屏接管视频并丢失弹幕层。
+window.seaPlayerSetFullscreen = function(open) {
+	var box = document.querySelector('.myui-player__box.player-fixed') || document.querySelector('.myui-player__box');
+	if (!box) return;
+	open = !!open;
+	if (open) {
+		box.classList.remove('fixed', 'fadeInDown');
+		box.classList.add('sea-player-fullscreen');
+		document.body.classList.add('sea-player-fullscreen-lock');
+	} else {
+		box.classList.remove('sea-player-fullscreen');
+		document.body.classList.remove('sea-player-fullscreen-lock');
+	}
+	var iframe = document.getElementById('cciframe');
+	try {
+		if (iframe && iframe.contentWindow && typeof iframe.contentWindow.seaPlayerFullscreenState === 'function') {
+			iframe.contentWindow.seaPlayerFullscreenState(open);
+		}
+	} catch (e) { /* 跨域或播放器尚未就绪时忽略 */ }
+};
+document.addEventListener('keydown', function(event) {
+	if (event.key !== 'Escape') return;
+	if (!document.querySelector('.myui-player__box.sea-player-fullscreen')) return;
+	event.preventDefault();
+	event.stopPropagation();
+	window.seaPlayerSetFullscreen(false);
+}, true);
+
+// 控制栏切集是整页导航：仅消费一次标记，在新播放页 iframe 就绪后恢复全屏。
+(function restoreEpisodeFullscreen() {
+	var key = 'sea_web_keep_fullscreen';
+	var keep = false;
+	try {
+		keep = window.sessionStorage.getItem(key) === '1';
+		window.sessionStorage.removeItem(key);
+	} catch (e) { return; }
+	if (!keep) return;
+	function restore() {
+		var iframe = document.getElementById('cciframe');
+		if (!iframe) return false;
+		window.seaPlayerSetFullscreen(true);
+		return true;
+	}
+	$(function() {
+		var iframe = document.getElementById('cciframe');
+		if (iframe) iframe.addEventListener('load', restore, { once: true });
+		restore();
+		setTimeout(restore, 300);
+	});
+})();

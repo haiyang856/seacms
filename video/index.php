@@ -1,6 +1,4 @@
 <?php 
-session_start();
-header('X-Frame-Options: ALLOWALL');
 require_once(dirname(__FILE__)."/../include/common.php");
 //前置跳转start
 $cs=$_SERVER["REQUEST_URI"];
@@ -8,6 +6,7 @@ if($GLOBALS['cfg_mskin']==3 AND $GLOBALS['isMobile']==1){header("location:$cfg_m
 if($GLOBALS['cfg_mskin']==4 AND $GLOBALS['isMobile']==1){header("location:$cfg_mhost");}
 //前置跳转end
 require_once(sea_INC."/main.class.php");
+require_once(sea_INC."/player_rules.php");
 
 if($GLOBALS['cfg_runmode']==2||$GLOBALS['cfg_paramset']==0){
 	$paras=str_replace(getfileSuffix(),'',$_SERVER['QUERY_STRING']);
@@ -47,20 +46,71 @@ if($vid==0){
 	require(dirname(__FILE__)."/../data/config.plus.inc.php"); 
 	//网站改版
     if($PLUS["JmpVideo"]['off']){$pID=$PLUS["JmpVideo"]['data'][$vid];if($pID){$vid=$pID;}}
-if($GLOBALS['cfg_runmode']==1) {$action=isset($_GET['action']) ? $_GET['action'] : '';}
+if($GLOBALS['cfg_runmode']==1) {$action=isset($_POST['action']) ? $_POST['action'] : (isset($_GET['action']) ? $_GET['action'] : '');}
 $uid=isset($_SESSION['sea_user_id']) ? $_SESSION['sea_user_id'] : 0;
 $uid = intval($uid);
 if($action=="pay")
 {
 	if(empty($_SESSION['sea_user_id'])){showMsg("请先登录","../member/login.php"); exit();}
 	$from2 = isset($_REQUEST['from2']) && is_numeric($_REQUEST['from2']) ? intval($_REQUEST['from2']) : intval($from);
-	$turl= $_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'];
-	$turl= str_replace('&action=pay&from2='.$from2,'',$turl);
-	$turl= str_replace('&action=pay','',$turl);
-	$turl= "//".$turl;
+	if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
+		$back = 'javascript:history.back()';
+		$confirmAction = htmlspecialchars((string)($_SERVER['REQUEST_URI'] ?? ''), ENT_QUOTES, 'UTF-8');
+		if ($confirmAction === '') $confirmAction = 'index.php?action=pay&amp;vid=' . intval($vid) . '&amp;from=' . intval($from);
+		header('Content-Type: text/html; charset=utf-8');
+		echo '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>确认购买</title></head><body style="font-family:sans-serif;max-width:520px;margin:60px auto;padding:0 20px">';
+		echo '<h2>确认使用积分购买本集？</h2><p>购买后将获得本集观看权限。原链接不会直接扣款，请确认后提交。</p>';
+		echo '<form method="post" action="' . $confirmAction . '">';
+		echo sea_form_csrf_field('video_buy');
+		echo '<input type="hidden" name="action" value="pay"><input type="hidden" name="vid" value="' . intval($vid) . '"><input type="hidden" name="from2" value="' . intval($from2) . '">';
+		echo '<button type="submit" style="padding:10px 22px">确认购买</button> <a href="' . htmlspecialchars($back, ENT_QUOTES) . '">返回</a></form></body></html>';
+		exit;
+	}
+	if (!sea_form_csrf_check('video_buy')) {
+		http_response_code(403);
+		exit('购买请求已过期或来源无效，请返回播放页刷新后重试');
+	}
+	$__payUri = (string)($_SERVER['REQUEST_URI'] ?? '');
+	$__payPath = parse_url($__payUri, PHP_URL_PATH);
+	$__payPath = is_string($__payPath) ? preg_replace('/[\x00-\x1F\x7F]/', '', $__payPath) : '';
+	if($__payPath === '' || $__payPath[0] !== '/' || strpos($__payPath, '//') === 0 || strpos($__payPath, '\\') !== false)
+	{
+		$__payPath = '/';
+	}
+	$__payQuery = parse_url($__payUri, PHP_URL_QUERY);
+	$__payKeep = array();
+	if(is_string($__payQuery) && $__payQuery !== '')
+	{
+		$__payQuery = preg_replace('/[\x00-\x1F\x7F]/', '', $__payQuery);
+		foreach(explode('&', $__payQuery) as $__seg)
+		{
+			if($__seg === '') continue;
+			$__pos = strpos($__seg, '=');
+			if($__pos === false)
+			{
+				$__k = rawurldecode($__seg);
+				if($__k === 'action' || $__k === 'from2') continue;
+				$__payKeep[] = rawurlencode($__k);
+			}else
+			{
+				$__k = rawurldecode(substr($__seg, 0, $__pos));
+				$__v = rawurldecode(substr($__seg, $__pos + 1));
+				if($__k === 'action' || $__k === 'from2') continue;
+				$__payKeep[] = rawurlencode($__k) . '=' . rawurlencode($__v);
+			}
+		}
+	}
+	$__payQueryStr = implode('&', $__payKeep);
+	$turl = $__payPath . ($__payQueryStr !== '' ? '?' . $__payQueryStr : '');
+	$turlJs = json_encode($turl, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+	if($turlJs === false)
+	{
+		$turlJs = '"/"';
+	}
+	unset($__payUri, $__payPath, $__payQuery, $__payKeep, $__payQueryStr, $__seg, $__pos, $__k, $__v);
 	$row7=$dsql->GetOne("Select v_money,tid from sea_data where v_id='$vid'");
 	$row7=is_array($row7)?$row7:array(); $vmoney=intval($row7['v_money'] ?? 0);
-	if($vmoney<=0 || getUserAuth(intval($row7['tid'] ?? 0),'pay')){echo "<script>alert('本集无需购买');top.location.href='".$turl."';</script>";exit;}
+	if($vmoney<=0 || getUserAuth(intval($row7['tid'] ?? 0),'pay')){echo "<script>alert('本集无需购买');top.location.href=".$turlJs.";</script>";exit;}
 	$chargeCount = 0;
 	$playRow = $dsql->GetOne("select body from sea_playdata where v_id=$vid");
 	$playGroups = explode('$$$', (string)($playRow['body'] ?? ''));
@@ -84,44 +134,48 @@ if($action=="pay")
 	}else{
 		foreach(explode(',',$vipRuleText) as $value){$index=intval($value)-1;if($index>=0) $chargeIndexes[]=$index;}
 	}
-	if(!in_array($from2,$chargeIndexes,true)){echo "<script>alert('本集无需购买');top.location.href='".$turl."';</script>";exit;}
-	$lockName='seacms_'.substr(hash('sha256','buyvideo:'.$uid.':'.$vid.':'.$from2),0,40);
-	$lockRow=$dsql->GetOne("select get_lock('$lockName',6) as locked");
-	if(!is_array($lockRow) || intval($lockRow['locked'])!==1){showMsg("订单正在处理，请稍后刷新","-1");exit;}
-	$row3 = $dsql->GetOne("Select * From sea_buy where vid=$vid and vfrom=$from2 and uid=$uid limit 1");
+	if(!in_array($from2,$chargeIndexes,true)){echo "<script>alert('本集无需购买');top.location.href=".$turlJs.";</script>";exit;}
+	$row3 = sea_db_get_one("SELECT id FROM sea_buy WHERE vid=? AND vfrom=? AND uid=? LIMIT 1", 'iii', [$vid, $from2, $uid]);
 	if(is_array($row3))
 	{
-		$dsql->GetOne("select release_lock('$lockName') as released");
-		echo "<script>alert('本集已购买，无需重复支付');top.location.href='".$turl."';</script>";exit;
+		echo "<script>alert('本集已购买，无需重复支付');top.location.href=".$turlJs.";</script>";exit;
 	}
-	$row6=$dsql->GetOne("Select username,points from sea_member where id='$uid'");
+	$row6=sea_db_get_one("SELECT username,points FROM sea_member WHERE id=? LIMIT 1", 'i', [$uid]);
 	$row6=is_array($row6)?$row6:array();
-	if(intval($row6['points'] ?? 0)<$vmoney)
+	if(!is_array($row6) || intval($row6['points'] ?? 0)<$vmoney)
 	{
-		$dsql->GetOne("select release_lock('$lockName') as released");
 		showMsg("抱歉，".$cfg_pointsname."不足，系统将跳转至充值中心","../member/index.php",0,5000); exit();
 	}
-	$affected=intval($dsql->ExecuteNoneQuery2("Update sea_member set points=points-$vmoney where id=$uid and points>=$vmoney"));
-	if($affected===1)
-	{
-		$now=time();
-		$inserted=$dsql->ExecuteNoneQuery("insert into sea_buy(uid,vid,vfrom,vpaypoints,kptime) values('$uid','$vid','$from2','$vmoney','$now')");
-		if(!$inserted)
-		{
-			$dsql->ExecuteNoneQuery("update sea_member set points=points+$vmoney where id=$uid");
-			$dsql->GetOne("select release_lock('$lockName') as released");
-			showMsg("购买记录写入失败，已退回本次扣分，请稍后重试","-1");exit;
+	require_once(sea_ROOT . '/include/dist/bootstrap.php');
+	$distOrderNo = function_exists('dist_new_no') ? dist_new_no('V') : ('V' . date('YmdHis') . $uid . random_int(1000, 9999));
+	try {
+		sea_db_tx_begin();
+		sea_db_execute("INSERT INTO sea_buy(uid,vid,vfrom,vpaypoints,kptime) VALUES(?,?,?,?,?)", 'iiiii', [$uid, $vid, $from2, $vmoney, time()]);
+		$debit = sea_db_execute("UPDATE sea_member SET points=points-? WHERE id=? AND points>=?", 'iii', [$vmoney, $uid, $vmoney]);
+		if ($debit['affected_rows'] !== 1) throw new RuntimeException('insufficient_points');
+		sea_db_tx_commit();
+	} catch (Throwable $e) {
+		sea_db_tx_rollback();
+		if (sea_db_is_duplicate($e)) {
+			echo "<script>alert('本集已购买，无需重复支付');top.location.href=".$turlJs.";</script>";exit;
 		}
-		// 三级分销：视频消费计佣（T0 生成待结算佣金）
-		require_once(sea_ROOT . '/include/dist/bootstrap.php');
-		dist_commission_on_consume($uid, intval($vmoney), 1, intval($vid), dist_new_no('V'));
-		dist_try_activate($uid);
-		$dsql->GetOne("select release_lock('$lockName') as released");
-		echo "<script>alert('购买成功');top.location.href='".$turl."';</script>";
-		exit;
+		error_log('[WEB BUY] uid=' . $uid . ' vid=' . $vid . ' err=' . intval($e->getCode()));
+		$message = $e->getMessage() === 'insufficient_points'
+			? "抱歉，".$cfg_pointsname."不足或账户状态已变化，请刷新后重试"
+			: "购买未完成，未扣除积分，请稍后重试";
+		showMsg($message,"-1");exit;
 	}
-	$dsql->GetOne("select release_lock('$lockName') as released");
-	showMsg("抱歉，".$cfg_pointsname."不足或账户状态已变化，请刷新后重试","../member/index.php",0,5000); exit();
+	// 分销在购买事务提交后执行，使用稳定单号保证重试幂等。
+	if (function_exists('dist_commission_on_consume')) {
+		try {
+			dist_commission_on_consume($uid, intval($vmoney), 1, intval($vid), $distOrderNo);
+			dist_try_activate($uid);
+		} catch (Throwable $e) {
+			error_log('[WEB BUY DIST] uid=' . $uid . ' vid=' . $vid . ' err=' . intval($e->getCode()));
+		}
+	}
+	echo "<script>alert('购买成功');top.location.href=".$turlJs.";</script>";
+	exit;
 }
 
 echoPlay($vid);
@@ -130,9 +184,10 @@ function echoPlay($vId)
 {
 	global $dsql,$cfg_isalertwin,$cfg_ismakeplay,$cfg_iscache,$mainClassObj,$cfg_playaddr_enc,$id,$from,$t1,$cfg_runmode,$cfg_user,$cfg_pointsname,$payid,$cfg_cmspath,$cfg_isfromsort;
 	
-	$row=$dsql->GetOne("Select d.*,p.body as v_playdata,p.body1 as v_downdata,c.body as v_content From `sea_data` d left join `sea_playdata` p on p.v_id=d.v_id left join `sea_content` c on c.v_id=d.v_id where d.v_id='$vId'");
-	if(!is_array($row)){ShowMsg("该内容已被删除或者隐藏","../index.php",0,10000);exit();}
-	$vType=$row['tid'];
+	// 轻量查询：命中 Redis 页面缓存时避免读取播放地址与正文大字段
+	$lightRow=$dsql->GetOne("Select v_id,tid,v_name,v_recycled,v_psd,v_money,v_vip,v_extratype,v_score,v_scorenum,v_digg,v_tread,v_dayhit,v_weekhit,v_monthhit From `sea_data` where v_id='$vId'");
+	if(!is_array($lightRow)){ShowMsg("该内容已被删除或者隐藏","../index.php",0,10000);exit();}
+	$vType=$lightRow['tid'];
 	
 	$playTemFileName=getPlayTemplateOnCache($vType);
 	$playTemFileName=empty($playTemFileName) ? "play.html" : $playTemFileName;
@@ -140,16 +195,113 @@ function echoPlay($vId)
 	if($GLOBALS['cfg_mskin']!=0 AND $GLOBALS['cfg_mskin']!=3 AND $GLOBALS['cfg_mskin']!=4  AND $GLOBALS['isMobile']==1)
 	{$playTemplatePath = "/templets/".$GLOBALS['cfg_df_mstyle']."/".$GLOBALS['cfg_df_html']."/".$playTemFileName;}
 	
-	
+	if (strpos(" ,".getHideTypeIDS().",",",".$vType.",")>0){ShowMsg("该内容已被删除或者隐藏","../index.php",0,10000);exit();}
+	if ($lightRow['v_recycled']==1){ShowMsg("该内容已被删除或者隐藏","../index.php",0,10000);exit();};
+	$uid=isset($_SESSION['sea_user_id']) ? $_SESSION['sea_user_id'] : 0;
+
+	// 会员权限校验：开启会员权限时先校验播放权限，若本片存在 VIP/付费集数则跳过缓存
+	$guestPlayAllowed = true;
+	if ($cfg_user == 1) {
+		if (!getUserAuth($vType, "play")){ShowMsg("您当前的会员级别没有权限浏览此内容！","../member/index.php",0,20000);exit();}
+		if (!empty($lightRow['v_vip'])) { $guestPlayAllowed = false; }
+	}
+	// 仅缓存游客、无播放密码、无付费、无会员限制且未命中屏蔽规则的安全场景；
+	// 登录态、密码、VIP/购买与屏蔽规则一律动态渲染，避免串页与权限绕过。
+	$redisCacheActive = function_exists('redis_opt_guest_page_cache_allowed') && redis_opt_guest_page_cache_allowed() && $guestPlayAllowed && intval($uid) === 0 && empty($lightRow['v_psd']) && intval($lightRow['v_money']) <= 0;
+	if ($redisCacheActive) {
+		require(dirname(__FILE__)."/../data/config.plus.inc.php");
+		$hideHit = false;
+		if (!empty($PLUS["HideVideo"]['off']) && in_array($vId, (array)$PLUS["HideVideo"]['data'])) { $hideHit = true; }
+		if (!empty($PLUS["HideName"]['off']) && !empty($PLUS["HideName"]['data'][0]) && preg_match("{".implode("|", (array)$PLUS["HideName"]['data'])."}i", $lightRow['v_name'])) { $hideHit = true; }
+		if (!empty($PLUS["HideType"]['off']) && $GLOBALS['isMobile']==false && !empty($PLUS["HideType"]['data'][0]) && in_array($vType, (array)$PLUS["HideType"]['data'])) { $hideHit = true; }
+		if ($hideHit) { $redisCacheActive = false; }
+	}
+	$redisCacheKey = '';
+	$redisCacheHit = false;
+	$content = '';
+	if ($redisCacheActive) {
+		$videosVersion = function_exists('redis_opt_version') ? redis_opt_version('videos') : '1';
+		$tplMtime = @filemtime(sea_ROOT.$playTemplatePath);
+		$sig = serialize(array(
+			'vid' => intval($vId),
+			'line' => intval($id),
+			'episode' => intval($from),
+			'tid' => intval($vType),
+			'extratype' => (string)$lightRow['v_extratype'],
+			'mskin' => isset($GLOBALS['cfg_mskin']) ? $GLOBALS['cfg_mskin'] : '',
+			'mobile' => isset($GLOBALS['isMobile']) ? $GLOBALS['isMobile'] : '',
+			'style' => isset($GLOBALS['cfg_df_style']) ? $GLOBALS['cfg_df_style'] : '',
+			'mstyle' => isset($GLOBALS['cfg_df_mstyle']) ? $GLOBALS['cfg_df_mstyle'] : '',
+			'html' => isset($GLOBALS['cfg_df_html']) ? $GLOBALS['cfg_df_html'] : '',
+			'basehost' => isset($GLOBALS['cfg_basehost']) ? $GLOBALS['cfg_basehost'] : '',
+			'webname' => isset($GLOBALS['cfg_webname']) ? $GLOBALS['cfg_webname'] : '',
+			'cmspath' => isset($GLOBALS['cfg_cmspath']) ? $GLOBALS['cfg_cmspath'] : '',
+			'runmode' => isset($GLOBALS['cfg_runmode']) ? $GLOBALS['cfg_runmode'] : '',
+			'isfromsort' => isset($GLOBALS['cfg_isfromsort']) ? $GLOBALS['cfg_isfromsort'] : '',
+			'playaddr_enc' => isset($GLOBALS['cfg_playaddr_enc']) ? $GLOBALS['cfg_playaddr_enc'] : '',
+			'plus_mtime' => @filemtime(sea_DATA . '/config.plus.inc.php') ?: 0,
+			'player_js_mtime' => @filemtime(sea_ROOT . '/js/play.js') ?: 0,
+			'publisharea_mtime' => @filemtime(sea_DATA . '/admin/publisharea.txt') ?: 0,
+			'publishyear_mtime' => @filemtime(sea_DATA . '/admin/publishyear.txt') ?: 0,
+			'tpl' => (string)$playTemplatePath,
+			'tplmtime' => $tplMtime === false ? 0 : intval($tplMtime),
+			'ver' => (string)$videosVersion,
+		));
+		$redisCacheKey = 'play:video:v' . $videosVersion . ':' . intval($vId) . '-' . intval($id) . '-' . intval($from) . ':' . md5($sig);
+		$cached = function_exists('redis_opt_cache_get') ? redis_opt_cache_get($redisCacheKey, $redisCacheFound) : null;
+		if (!empty($redisCacheFound) && is_string($cached) && $cached !== '') {
+			$content = $cached;
+			$redisCacheHit = true;
+		}
+	}
+	$redisTtl = function_exists('redis_opt_list_ttl') ? redis_opt_list_ttl() : 300;
+	$lockKey = '';
+	$lockToken = null;
+	if (!$redisCacheHit && $redisCacheActive && $redisCacheKey !== '') {
+		$lockKey = $redisCacheKey;
+		$lockToken = function_exists('redis_opt_stampede_lock') ? redis_opt_stampede_lock($lockKey, 5) : true;
+		if ($lockToken === false) {
+			usleep(60000);
+			$cached = function_exists('redis_opt_cache_get') ? redis_opt_cache_get($lockKey, $redisCacheFound) : null;
+			if (!empty($redisCacheFound) && is_string($cached) && $cached !== '') {
+				$content = $cached;
+				$redisCacheHit = true;
+			}
+			$lockToken = null;
+		}
+	}
+	$dynScore = '<!--SEA_CACHE_DYN_SCORE-->';
+	$dynScorenum = '<!--SEA_CACHE_DYN_SCORENUM-->';
+	$dynScorenumer = '<!--SEA_CACHE_DYN_SCORENUMER-->';
+	$dynDiggnum = '<!--SEA_CACHE_DYN_DIGGNUM-->';
+	$dynTreadnum = '<!--SEA_CACHE_DYN_TREADNUM-->';
+	$dynDayhit = '<!--SEA_CACHE_DYN_DAYHIT-->';
+	$dynWeekhit = '<!--SEA_CACHE_DYN_WEEKHIT-->';
+	$dynMonthhit = '<!--SEA_CACHE_DYN_MONTHHIT-->';
+	$dynPlnum = '<!--SEA_CACHE_DYN_PLNUM-->';
+	$dynScnum = '<!--SEA_CACHE_DYN_SCNUM-->';
+
+	if (!$redisCacheHit) {
+	$row=$dsql->GetOne("Select d.*,p.body as v_playdata,p.body1 as v_downdata,c.body as v_content From `sea_data` d left join `sea_playdata` p on p.v_id=d.v_id left join `sea_content` c on c.v_id=d.v_id where d.v_id='$vId'");
+	if(!is_array($row)){ShowMsg("该内容已被删除或者隐藏","../index.php",0,10000);exit();}
 	$vtag=$row['v_name'];
 	$vmoney=$row['v_money'];
 	if($vmoney=="" OR empty($vmoney)){$vmoney=0;}
 	$vtry=$row['v_try'];
 	$vExtraType = $row['v_extratype'];
-	$uid=isset($_SESSION['sea_user_id']) ? $_SESSION['sea_user_id'] : 0;
-	if (strpos(" ,".getHideTypeIDS().",",",".$vType.",")>0){ShowMsg("该内容已被删除或者隐藏","../index.php",0,10000);exit();}
-	if ($row['v_recycled']==1){ShowMsg("该内容已被删除或者隐藏","../index.php",0,10000);exit();};
+	$webPartName=getPartName2($row['v_playdata'],$id,$from);
+	$webOriginalFrom=isset($webPartName[3]) ? (string)$webPartName[3] : '';
+	$webPlayerRules=player_rules_load(true);
+	$webFinalFrom=$webOriginalFrom;
+	if($webPlayerRules['force']!=='no' && !player_rules_is_excluded($webOriginalFrom,$webPlayerRules['excluded']))
+	{
+		$webFinalFrom=$webPlayerRules['force'];
+	}
+	// 所有播放来源都执行单集播放密码与购买拦截；
+	// 试看与自动连播仅最终使用海洋 ARTPlayer(dm) 时支持。
+	$webIsArtPlayer=$webFinalFrom==='dm';
 	$vipstop='';
+	$viparr=array();
 	if ($cfg_user == 1){
 		
 		$rowvip=$dsql->GetOne("SELECT v_vip FROM sea_data where v_id=".$vId);
@@ -189,7 +341,8 @@ function echoPlay($vId)
 		
         if(!getUserAuth($vType, "play")){ShowMsg("您当前的会员级别没有权限浏览此内容！","../member/index.php",0,20000);exit();}
 		//if(in_array($from,$viparr) AND empty($_SESSION['sea_user_id'])){showMsg("请先登录","../member/login.php"); exit();}	
-		if(in_array($from,$viparr) AND $vtry==0 AND !getUserAuth($vType, "pay"))
+		$webTrialAllowed=$webIsArtPlayer && intval($vtry)>0;
+		if(in_array($from,$viparr) AND !$webTrialAllowed AND !getUserAuth($vType, "pay"))
 		{
 			$row2=$dsql->GetOne("Select * from sea_buy where vid='$vId' and vfrom=$from and uid='$uid'");
 			if(!is_array($row2))
@@ -198,14 +351,6 @@ function echoPlay($vId)
 			}
 		}
 	}
-	
-	//获取评论数
-	$PLnumSQL=$dsql->getOne("select count(id) as dd from sea_comment where v_id=".$vId);
-	$vPLnum=$PLnumSQL['dd'];
-
-	//获取收藏数
-	$SCnumSQL=$dsql->getOne("select count(id) as dd from sea_favorite where vid=".$vId);
-	$vSCnum=$SCnumSQL['dd'];
 	
 	$typeText = getTypeText($vType);
 	$contentLink = getContentLink($vType,$vId,"",date('Y-n',$row['v_addtime']),$row['v_enname']);
@@ -230,8 +375,8 @@ function echoPlay($vId)
 	$content=str_replace("{playpage:name}",$row['v_name'],$content);
 	$content=str_replace("{playpage:url}",$GLOBALS['cfg_basehost'].$contentLink2,$content);
 	$content=str_replace("{playpage:link}",$contentLink,$content);
-	$content=str_replace("{playpage:plnum}",$vPLnum,$content);
-	$content=str_replace("{playpage:scnum}",$vSCnum,$content);
+	$content=str_replace("{playpage:plnum}",$dynPlnum,$content);
+	$content=str_replace("{playpage:scnum}",$dynScnum,$content);
 	
 	
 	//如果开启播放来源排序，获取第一排序的播放组地址
@@ -279,18 +424,17 @@ function echoPlay($vId)
 	$content=str_replace("{playpage:note}",$row['v_note'],$content);
 	$content=str_replace("{playpage:longtxt}",$row['v_longtxt'],$content);
 	$content=str_replace("{playpage:typeid}",$row['tid'],$content); 
-	$content=str_replace("{playpage:diggnum}",$row['v_digg'],$content);
-	$content=str_replace("{playpage:treadnum}",$row['v_tread'],$content);
-	$score=$row['v_scorenum']>0?number_format($row['v_score']/$row['v_scorenum'],1):'0.0';
-	$content=str_replace("{playpage:score}",$score,$content);
-	$content=str_replace("{playpage:scorenum}",$row['v_score'],$content);
-	$content=str_replace("{playpage:scorenumer}",$row['v_scorenum'],$content);
+	$content=str_replace("{playpage:diggnum}",$dynDiggnum,$content);
+	$content=str_replace("{playpage:treadnum}",$dynTreadnum,$content);
+	$content=str_replace("{playpage:score}",$dynScore,$content);
+	$content=str_replace("{playpage:scorenum}",$dynScorenum,$content);
+	$content=str_replace("{playpage:scorenumer}",$dynScorenumer,$content);
 	$content=str_replace("{playpage:nolinkkeywords}",$row['v_tags'],$content);
 	$content=str_replace("{playpage:nolinkjqtype}",$row['v_jq'],$content);
 	$content=str_replace("{playpage:money}",$row['v_money'],$content);
-	$content=str_replace("{playpage:dayhit}",$row['v_dayhit'],$content);
-	$content=str_replace("{playpage:weekhit}",$row['v_weekhit'],$content);
-	$content=str_replace("{playpage:monthhit}",$row['v_monthhit'],$content);
+	$content=str_replace("{playpage:dayhit}",$dynDayhit,$content);
+	$content=str_replace("{playpage:weekhit}",$dynWeekhit,$content);
+	$content=str_replace("{playpage:monthhit}",$dynMonthhit,$content);
 	$content=str_replace("{playpage:nickname}",$row['v_nickname'],$content);
 	$content=str_replace("{playpage:reweek}",$row['v_reweek'],$content);
 	$content=str_replace("{playpage:vodlen}",$row['v_len'],$content);
@@ -478,7 +622,7 @@ $str=implode('$$$',$arr1); //最终地址
     }
 	//视频收费
 	elseif($vipstop=="yes"){ 
-		$viptips="<div class='x-showtips-txt'  style='position:absolute;top:50%;left:50%;width: 100%;transform:translate(-50%,-50%);text-align:center;background: #1a1b1b;padding: 20px;'><div class='x-tips-title' style='font-size:16px;font-weight:700;color:#fff';>抱歉，本片需要购买观看完整版</div><div class='x-tips-subTitle'   style='font-size: 12px;color: #ccc;margin-top: 4px;max-height: 17px';>开通VIP购买此片，可享受会员权限</div><div class='x-showtips-btn'   style='width: 100%;float: left;padding: 5px';><div class='x-btn x-btn-try'  style='border: 1px solid #ebba73;border-radius: 22.5px;box-sizing: border-box;width: 150pxposition: relative;margin-top: 14px;display: inline-block;padding: 0 12px; margin-right: 12px;color: #c8a764;background-image: linear-gradient(270deg,#1b1b1b 0,#000 99%)';><div class='x-btn-text' ><a style='display: inline-block;text-align: center;font-size: 13px;color: #ebba73;height: 32px;line-height: 36px; width: 100%;max-width: 100%;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;text-decoration:none'; href=//".$_SERVER['HTTP_HOST']."/video/?".$vId."-".$id."-".$from.getfileSuffix()."&action=pay&from2=".$from.">非会员".$vmoney."".$cfg_pointsname."购买</a></div></div><div class='x-btn x-btn-buy' style='border: 1px solid #ebba73;border-radius: 22.5px;box-sizing: border-box;width: 150px;position: relative;margin-top: 14px;display: inline-block;padding: 0 12px;background-image: linear-gradient(132deg,#e1b271 0,#fce5aa 100%)';><div class='x-btn-text x-btn-buy-text'><a  style='display: inline-block;text-align: center;font-size: 13px;color: #ebba73;height: 32px;line-height: 36px;width: 100%;max-width: 100%;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;font-size: 13px;font-size: 13px;font-weight: 700;color: #5b3301;text-decoration:none'; href='/member/index.php'>开通会员</a></div></div></div></div>";
+		$viptips="<div class='x-showtips-txt'  style='position:absolute;top:50%;left:50%;width: 100%;transform:translate(-50%,-50%);text-align:center;background: #1a1b1b;padding: 20px;'><div class='x-tips-title' style='font-size:16px;font-weight:700;color:#fff';>抱歉，本片需要购买观看完整版</div><div class='x-tips-subTitle'   style='font-size: 12px;color: #ccc;margin-top: 4px;max-height: 17px';>开通VIP购买此片，可享受会员权限</div><div class='x-showtips-btn'   style='width: 100%;float: left;padding: 5px';><div class='x-btn x-btn-try'  style='border: 1px solid #ebba73;border-radius: 22.5px;box-sizing: border-box;width: 150px;position: relative;margin-top: 14px;display: inline-block;padding: 0 12px; margin-right: 12px;color: #c8a764;background-image: linear-gradient(270deg,#1b1b1b 0,#000 99%)';><div class='x-btn-text' ><a style='display: inline-block;text-align: center;font-size: 13px;color: #ebba73;height: 32px;line-height: 36px; width: 100%;max-width: 100%;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;text-decoration:none'; href=//".$_SERVER['HTTP_HOST']."/video/?".$vId."-".$id."-".$from.getfileSuffix()."&action=pay&from2=".$from.">非会员".$vmoney."".$cfg_pointsname."购买</a></div></div><div class='x-btn x-btn-buy' style='border: 1px solid #ebba73;border-radius: 22.5px;box-sizing: border-box;width: 150px;position: relative;margin-top: 14px;display: inline-block;padding: 0 12px;background-image: linear-gradient(132deg,#e1b271 0,#fce5aa 100%)';><div class='x-btn-text x-btn-buy-text'><a  style='display: inline-block;text-align: center;font-size: 13px;color: #ebba73;height: 32px;line-height: 36px;width: 100%;max-width: 100%;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;font-size: 13px;font-size: 13px;font-weight: 700;color: #5b3301;text-decoration:none'; href='/member/index.php'>开通会员</a></div></div></div></div>";
 	
       	$content = str_replace("{playpage:player}",$viptips,$content);					 
     }
@@ -583,20 +727,41 @@ if(!empty($password) AND !in_array($from,$viparr)){
 		unset($playPasswordQr, $playPasswordFallbackQr, $playPasswordFailed, $playPasswordVideoId, $playPasswordHtml);
 		}
 	else{
-		if($cfg_runmode==2) $content = str_replace("{playpage:player}","<iframe id='cciframe' scrolling='no' frameborder='0' allowfullscreen></iframe><script>var pn=pn;var forcejx1=forcejx;var forcejx2=\"no\";var forcejx3=forcejx;if(forcejx1!=forcejx2 && contains(unforcejxARR,pn)==false){pn=forcejx3;}else{pn=pn;}document.getElementById(\"cciframe\").width = playerw;document.getElementById(\"cciframe\").height = playerh;document.getElementById(\"cciframe\").src = '{$playerurl}'+ pn + '.html';</script>",$content);
-		else $content = str_replace("{playpage:player}","<iframe id='cciframe' scrolling='no' frameborder='0' allowfullscreen></iframe><script>var pn=pn;var forcejx1=forcejx;var forcejx2=\"no\";var forcejx3=forcejx;if(forcejx1!=forcejx2 && contains(unforcejxARR,pn)==false){pn=forcejx3;}else{pn=pn;}document.getElementById(\"cciframe\").width = playerw;document.getElementById(\"cciframe\").height = playerh;document.getElementById(\"cciframe\").src = '{$playerurl}'+ pn + '.html';</script>",$content);
+		if($cfg_runmode==2) $content = str_replace("{playpage:player}","<iframe id='cciframe' scrolling='no' frameborder='0' allowfullscreen></iframe><script>var pn=pn;var forcejx1=forcejx;var forcejx2=\"no\";var forcejx3=forcejx;if(forcejx1!=forcejx2 && contains(unforcejxARR,pn)==false){pn=forcejx3;}else{pn=pn;}document.getElementById(\"cciframe\").width = playerw;document.getElementById(\"cciframe\").height = playerh;document.getElementById(\"cciframe\").src = '{$playerurl}'+ pn + '.html?v=20261217fullscreen1';</script>",$content);
+		else $content = str_replace("{playpage:player}","<iframe id='cciframe' scrolling='no' frameborder='0' allowfullscreen></iframe><script>var pn=pn;var forcejx1=forcejx;var forcejx2=\"no\";var forcejx3=forcejx;if(forcejx1!=forcejx2 && contains(unforcejxARR,pn)==false){pn=forcejx3;}else{pn=pn;}document.getElementById(\"cciframe\").width = playerw;document.getElementById(\"cciframe\").height = playerh;document.getElementById(\"cciframe\").src = '{$playerurl}'+ pn + '.html?v=20261217fullscreen1';</script>",$content);
 	}	
 	
 }
 else{
-	if($cfg_runmode==2) $content = str_replace("{playpage:player}","<iframe id='cciframe' scrolling='no' frameborder='0' allowfullscreen></iframe><script>var pn=pn;var forcejx1=forcejx;var forcejx2=\"no\";var forcejx3=forcejx;if(forcejx1!=forcejx2 && contains(unforcejxARR,pn)==false){pn=forcejx3;}else{pn=pn;}document.getElementById(\"cciframe\").width = playerw;document.getElementById(\"cciframe\").height = playerh;document.getElementById(\"cciframe\").src = '{$playerurl}'+ pn + '.html';</script>",$content);
-	else $content = str_replace("{playpage:player}","<iframe id='cciframe' scrolling='no' frameborder='0' allowfullscreen></iframe><script>var pn=pn;var forcejx1=forcejx;var forcejx2=\"no\";var forcejx3=forcejx;if(forcejx1!=forcejx2 && contains(unforcejxARR,pn)==false){pn=forcejx3;}else{pn=pn;}document.getElementById(\"cciframe\").width = playerw;document.getElementById(\"cciframe\").height = playerh;document.getElementById(\"cciframe\").src = '{$playerurl}'+ pn + '.html';</script>",$content);
+	if($cfg_runmode==2) $content = str_replace("{playpage:player}","<iframe id='cciframe' scrolling='no' frameborder='0' allowfullscreen></iframe><script>var pn=pn;var forcejx1=forcejx;var forcejx2=\"no\";var forcejx3=forcejx;if(forcejx1!=forcejx2 && contains(unforcejxARR,pn)==false){pn=forcejx3;}else{pn=pn;}document.getElementById(\"cciframe\").width = playerw;document.getElementById(\"cciframe\").height = playerh;document.getElementById(\"cciframe\").src = '{$playerurl}'+ pn + '.html?v=20261217fullscreen1';</script>",$content);
+	else $content = str_replace("{playpage:player}","<iframe id='cciframe' scrolling='no' frameborder='0' allowfullscreen></iframe><script>var pn=pn;var forcejx1=forcejx;var forcejx2=\"no\";var forcejx3=forcejx;if(forcejx1!=forcejx2 && contains(unforcejxARR,pn)==false){pn=forcejx3;}else{pn=pn;}document.getElementById(\"cciframe\").width = playerw;document.getElementById(\"cciframe\").height = playerh;document.getElementById(\"cciframe\").src = '{$playerurl}'+ pn + '.html?v=20261217fullscreen1';</script>",$content);
 }
 	}
 
 	$content=$mainClassObj->parseIf($content);
 	$content=$mainClassObj->parseGlobal($content);
 	$content=str_replace("{playpage:link}",$contentLink,$content);
+		if ($redisCacheActive && $redisCacheKey !== '' && strlen($content) <= 524288) {
+			if (function_exists('redis_opt_cache_set')) {
+				redis_opt_cache_set($redisCacheKey, $content, $redisTtl);
+			}
+		}
+		if (is_string($lockToken) && $lockToken !== '' && function_exists('redis_opt_stampede_unlock')) {
+			redis_opt_stampede_unlock($lockKey, $lockToken);
+		}
+	}
+	// 动态数据始终取最新值，命中缓存也不展示旧数据
+	$PLnumSQL=$dsql->getOne("select count(id) as dd from sea_comment where v_id=".$vId);
+	$vPLnum=is_array($PLnumSQL) && isset($PLnumSQL['dd']) ? intval($PLnumSQL['dd']) : 0;
+	$SCnumSQL=$dsql->getOne("select count(id) as dd from sea_favorite where vid=".$vId);
+	$vSCnum=is_array($SCnumSQL) && isset($SCnumSQL['dd']) ? intval($SCnumSQL['dd']) : 0;
+	$scorenum=sea_score_effective_num($lightRow['v_score'],$lightRow['v_scorenum']);
+	$score=sea_score_average($lightRow['v_score'],$lightRow['v_scorenum']);
+	$content=str_replace(
+		array($dynScore,$dynScorenum,$dynScorenumer,$dynDiggnum,$dynTreadnum,$dynDayhit,$dynWeekhit,$dynMonthhit,$dynPlnum,$dynScnum),
+		array($score,$lightRow['v_score'],$scorenum,$lightRow['v_digg'],$lightRow['v_tread'],$lightRow['v_dayhit'],$lightRow['v_weekhit'],$lightRow['v_monthhit'],$vPLnum,$vSCnum),
+		$content
+	);
 	$content=str_replace("{seacms:member}",front_member(),$content);
 	 echo str_replace("{seacms:runinfo}",getRunTime($t1),$content) ;
 }

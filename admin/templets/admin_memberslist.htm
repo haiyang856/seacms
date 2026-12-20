@@ -12,21 +12,77 @@
 <!--当前导航-->
 <script type="text/JavaScript">if(parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;会员&nbsp;&raquo;&nbsp;全部会员列表 ';</script>
 <?php
-	$whereStr=" ";
-    if ($ver !="" or !empty($ver)) {$whereStr=" where gid=$ver";}
-	$csqlStr="select count(*) as dd from sea_member " .$whereStr;
-    $row = $dsql->GetOne($csqlStr);
-    if(is_array($row)){
-        $TotalResult = $row['dd'];
-    }else{
-        $TotalResult = 0;
-    }
+	$kw = isset($_GET['kw']) ? trim(stripslashes((string)$_GET['kw'])) : '';
+	$suid = isset($_GET['suid']) ? trim((string)$_GET['suid']) : '';
+	$numPerPage=20;
+	$page = isset($page) ? intval($page) : 1;
+	if($page==0) $page=1;
+
+	$meiliUsed = false;
+	$rows = array();
+	if ($kw !== '') {
+		$meiliFilters = array();
+		if ($ver !== '') { $meiliFilters[] = meili_filter_eq('gid', intval($ver), true); }
+		if ($suid !== '') { $meiliFilters[] = meili_filter_eq('id', intval($suid), true); }
+		$meiliRes = meili_generic_search_ids(meili_config_read(), 'members', $kw, $meiliFilters, array('id:desc'), $page, $numPerPage, array('channel' => 'admin_member', 'filter_summary' => implode(' AND ', $meiliFilters)));
+		if ($meiliRes['ok']) {
+			$TotalResult = intval($meiliRes['total']);
+			$TotalPage = max(1, (int)ceil($TotalResult / $numPerPage));
+			if ($page > $TotalPage) {
+				$page = $TotalPage;
+				$meiliRes = meili_generic_search_ids(meili_config_read(), 'members', $kw, $meiliFilters, array('id:desc'), $page, $numPerPage, array('channel' => 'admin_member', 'filter_summary' => implode(' AND ', $meiliFilters)));
+				if ($meiliRes['ok']) {
+					$TotalResult = intval($meiliRes['total']);
+					$TotalPage = max(1, (int)ceil($TotalResult / $numPerPage));
+				}
+			}
+			if (!empty($meiliRes['ids'])) {
+				$hydrated = meili_hydrate_rows_by_ids($meiliRes['ids'], '*', 'sea_member', 'id');
+				foreach ($hydrated as $r) {
+					$rows[] = (object)$r;
+				}
+			}
+			$meiliUsed = true;
+		}
+	}
+	if (!$meiliUsed) {
+		$conds = array();
+		if ($ver != "") { $conds[] = "gid=".intval($ver); }
+		if ($kw !== '') { $conds[] = "username like '%".addslashes($kw)."%'"; }
+		if ($suid !== '') { $conds[] = "id=".intval($suid); }
+		$whereStr = count($conds) > 0 ? " where ".implode(' and ', $conds) : " ";
+		$csqlStr="select count(*) as dd from sea_member " .$whereStr;
+		$row = $dsql->GetOne($csqlStr);
+		if(is_array($row)){
+			$TotalResult = $row['dd'];
+		}else{
+			$TotalResult = 0;
+		}
+		$TotalPage = max(1, (int)ceil($TotalResult / $numPerPage));
+		if ($page>$TotalPage) $page=$TotalPage;
+		$limitstart = ($page-1) * $numPerPage;
+		if($limitstart<0) $limitstart=0;
+		$sql="select * from sea_member ".$whereStr." ORDER BY  id DESC limit $limitstart,$numPerPage";
+		$dsql->SetQuery($sql);
+		$dsql->Execute('al');
+		while($r=$dsql->GetObject('al')) {
+			$rows[] = $r;
+		}
+	}
 ?>
 <div class="r_main">
        
    
 			<div class="r_content">
 				<div class="r_content_1">
+                <form method="get" action="admin_memberslist.php" style="margin:8px 0;padding:8px 10px;background:#F9FBFD;border:1px solid #dbe6ee;">
+                  <label for="kw">用户名：</label>
+                  <input type="text" id="kw" name="kw" value="<?php echo htmlspecialchars($kw, ENT_QUOTES); ?>" placeholder="支持模糊搜索" style="width:200px;padding:4px 6px;">
+                  &nbsp;&nbsp;<label for="suid">UID：</label>
+                  <input type="text" id="suid" name="suid" value="<?php echo htmlspecialchars($suid, ENT_QUOTES); ?>" style="width:90px;padding:4px 6px;">
+                  &nbsp;&nbsp;<input type="submit" class="rb1" value="搜 索">
+                  &nbsp;<input type="button" class="rb1" value="重 置" onclick="location.href='admin_memberslist.php'">
+                </form>
                 <form action="admin_members.php?ac=delall2" method="post"  name="delform" id="delform" >
       <table class="tb_style" id="tb_search_members" width="100%" border="0" cellpadding="0" cellspacing="0" >
       <tr class="thead">
@@ -34,37 +90,26 @@
       </tr>
 
 <table width="100%" border="0" cellpadding="0" cellspacing="0"  class="tb_style" bgcolor="#f5fafe">
-<tr height="30" ><td class="td_border">&nbsp;&nbsp;&nbsp;&nbsp;</td><td class="td_border">UID</td><td class="td_border">用户名</td><td class="td_border">邮箱</td><td class="td_border">注册时间</td><td class="td_border">注册IP</td><td class="td_border">用户组</td><td class="td_border">用户积分</td><td class="td_border">会员状态</td><td class="td_border">操作</td></tr>
+<tr height="30" ><td class="td_border">&nbsp;&nbsp;&nbsp;&nbsp;</td><td class="td_border">UID</td><td class="td_border">用户名</td><td class="td_border">注册时间</td><td class="td_border">注册IP</td><td class="td_border">用户组</td><td class="td_border">用户积分</td><td class="td_border">会员状态</td><td class="td_border">互动禁言</td><td class="td_border">操作</td></tr>
 
 <?php
 include_once('../data/admin/smtp.php');
-$numPerPage=20;
-$page = isset($page) ? intval($page) : 1;
-if($page==0) $page=1;
-
-    $TotalPage = ceil($TotalResult/$numPerPage);
-    if ($page>$TotalPage) $page=$TotalPage;
-    $limitstart = ($page-1) * $numPerPage;
-    if($limitstart<0) $limitstart=0;
-	
-$sql="select * from sea_member ".$whereStr." ORDER BY  id DESC limit $limitstart,$numPerPage";
-	$dsql->SetQuery($sql);
-	$dsql->Execute('al');
-	while($row=$dsql->GetObject('al'))
+foreach ($rows as $row)
 	{
-	$rs = $dsql->GetOne("select gname from sea_member_group where gid = ".$row->gid);$rs=is_array($rs)?$rs:array(); 
+	$rs = $dsql->GetOne("select gname from sea_member_group where gid = ".$row->gid);$rs=is_array($rs)?$rs:array();
+	$memberMute = ci_mute_status(intval($row->id));
 ?>  
      <TR  bgcolor="#FFF" style="background-color:#FFF" onmouseover="style.backgroundColor='#E6F2FB'" onmouseout="style.backgroundColor='#FFF'" <?php if(isset($id) && $id==$row->id){?> class="editlast"<?php }?> name="topictr" id="topictr<?php echo $row->id;?>" >
       
 	   <td class="td_border" height="30" ><input class="checkbox" type="checkbox" value="<?php echo $row->id;?>" name="uidarray[]"></td>
             <td class="td_border" height="30" ><?php echo $row->id;?></td>
             <td class="td_border" height="30" ><?php echo $row->username;?></td>
-            <td class="td_border" height="30" ><?php echo $row->email; ?></td>
             <td class="td_border" height="30" ><?php echo $row->regtime > 0 ? date('Y-m-d', intval($row->regtime)) : '--';?></td>
             <td class="td_border" height="30" ><?php echo $row->regip;?></td>
             <td class="td_border" height="30" ><?php echo $rs['gname'];?> [<?php $vipEnd = intval($row->vipendtime); echo $vipEnd > 0 ? date('Y-m-d', $vipEnd) : '无限期';?>]</td>
             <td class="td_border" height="30" ><?php echo $row->points;?></td>
             <td class="td_border" height="30" ><?php echo ($row->state?'正常':'禁止');?></td>
+            <td class="td_border" height="30" ><?php if(!empty($memberMute['muted'])){ $until=intval($memberMute['until']); echo $until===0?'<font color="#b42318">永久禁言</font>':'<font color="#b54708">至 '.ci_e(date('Y-m-d H:i',$until)).'</font>'; }else{echo '<font color="#0a7d32">正常</font>';} ?></td>
             <td class="td_border" height="30" ><a href="admin_members.php?ac=edit&id=<?php echo $row->id;?>">编辑</a>&nbsp;<a href="sendsms.php?uid=<?php echo $row->id;?>">发短信</a>&nbsp;<a href="sendmail.php?smtprmail=<?php echo $row->email; ?>&username=<?php echo $row->username; ?>">发邮件</a>&nbsp;<a href="sendmsg.php?username=<?php echo $row->username; ?>">发消息</a>&nbsp;<a href="admin_members.php?ac=del2&id=<?php echo $row->id;?>" onclick="if(confirm('确定删除？操作不可恢复')){return true;}else{return false;}">删除</a></td>
 	  
 	  
@@ -81,10 +126,10 @@ $sql="select * from sea_member ".$whereStr." ORDER BY  id DESC limit $limitstart
                   
      </form>
 <tr bgcolor="#FFF" style="background-color:#FFF;">
-          <td height="30" colspan="11" class="td_border" >
+          <td height="30" colspan="10" class="td_border" >
             <div class="cuspages">
-			<?php $jumpurl='&ver='.$ver;?>
-              <div class="pages">页次：<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1<?php echo $jumpurl ?>">首页</a> <a href="?page=<?php echo ($page-1);?><?php echo $jumpurl ?>">上一页</a> <?php echo makePageNumber($page, 10, $TotalPage, "videolist");?> <a href="?page=<?php echo ($page+1);?><?php echo $jumpurl ?>">下一页</a> <a href="?page=<?php echo $TotalPage;?><?php echo $jumpurl ?>">尾页</a>&nbsp;&nbsp;跳转
+			<?php $jumpurl='&ver='.urlencode($ver).'&kw='.urlencode($kw).'&suid='.urlencode($suid);?>
+              <div class="pages">页<?php echo $page;?>/<?php echo $TotalPage;?> 数<?php echo $numPerPage;?>/<?php echo $TotalResult;?> <a href="?page=1<?php echo $jumpurl ?>">首页</a> <a href="?page=<?php echo ($page-1);?><?php echo $jumpurl ?>">上一页</a> <?php echo makePageNumber($page,3,$TotalPage, "videolist");?> <a href="?page=<?php echo ($page+1);?><?php echo $jumpurl ?>">下一页</a> <a href="?page=<?php echo $TotalPage;?><?php echo $jumpurl ?>">尾页</a>&nbsp;&nbsp;跳转
                 <input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>
                 &nbsp;&nbsp;
                 <input type="button" value="确 定" class="btn" onclick="location.href='?page='+ document.getElementById('skip').value +'&ver=<?php echo $ver;?>';"/>

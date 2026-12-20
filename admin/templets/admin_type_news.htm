@@ -55,7 +55,7 @@ $("#btn_delall").click(function(){
 function del(id){
 	if(confirm('您确定要删除选中的分类吗?'))
 			{
-			window.location='?action=del&id='+id;
+			window.location='?action=del&id='+id+'&csrf_token=<?php echo urlencode(admin_csrf_token());?>';
 			}
 
 		}

@@ -125,7 +125,6 @@
 					</div>
 
 					<!-- 影片下载 -->
-					<script src="images/js/xunlei.js"></script>
 					{playpage:downlist}
 					<div class="myui-panel myui-panel-bg clearfix">
 						<div class="myui-panel-box clearfix">
@@ -205,6 +204,7 @@
 						</div>
 					</div>
 
+					{if:{playpage:commentenabled}==1}
 					<!-- 评论 -->
 					<div class="myui-panel myui-panel-bg clearfix">
 						<div class="myui-panel-box clearfix">
@@ -213,6 +213,7 @@
 							</div>
 						</div>
 					</div>
+					{end if}
 				</div>
 
 				<!-- 侧栏 -->

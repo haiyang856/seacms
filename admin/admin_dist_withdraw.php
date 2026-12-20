@@ -100,18 +100,42 @@ if (isset($_GET['export'])) {
 }
 
 $total = 0;
-$row = $dsql->GetOne("SELECT COUNT(*) AS dd FROM sea_dist_withdraw w LEFT JOIN sea_member m ON m.id=w.uid WHERE {$where}");
-if (is_array($row)) {
-    $total = intval($row['dd']);
-}
-$totalPage = max(1, (int)ceil($total / $perPage));
-$page = min($page, $totalPage);
-$offset = ($page - 1) * $perPage;
 $rows = array();
-$dsql->SetQuery("SELECT w.*,m.username FROM sea_dist_withdraw w LEFT JOIN sea_member m ON m.id=w.uid WHERE {$where} ORDER BY w.id DESC LIMIT {$offset},{$perPage}");
-$dsql->Execute('dist_wds');
-while ($r = $dsql->GetArray('dist_wds')) {
-    $rows[] = $r;
+$meiliUsed = false;
+if ($kw !== '' && !ctype_digit($kw)) {
+    $meiliFilters = array();
+    if ($st >= 0 && $st <= 6) {
+        $meiliFilters[] = meili_filter_eq('status', $st, true);
+    }
+    $meiliRes = meili_generic_search_ids(meili_config_read(), 'dist_withdraw', $kw, $meiliFilters, array('id:desc'), $page, $perPage, array('channel' => 'admin_dist_withdraw', 'filter_summary' => implode(' AND ', $meiliFilters)));
+    if ($meiliRes['ok']) {
+        $total = intval($meiliRes['total']);
+        $totalPage = max(1, (int)ceil($total / $perPage));
+        if ($page > $totalPage) {
+            $page = $totalPage;
+            $meiliRes = meili_generic_search_ids(meili_config_read(), 'dist_withdraw', $kw, $meiliFilters, array('id:desc'), $page, $perPage, array('channel' => 'admin_dist_withdraw', 'filter_summary' => implode(' AND ', $meiliFilters)));
+            if ($meiliRes['ok']) {
+                $total = intval($meiliRes['total']);
+                $totalPage = max(1, (int)ceil($total / $perPage));
+            }
+        }
+        $rows = meili_hydrate_rows_by_ids($meiliRes['ids'], 'w.*,m.username', 'sea_dist_withdraw w LEFT JOIN sea_member m ON m.id=w.uid', 'w.id');
+        $meiliUsed = true;
+    }
+}
+if (!$meiliUsed) {
+    $row = $dsql->GetOne("SELECT COUNT(*) AS dd FROM sea_dist_withdraw w LEFT JOIN sea_member m ON m.id=w.uid WHERE {$where}");
+    if (is_array($row)) {
+        $total = intval($row['dd']);
+    }
+    $totalPage = max(1, (int)ceil($total / $perPage));
+    $page = min($page, $totalPage);
+    $offset = ($page - 1) * $perPage;
+    $dsql->SetQuery("SELECT w.*,m.username FROM sea_dist_withdraw w LEFT JOIN sea_member m ON m.id=w.uid WHERE {$where} ORDER BY w.id DESC LIMIT {$offset},{$perPage}");
+    $dsql->Execute('dist_wds');
+    while ($r = $dsql->GetArray('dist_wds')) {
+        $rows[] = $r;
+    }
 }
 
 $baseQuery = array();

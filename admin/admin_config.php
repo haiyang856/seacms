@@ -41,6 +41,28 @@ if($dopost=="save")
 		if(is_array($v)) $v = implode(',',$v);
 		$cfgMerged[$name] = stripslashes($v);
 	}
+	// 缓存过期时间：1-1440 分钟，非法值回退 5 分钟
+	if (isset($cfgMerged['cfg_cachetime'])) {
+		$cacheMinutes = intval($cfgMerged['cfg_cachetime']);
+		if ($cacheMinutes < 1 || $cacheMinutes > 1440) {
+			$cacheMinutes = 5;
+		}
+		$cfgMerged['cfg_cachetime'] = strval($cacheMinutes);
+	}
+	// 缓存标识：只允许字母、数字、下划线、点、短横线，空值回退 seacms
+	if (isset($cfgMerged['cfg_cachemark'])) {
+		$cacheMark = preg_replace('/[^a-zA-Z0-9_.\-]/', '', (string)$cfgMerged['cfg_cachemark']);
+		if ($cacheMark === '') {
+			$cacheMark = 'seacms';
+		}
+		$cfgMerged['cfg_cachemark'] = $cacheMark;
+	}
+	// 可信代理列表：支持 IPv4、IPv6 及 CIDR（每行或逗号分隔），丢弃非法项并规范化
+	if (isset($_POST['edit___cfg_trusted_proxies'])) {
+		$proxyRaw = isset($cfgMerged['cfg_trusted_proxies']) ? (string)$cfgMerged['cfg_trusted_proxies'] : '';
+		$proxyRules = function_exists('sea_ip_normalize_rule_list') ? sea_ip_normalize_rule_list($proxyRaw, 200) : array();
+		$cfgMerged['cfg_trusted_proxies'] = implode(',', $proxyRules);
+	}
 	//备用线路设置：规范化开关与线路列表（仅在提交了对应字段时处理，兼容部分提交）
 	if(isset($_POST['edit___cfg_backup_line_enable']))
 	{
@@ -79,6 +101,23 @@ if($dopost=="save")
 			if(count($backupLineArr)>=50) break;
 		}
 		$cfgMerged['cfg_backup_line_list'] = implode("\r\n",$backupLineArr);
+	}
+	// 会员互动：弹幕三态、发送间隔、审核与统一举报隐藏阈值
+	if (isset($_POST['edit___cfg_dm_switch'])) {
+		$dmSwitch = (string)$_POST['edit___cfg_dm_switch'];
+		$cfgMerged['cfg_dm_switch'] = in_array($dmSwitch, array('0','1','2'), true) ? $dmSwitch : '0';
+	}
+	if (isset($_POST['edit___cfg_dm_times'])) {
+		$cfgMerged['cfg_dm_times'] = strval(max(0, min(3600, intval($_POST['edit___cfg_dm_times']))));
+	}
+	if (isset($_POST['edit___cfg_dm_publish_hidden'])) {
+		$cfgMerged['cfg_dm_publish_hidden'] = intval($_POST['edit___cfg_dm_publish_hidden']) === 1 ? '1' : '0';
+	}
+	if (isset($_POST['edit___cfg_comment_publish_hidden'])) {
+		$cfgMerged['cfg_comment_publish_hidden'] = intval($_POST['edit___cfg_comment_publish_hidden']) === 1 ? '1' : '0';
+	}
+	if (isset($_POST['edit___cfg_report_hide'])) {
+		$cfgMerged['cfg_report_hide'] = strval(max(0, min(10000, intval($_POST['edit___cfg_report_hide']))));
 	}
 	//拦截检测：规范化开关、提示方式、间隔与延迟（仅在提交了对应字段时处理，兼容部分提交）
 	if(isset($_POST['edit___cfg_adblock_enable']))
@@ -286,45 +325,53 @@ if($dopost=="save")
 	}
 	if(isset($_POST['publisharea']))
 	{
-		$areaarr = explode('|',$publisharea);
+		$areaarr = preg_split("/\r\n|\r|\n|\|/", (string)$publisharea);
 		$fp = @fopen($publishareatxt,'w');
 		@flock($fp,3);
-		foreach($areaarr as $area)
+		foreach($areaarr as $areaItem)
 		{
-			@fwrite($fp,$area."\r\n");
+			$areaItem = trim($areaItem);
+			if($areaItem==='') continue;
+			@fwrite($fp,$areaItem."\r\n");
 		}
 		@fclose($fp);
 	}
 	if(isset($_POST['publishyear']))
 	{
-		$yeararr = explode('|',$publishyear);
+		$yeararr = preg_split("/\r\n|\r|\n|\|/", (string)$publishyear);
 		$fp = @fopen($publishyeartxt,'w');
 		@flock($fp,3);
-		foreach($yeararr as $year)
+		foreach($yeararr as $yearItem)
 		{
-			@fwrite($fp,$year."\r\n");
+			$yearItem = trim($yearItem);
+			if($yearItem==='') continue;
+			@fwrite($fp,$yearItem."\r\n");
 		}
 		@fclose($fp);
 	}
 	if(isset($_POST['publishyuyan']))
 	{
-		$yuyanarr = explode('|',$publishyuyan);
+		$yuyanarr = preg_split("/\r\n|\r|\n|\|/", (string)$publishyuyan);
 		$fp = @fopen($publishyuyantxt,'w');
 		@flock($fp,3);
-		foreach($yuyanarr as $yuyan)
+		foreach($yuyanarr as $yuyanItem)
 		{
-			@fwrite($fp,$yuyan."\r\n");
+			$yuyanItem = trim($yuyanItem);
+			if($yuyanItem==='') continue;
+			@fwrite($fp,$yuyanItem."\r\n");
 		}
 		@fclose($fp);
 	}
 	if(isset($_POST['ver']))
 	{
-		$verarr = explode('|',$ver);
+		$verarr = preg_split("/\r\n|\r|\n|\|/", (string)$ver);
 		$fp = @fopen($vertxt,'w');
 		@flock($fp,3);
-		foreach($verarr as $ver)
+		foreach($verarr as $verItem)
 		{
-			@fwrite($fp,$ver."\r\n");
+			$verItem = trim($verItem);
+			if($verItem==='') continue;
+			@fwrite($fp,$verItem."\r\n");
 		}
 		@fclose($fp);
 	}

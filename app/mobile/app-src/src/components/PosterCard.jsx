@@ -1,17 +1,18 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { scoreText, subtitleOf, initialOf } from '../utils/format'
 import { StarIcon } from './Icons'
 import SafeImage from './SafeImage'
 
-export default function PosterCard({
+function PosterCard({
   video,
   variant = 'grid',
   badge,
   showSub = true,
   className = '',
   to,
-  progress = 0
+  progress = 0,
+  returnToken = ''
 }) {
   const [failed, setFailed] = useState(false)
   const score = scoreText(video.score || video.v_score)
@@ -24,7 +25,7 @@ export default function PosterCard({
   const classes = `poster poster--${variant}${className ? ` ${className}` : ''}`
 
   return (
-    <Link to={to || `/detail/${video.id}`} className={classes}>
+    <Link to={to || `/detail/${video.id}`} className={classes} data-video-id={video.id} data-return-token={returnToken || `video-${video.id}`}>
       <div className="poster__frame">
         {!failed ? (
           <SafeImage
@@ -60,3 +61,5 @@ export default function PosterCard({
     </Link>
   )
 }
+
+export default memo(PosterCard)

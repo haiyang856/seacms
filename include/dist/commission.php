@@ -8,28 +8,17 @@ if (!defined('sea_INC')) {
 
 function dist_tx_begin()
 {
-    global $dsql;
-    if (function_exists('mysqli_begin_transaction') && is_object($dsql) && !empty($dsql->linkID)) {
-        @mysqli_begin_transaction($dsql->linkID);
-        return true;
-    }
-    return false;
+    return sea_db_tx_begin();
 }
 
 function dist_tx_commit($inTx)
 {
-    global $dsql;
-    if ($inTx) {
-        @mysqli_commit($dsql->linkID);
-    }
+    if ($inTx) sea_db_tx_commit();
 }
 
 function dist_tx_rollback($inTx)
 {
-    global $dsql;
-    if ($inTx) {
-        @mysqli_rollback($dsql->linkID);
-    }
+    if ($inTx) sea_db_tx_rollback();
 }
 
 /**
@@ -102,6 +91,7 @@ function dist_commission_on_consume($buyerUid, $points, $tradeType = 1, $scopeId
         return array('ok' => true, 'already' => true, 'message' => '订单已计佣', 'order_no' => $orderNo);
     }
     $created = 0;
+    $newIds = array();
     $maxPerOrder = intval(dist_cfg('max_commission_order', 5000)) * 100;
     foreach ($levels as $lv) {
         $cents = intdiv($baseCents * intval($lv['rate_bp']), 10000);
@@ -131,9 +121,16 @@ function dist_commission_on_consume($buyerUid, $points, $tradeType = 1, $scopeId
         if (intval($dsql->ExecuteNoneQuery2($sql)) === 1) {
             dist_account_add_pending($uid, $cents);
             $created++;
+            $newId = intval($dsql->GetLastID());
+            if ($newId > 0) {
+                $newIds[] = $newId;
+            }
         }
     }
     dist_tx_commit($inTx);
+    if (!empty($newIds) && function_exists('meili_sync_dist_commissions')) {
+        meili_sync_dist_commissions($newIds, 'upsert', 10);
+    }
     dist_log($buyerUid, 'commission_adjust', 'order', $orderNo, null, array(
         'base' => $baseStr,
         'levels' => $snapshot,
@@ -178,6 +175,7 @@ function dist_settle_due($limit = 0)
     $settled = 0;
     $failed = 0;
     $orders = array();
+    $settledIds = array();
     foreach ($rows as $row) {
         $id = intval($row['id']);
         $uid = intval($row['uid']);
@@ -196,10 +194,14 @@ function dist_settle_due($limit = 0)
         }
         dist_tx_commit($inTx);
         $settled++;
+        $settledIds[] = $id;
         $orders[$row['order_no']] = 1;
     }
     foreach (array_keys($orders) as $ono) {
         dist_order_refresh($ono);
+    }
+    if (!empty($settledIds) && function_exists('meili_sync_dist_commissions')) {
+        meili_sync_dist_commissions($settledIds, 'upsert', 10);
     }
     return array('settled' => $settled, 'failed' => $failed);
 }
@@ -229,6 +231,9 @@ function dist_settle_one($id, $operator = '')
     }
     dist_tx_commit($inTx);
     dist_order_refresh($row['order_no']);
+    if (function_exists('meili_sync_dist_commission')) {
+        meili_sync_dist_commission($id, 'upsert');
+    }
     dist_log($uid, 'commission_adjust', 'commission', (string)$id, array('status' => 0), array('status' => 1), 2, 0, '人工放行' . ($operator !== '' ? '：' . $operator : ''));
     return array('ok' => true, 'message' => '已放行为可提现');
 }
@@ -260,6 +265,9 @@ function dist_commission_void($id, $operator = '', $reason = '')
     dist_account_reversal($uid, $status, $cents);
     dist_tx_commit($inTx);
     dist_order_refresh($row['order_no']);
+    if (function_exists('meili_sync_dist_commission')) {
+        meili_sync_dist_commission($id, 'upsert');
+    }
     dist_log($uid, 'commission_adjust', 'commission', (string)$id, array('status' => $status), array('status' => 4), 2, 0, '人工作废：' . $reason . ($operator !== '' ? '（' . $operator . '）' : ''));
     return array('ok' => true, 'message' => '佣金已作废');
 }
@@ -287,6 +295,7 @@ function dist_commission_mark_paid($uid, $amountCents)
     $now = time();
     $paid = 0;
     $count = 0;
+    $changedIds = array();
     foreach ($rows as $r) {
         if ($paid >= $amountCents) {
             break;
@@ -300,7 +309,11 @@ function dist_commission_mark_paid($uid, $amountCents)
         if ($aff === 1) {
             $paid += $cents;
             $count++;
+            $changedIds[] = $id;
         }
+    }
+    if (!empty($changedIds) && function_exists('meili_sync_dist_commissions')) {
+        meili_sync_dist_commissions($changedIds, 'upsert', 10);
     }
     return array('ok' => true, 'paid' => $paid, 'rows' => $count);
 }
@@ -326,6 +339,7 @@ function dist_commission_mark_unpaid($uid, $amountCents)
     $now = time();
     $restored = 0;
     $count = 0;
+    $changedIds = array();
     foreach ($rows as $r) {
         if ($restored >= $amountCents) {
             break;
@@ -339,7 +353,11 @@ function dist_commission_mark_unpaid($uid, $amountCents)
         if ($aff === 1) {
             $restored += $cents;
             $count++;
+            $changedIds[] = $id;
         }
+    }
+    if (!empty($changedIds) && function_exists('meili_sync_dist_commissions')) {
+        meili_sync_dist_commissions($changedIds, 'upsert', 10);
     }
     return array('ok' => true, 'restored' => $restored, 'rows' => $count);
 }
@@ -393,6 +411,7 @@ function dist_refund_order($orderNo, $refundYuan = null)
         $rows[] = $r;
     }
     $total = 0;
+    $changedIds = array();
     foreach ($rows as $r) {
         $current = intval(round(floatval($r['amount']) * 100));
         if ($current <= 0) {
@@ -414,8 +433,12 @@ function dist_refund_order($orderNo, $refundYuan = null)
         dist_account_reversal(intval($r['uid']), $status, $delta);
         $dsql->ExecuteNoneQuery("UPDATE sea_dist_commission SET amount=" . dist_money($newAmount) . ",status={$newRowStatus},update_time={$now},remark=CONCAT(remark,' | 退款冲正 " . dist_money($delta) . " 元') WHERE id=" . intval($r['id']));
         $total += $delta;
+        $changedIds[] = intval($r['id']);
     }
     dist_tx_commit($inTx);
+    if (!empty($changedIds) && function_exists('meili_sync_dist_commissions')) {
+        meili_sync_dist_commissions($changedIds, 'upsert', 10);
+    }
     dist_log(intval($order['buyer_uid']), 'commission_adjust', 'order', $orderNo, array('refund' => $refundedStr), array('refund' => $newRefundStr, 'reversed' => dist_money($total)), 3, 0, '订单退款冲正');
     return array('ok' => true, 'message' => '冲正完成，冲正金额 ' . dist_money($total) . ' 元');
 }

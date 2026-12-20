@@ -1,6 +1,7 @@
 <?php 
 require_once(dirname(__FILE__)."/config.php");
 require_once(sea_INC.'/main2.class.php');
+require_once(sea_INC.'/meili_search.php');
 CheckPurview();
 if(empty($action))
 {
@@ -69,6 +70,7 @@ elseif($action=="last")
 	{
 		$dsql->ExecuteNoneQuery("update `sea_topic` set sort=sort-1 where id='$id'");
 	}
+	if (function_exists('sea_bump_topic_cache')) { sea_bump_topic_cache(); }
 	header("Location:admin_topic.php?id=$id");
 	exit;
 }
@@ -88,13 +90,23 @@ elseif($action=="next")
 	{
 		$dsql->ExecuteNoneQuery("update `sea_topic` set sort=sort+1 where id='$id'");
 	}
+	if (function_exists('sea_bump_topic_cache')) { sea_bump_topic_cache(); }
 	header("Location:admin_topic.php?id=$id");
 	exit;
 }
 elseif($action=="del")
 {
 	$dsql->ExecuteNoneQuery("delete from `sea_topic` where id='$id'");
+	$topicVideoIds = array();
+	$dsql->SetQuery("select v_id from `sea_data` where v_topic='$id'");
+	$dsql->Execute('meili_topic_del_ids');
+	while ($tvRow = $dsql->GetArray('meili_topic_del_ids')) {
+		$topicVideoIds[] = intval($tvRow['v_id']);
+	}
 	$dsql->ExecuteNoneQuery("update `sea_data` set v_topic=0 where v_topic='$id'");
+	if ($topicVideoIds) {
+		meili_sync_videos($topicVideoIds, 'upsert');
+	}
 	clearTopicCache();
 	header("Location:admin_topic.php?id=$id");
 	exit;
@@ -108,7 +120,16 @@ elseif($action=="delall")
 	}
 	$ids = implode(',',$e_id);
 	$dsql->ExecuteNoneQuery("delete from `sea_topic` where id in ($ids)");
+	$topicVideoIds = array();
+	$dsql->SetQuery("select v_id from `sea_data` where v_topic in ($ids)");
+	$dsql->Execute('meili_topic_delall_ids');
+	while ($tvRow = $dsql->GetArray('meili_topic_delall_ids')) {
+		$topicVideoIds[] = intval($tvRow['v_id']);
+	}
 	$dsql->ExecuteNoneQuery("update `sea_data` set v_topic=0 where v_topic in ($ids)");
+	if ($topicVideoIds) {
+		meili_sync_videos($topicVideoIds, 'upsert');
+	}
 	clearTopicCache();
 	header("Location:admin_topic.php");
 	exit;
@@ -156,8 +177,11 @@ elseif($action=="zteditsave"){
 	}
 	$addtime=time();
 	$dsql->ExecuteNoneQuery("update sea_topic set name='$name',enname='$enname',template='$template',pic='$pic',spic='$spic',gpic='$gpic',keyword='$keyword',des='$des',content='$content',addtime='$addtime' where id=".$id);
+	if (function_exists('sea_bump_topic_cache')) {
+		sea_bump_topic_cache();
+	}
 	if ($GLOBALS ['cfg_runmode'] == '0') {
-		ShowMsg("成功修改专题，转到生成页面","?action=makezt&ztid=".$id);
+		ShowMsg("成功修改专题，转到生成页面","?action=makezt&ztid=".$id."&csrf_token=".urlencode(admin_csrf_token()));
 	}
 	else
 	{ShowMsg("成功修改专题","admin_topic.php");}
@@ -181,7 +205,7 @@ function isztMake($enname,$ztid)
 	$topicLink = "/" . $GLOBALS ['cfg_cmspath'] . $GLOBALS ['cfg_filesuffix'] . "/" . $enname . $GLOBALS ['cfg_filesuffix2'];
 	}
 	$contentUrl=$topicLink;
-	echo "<a href=\"?action=makezt&ztid=$ztid\">";
+	echo "<a href=\"?action=makezt&ztid=$ztid&csrf_token=".urlencode(admin_csrf_token())."\">";
 	if(file_exists('..'.$contentUrl)){
 		echo "<img src='img/yes.gif' border='0' title='点击生成HTML' />";
 	}else{
@@ -197,6 +221,9 @@ function clearTopicCache()
 	{
 		$TypeCacheFile=sea_DATA."/cache/".$cfg_cachemark.md5('array_Topic_Lists_all').".inc";
 		if(is_file($TypeCacheFile)) unlink($TypeCacheFile);
+	}
+	if (function_exists('sea_bump_topic_cache')) {
+		sea_bump_topic_cache();
 	}
 }
 ?>

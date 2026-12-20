@@ -36,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $dsql->ExecuteNoneQuery("UPDATE sea_dist_user SET status=2,update_time={$now} WHERE uid={$target}");
         dist_log($target, 'audit', 'user', (string)$target, array('status' => $oldStatus), array('status' => 2), 2, 0, '冻结分销身份');
+        meili_sync_dist_user($target, 'upsert');
         ShowMsg('已冻结该分销员', $back);
         exit;
     }
@@ -52,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $codeEsc = addslashes($code);
         $dsql->ExecuteNoneQuery("UPDATE sea_dist_user SET status=1,invite_code='{$codeEsc}',update_time={$now} WHERE uid={$target}");
         dist_log($target, 'audit', 'user', (string)$target, array('status' => $oldStatus), array('status' => 1), 2, 0, '恢复分销身份');
+        meili_sync_dist_user($target, 'upsert');
         ShowMsg('已恢复为正常状态', $back);
         exit;
     }
@@ -63,6 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $dsql->ExecuteNoneQuery("UPDATE sea_dist_user SET status=4,update_time={$now} WHERE uid={$target}");
         dist_log($target, 'audit', 'user', (string)$target, array('status' => $oldStatus), array('status' => 4), 2, 0, '清退分销员');
+        meili_sync_dist_user($target, 'upsert');
         ShowMsg('已清退，历史关系保留但停止计佣', $back);
         exit;
     }
@@ -72,6 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $codeEsc = addslashes($code);
         $dsql->ExecuteNoneQuery("UPDATE sea_dist_user SET invite_code='{$codeEsc}',update_time={$now} WHERE uid={$target}");
         dist_log($target, 'audit', 'user', (string)$target, array('invite_code' => $row['invite_code']), array('invite_code' => $code), 2, 0, '重置邀请码');
+        meili_sync_dist_user($target, 'upsert');
         ShowMsg('邀请码已重置为 ' . $code . '，旧码立即失效', $back);
         exit;
     }
@@ -84,6 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $dsql->ExecuteNoneQuery("UPDATE sea_dist_user SET grade={$grade},update_time={$now} WHERE uid={$target}");
         dist_log($target, 'audit', 'user', (string)$target, array('grade' => intval($row['grade'])), array('grade' => $grade), 2, 0, '调整分销等级');
+        meili_sync_dist_user($target, 'upsert');
         ShowMsg('等级已调整为' . dist_grade_name($grade), $back);
         exit;
     }
@@ -98,6 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             dist_user_create($target, 1);
         }
         dist_log($target, 'audit', 'user', (string)$target, array('status' => $oldStatus), array('status' => 1), 2, 0, '后台手动开通');
+        meili_sync_dist_user($target, 'upsert');
         ShowMsg('已手动开通分销身份', $back);
         exit;
     }
@@ -152,24 +158,60 @@ if (isset($_GET['export'])) {
 }
 
 $total = 0;
-$row = $dsql->GetOne("SELECT COUNT(*) AS dd FROM sea_dist_user u LEFT JOIN sea_member m ON m.id=u.uid WHERE {$where}");
-if (is_array($row)) {
-    $total = intval($row['dd']);
-}
-$totalPage = max(1, (int)ceil($total / $perPage));
-$page = min($page, $totalPage);
-$offset = ($page - 1) * $perPage;
 $rows = array();
-$dsql->SetQuery("SELECT u.*,m.username,m.points,m.state AS mstate FROM sea_dist_user u LEFT JOIN sea_member m ON m.id=u.uid WHERE {$where} ORDER BY u.uid DESC LIMIT {$offset},{$perPage}");
-$dsql->Execute('dist_users');
-while ($r = $dsql->GetArray('dist_users')) {
-    $acct = dist_account_get($r['uid']);
-    $team = dist_user_summary($r['uid']);
-    $r['available'] = is_array($acct) ? floatval($acct['available_amount']) : 0;
-    $r['pending'] = is_array($acct) ? floatval($acct['pending_amount']) : 0;
-    $r['team1'] = $team[1];
-    $r['team_total'] = $team[1] + $team[2] + $team[3];
-    $rows[] = $r;
+$meiliUsed = false;
+if ($kw !== '' && !ctype_digit($kw)) {
+    $meiliFilters = array();
+    if ($status >= 0 && $status <= 5) {
+        $meiliFilters[] = meili_filter_eq('status', $status, true);
+    }
+    if ($grade >= 1 && $grade <= 4) {
+        $meiliFilters[] = meili_filter_eq('grade', $grade, true);
+    }
+    $meiliRes = meili_generic_search_ids(meili_config_read(), 'dist_user', $kw, $meiliFilters, array('uid:desc'), $page, $perPage, array('channel' => 'admin_dist_user', 'filter_summary' => implode(' AND ', $meiliFilters)));
+    if ($meiliRes['ok']) {
+        $total = intval($meiliRes['total']);
+        $totalPage = max(1, (int)ceil($total / $perPage));
+        if ($page > $totalPage) {
+            $page = $totalPage;
+            $meiliRes = meili_generic_search_ids(meili_config_read(), 'dist_user', $kw, $meiliFilters, array('uid:desc'), $page, $perPage, array('channel' => 'admin_dist_user', 'filter_summary' => implode(' AND ', $meiliFilters)));
+            if ($meiliRes['ok']) {
+                $total = intval($meiliRes['total']);
+                $totalPage = max(1, (int)ceil($total / $perPage));
+            }
+        }
+        $hydrated = meili_hydrate_rows_by_ids($meiliRes['ids'], 'u.*,m.username,m.points,m.state AS mstate', 'sea_dist_user u LEFT JOIN sea_member m ON m.id=u.uid', 'u.uid');
+        foreach ($hydrated as $r) {
+            $acct = dist_account_get($r['uid']);
+            $team = dist_user_summary($r['uid']);
+            $r['available'] = is_array($acct) ? floatval($acct['available_amount']) : 0;
+            $r['pending'] = is_array($acct) ? floatval($acct['pending_amount']) : 0;
+            $r['team1'] = $team[1];
+            $r['team_total'] = $team[1] + $team[2] + $team[3];
+            $rows[] = $r;
+        }
+        $meiliUsed = true;
+    }
+}
+if (!$meiliUsed) {
+    $row = $dsql->GetOne("SELECT COUNT(*) AS dd FROM sea_dist_user u LEFT JOIN sea_member m ON m.id=u.uid WHERE {$where}");
+    if (is_array($row)) {
+        $total = intval($row['dd']);
+    }
+    $totalPage = max(1, (int)ceil($total / $perPage));
+    $page = min($page, $totalPage);
+    $offset = ($page - 1) * $perPage;
+    $dsql->SetQuery("SELECT u.*,m.username,m.points,m.state AS mstate FROM sea_dist_user u LEFT JOIN sea_member m ON m.id=u.uid WHERE {$where} ORDER BY u.uid DESC LIMIT {$offset},{$perPage}");
+    $dsql->Execute('dist_users');
+    while ($r = $dsql->GetArray('dist_users')) {
+        $acct = dist_account_get($r['uid']);
+        $team = dist_user_summary($r['uid']);
+        $r['available'] = is_array($acct) ? floatval($acct['available_amount']) : 0;
+        $r['pending'] = is_array($acct) ? floatval($acct['pending_amount']) : 0;
+        $r['team1'] = $team[1];
+        $r['team_total'] = $team[1] + $team[2] + $team[3];
+        $rows[] = $r;
+    }
 }
 
 $baseQuery = array();

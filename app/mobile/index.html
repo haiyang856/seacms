@@ -6,15 +6,36 @@
     <meta name="theme-color" content="#0a0a0c" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="影视大全" />
     <meta name="format-detection" content="telephone=no" />
     <link rel="manifest" href="./manifest.json" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <title>影视大全</title>
     <script src="./config.js"></script>
-    <script type="module" crossorigin src="./assets/index-CwcJI4jW.js?v=mxkkaz5s"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BWV3lOVt.css?v=mxkkaz5s">
+    <script>
+      // 在 React 和样式加载前恢复主题，避免浅色主题启动时闪一下深色。
+      (() => {
+        try {
+          const ids = ['system', 'dark', 'light', 'spring', 'dusk', 'navy', 'neon', 'coral', 'earth', 'lake', 'cobalt', 'ink']
+          let preference = localStorage.getItem('sea_app_theme') || 'dark'
+          try { preference = JSON.parse(preference) } catch (err) { /* 兼容直接存储的主题 id */ }
+          if (!ids.includes(preference)) preference = 'dark'
+          const isPlay = /^#\/play(?:\/|$)/.test(location.hash)
+          let resolved = preference
+          if (resolved === 'system') resolved = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+          const tone = ['light', 'spring', 'coral', 'cobalt'].includes(resolved) ? 'light' : 'dark'
+          const root = document.documentElement
+          root.dataset.route = isPlay ? 'play' : 'app'
+          root.dataset.theme = resolved
+          root.dataset.themePreference = preference
+          root.dataset.themeTone = tone
+          root.dataset.themed = resolved === 'dark' ? 'false' : 'true'
+          root.style.colorScheme = tone
+        } catch (err) { /* 存储不可用时使用默认深色 */ }
+      })()
+    </script>
+    <script type="module" crossorigin src="./assets/index-CsFpM9eE.js?v=mxvo4bzf"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DmdhkdIK.css?v=mxvo4bzf">
   </head>
   <body>
     <div id="root"></div>

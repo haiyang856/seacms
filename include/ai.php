@@ -29,6 +29,7 @@ if(!defined('sea_INC'))
         exit("Request Error!");
     }
 }
+require_once(dirname(__FILE__) . '/state_store.php');
 
 /**
  * 加载 AI 配置（自动新旧变量名兼容 + 文件兜底）
@@ -219,26 +220,7 @@ function deepseek_ai_active_providers($cfg)
  */
 function deepseek_ai_rotate_next($count)
 {
-    $count = intval($count);
-    if($count <= 1) return 0;
-
-    $file = dirname(__FILE__).'/../data/admin/ai_rotate.txt';
-    $fp = @fopen($file, 'c+');
-    if(!$fp) return mt_rand(0, $count - 1);
-
-    $idx = 0;
-    if(flock($fp, LOCK_EX))
-    {
-        $idx = max(0, intval(stream_get_contents($fp))) % $count;
-        $next = ($idx + 1) % $count;
-        rewind($fp);
-        ftruncate($fp, 0);
-        fwrite($fp, (string)$next);
-        fflush($fp);
-        flock($fp, LOCK_UN);
-    }
-    fclose($fp);
-    return $idx;
+    return sea_state_ai_rotate_next($count);
 }
 
 /**
@@ -336,51 +318,11 @@ function deepseek_limit_allow()
 {
     if(defined('AI_LIMIT_BYPASS') && AI_LIMIT_BYPASS) return true;
 
-    $path = deepseek_ai_config_path();
-    $lock = deepseek_ai_lock();
-    $vars = deepseek_ai_read_vars($path);
-
+    $vars = deepseek_ai_read_vars(deepseek_ai_config_path());
     $dailyLimit  = isset($vars['ai_limit_daily'])  ? max(0, intval($vars['ai_limit_daily']))  : 0;
     $minuteLimit = isset($vars['ai_limit_minute']) ? max(0, intval($vars['ai_limit_minute'])) : 0;
 
-    $today     = date('Y-m-d');
-    $minuteKey = date('Y-m-d H:i');
-
-    $usageDate      = isset($vars['ai_usage_date']) ? $vars['ai_usage_date'] : '';
-    $usageDay       = isset($vars['ai_usage_day']) ? max(0, intval($vars['ai_usage_day'])) : 0;
-    $usageMinuteKey = isset($vars['ai_usage_minute_key']) ? $vars['ai_usage_minute_key'] : '';
-    $usageMinute    = isset($vars['ai_usage_minute']) ? max(0, intval($vars['ai_usage_minute'])) : 0;
-
-    if($usageDate !== $today)
-    {
-        $usageDate = $today;
-        $usageDay = 0;
-    }
-    if($usageMinuteKey !== $minuteKey)
-    {
-        $usageMinuteKey = $minuteKey;
-        $usageMinute = 0;
-    }
-
-    $allowed = !(
-        ($dailyLimit > 0 && $usageDay >= $dailyLimit) ||
-        ($minuteLimit > 0 && $usageMinute >= $minuteLimit)
-    );
-
-    if($allowed)
-    {
-        $usageDay++;
-        $usageMinute++;
-    }
-
-    $vars['ai_usage_date'] = $usageDate;
-    $vars['ai_usage_day'] = $usageDay;
-    $vars['ai_usage_minute_key'] = $usageMinuteKey;
-    $vars['ai_usage_minute'] = $usageMinute;
-    deepseek_ai_write_vars($path, $vars);
-
-    if($lock) { flock($lock, LOCK_UN); fclose($lock); }
-    return $allowed;
+    return sea_state_ai_quota_consume($dailyLimit, $minuteLimit);
 }
 
 /**
@@ -520,13 +462,12 @@ function deepseek_dns_resolve($host)
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_CONNECTTIMEOUT => 3,
                 CURLOPT_TIMEOUT        => 5,
-                CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_SSL_VERIFYHOST => false,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
             );
             if($ep['accept'] !== '') $opts[CURLOPT_HTTPHEADER] = array('Accept: '.$ep['accept']);
             curl_setopt_array($ch, $opts);
             $body = curl_exec($ch);
-            curl_close($ch);
             if($body === false) continue;
 
             $data = json_decode($body, true);
@@ -749,8 +690,8 @@ function deepseek_chat_post($apiUrl, $payload, $apiKey, $timeoutSeconds)
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => intval($timeoutSeconds),
         CURLOPT_CONNECTTIMEOUT => min(5, intval($timeoutSeconds)),
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => false,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_HEADERFUNCTION => function($ch, $line) use (&$headers) {
             $p = strpos($line, ':');
             if($p !== false) $headers[strtolower(trim(substr($line, 0, $p)))] = trim(substr($line, $p + 1));
@@ -798,7 +739,6 @@ function deepseek_chat_post($apiUrl, $payload, $apiKey, $timeoutSeconds)
             $curlErrno = curl_errno($ch);
         }
     }
-    curl_close($ch);
 
     $retryAfter = 0;
     if(isset($headers['retry-after']) && $headers['retry-after'] !== '')
@@ -958,21 +898,289 @@ SYS;
 }
 
 /**
+ * 基础文本清洗：HTML 实体解码、去标签、统一空白
+ */
+function ai_clean_text_basic($str)
+{
+    $str = (string)$str;
+    if(function_exists('mb_check_encoding') && !mb_check_encoding($str, 'UTF-8'))
+    {
+        $str = mb_convert_encoding($str, 'UTF-8', 'UTF-8');
+    }
+    $str = html_entity_decode($str, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $str = strip_tags($str);
+    $str = str_replace(array("\xC2\xA0", "\xE3\x80\x80"), ' ', $str);
+    $str = preg_replace('/[\r\n\t]+/u', ' ', $str);
+    $str = preg_replace('/\s+/u', ' ', $str);
+    if($str === null) $str = '';
+    return trim($str);
+}
+
+/**
+ * 片名基础清洗：去掉首尾书名号、引号等包裹符号
+ */
+function ai_title_clean_basic($name)
+{
+    $str = ai_clean_text_basic($name);
+    $prev = null;
+    while($prev !== $str)
+    {
+        $prev = $str;
+        $str = preg_replace('/^[\s《〈「『“”"\'‘’]+/u', '', $str);
+        $str = preg_replace('/[\s》〉」』“”"\'‘’]+$/u', '', $str);
+        $str = trim((string)$str);
+    }
+    return $str;
+}
+
+/**
+ * 判断年份是否在可信范围（默认不允许超过当前年份 + 1）
+ */
+function ai_year_is_trusted($year, $futureSlack = 1)
+{
+    $year = intval($year);
+    if($year < 1900) return false;
+    return $year <= intval(date('Y')) + max(0, intval($futureSlack));
+}
+
+/**
+ * 解析片名：归一化、拆出尾随年份/季数/版本标记，生成查询变体
+ *
+ * @return array ['original','title','year','season','version','variants',...]
+ */
+function ai_parse_title_query($name, $meta = array())
+{
+    $original = ai_title_clean_basic($name);
+    $text = $original;
+    $season = '';
+    $versions = array();
+
+    // 1) 去掉尾部括号中的版本标记，如 (短剧版)、(国语)、(HD)
+    for($i = 0; $i < 2; $i++)
+    {
+        if(preg_match('/\s*[\(（\[\【]\s*([^()（）\[\]【】]{1,24})\s*[\)）\]】]\s*$/u', $text, $m))
+        {
+            $inside = trim($m[1]);
+            if($inside !== '' && preg_match('/(?:短剧|电视剧|电影|动画|国语|粤语|中字|高清|HD|TS|BD|完结|全集|版|预告|花絮)/iu', $inside))
+            {
+                $versions[] = $inside;
+                $text = trim((string)mb_substr($text, 0, mb_strlen($text, 'UTF-8') - mb_strlen($m[0], 'UTF-8'), 'UTF-8'));
+                continue;
+            }
+        }
+        break;
+    }
+
+    // 2) 拆出季数标记（第X季 / Season N / S0N）
+    $seasonPatterns = array(
+        '/[\s\-—_·:：]*第\s*([0-9一二三四五六七八九十百零〇]+)\s*季\s*$/u',
+        '/[\s\-—_·:：]*\b(?:Season|Series)\s*([0-9]{1,2})\s*$/iu',
+        '/[\s\-—_·:：]*\bS([0-9]{1,2})\s*$/iu',
+    );
+    foreach($seasonPatterns as $pat)
+    {
+        if(preg_match($pat, $text, $m))
+        {
+            $num = trim((string)$m[1]);
+            $season = preg_match('/^\d+$/', $num) ? ('第'.intval($num).'季') : ('第'.$num.'季');
+            $text = trim((string)mb_substr($text, 0, mb_strlen($text, 'UTF-8') - mb_strlen($m[0], 'UTF-8'), 'UTF-8'));
+            break;
+        }
+    }
+
+    // 3) 拆出尾随年份，如 人生赢家2026 / 某剧(2026) / 某剧 2026年
+    $titleYear = 0;
+    if(preg_match('/[\s\-—_·:：]*[\(（\[\【]?\s*((?:19|20)\d{2})\s*[\)）\]】]?\s*(?:年|版)?\s*$/u', $text, $m))
+    {
+        $candidateYear = intval($m[1]);
+        $prefixLen = mb_strlen($text, 'UTF-8') - mb_strlen($m[0], 'UTF-8');
+        $prefix = $prefixLen > 0 ? trim((string)mb_substr($text, 0, $prefixLen, 'UTF-8')) : '';
+        // 整个片名就是年份（如《2012》《1917》）时不拆；年份过高（如《银翼杀手2049》）也不拆
+        if($prefix !== '' && preg_match('/[\p{L}]/u', $prefix) && $candidateYear <= intval(date('Y')) + 2)
+        {
+            $titleYear = $candidateYear;
+            $text = $prefix;
+        }
+    }
+
+    // 4) 再清理一次尾部版本括号与分隔符
+    for($i = 0; $i < 2; $i++)
+    {
+        if(preg_match('/\s*[\(（\[\【]\s*([^()（）\[\]【】]{1,24})\s*[\)）\]】]\s*$/u', $text, $m))
+        {
+            $inside = trim($m[1]);
+            if($inside !== '' && preg_match('/(?:短剧|电视剧|电影|动画|国语|粤语|中字|高清|HD|TS|BD|完结|全集|版|预告|花絮)/iu', $inside))
+            {
+                $versions[] = $inside;
+                $text = trim((string)mb_substr($text, 0, mb_strlen($text, 'UTF-8') - mb_strlen($m[0], 'UTF-8'), 'UTF-8'));
+                continue;
+            }
+        }
+        break;
+    }
+    $text = preg_replace('/[\s\-—_·:：,，、]+$/u', '', $text);
+    $text = trim((string)$text);
+    if($text === '') $text = $original;
+
+    // 5) 查询变体：主标题 + 紧凑形式 + 明确分隔的别名（最多 4 个）
+    $variants = array();
+    $addVariant = function($v) use (&$variants, $text) {
+        $v = ai_title_clean_basic($v);
+        if($v !== '' && $v !== $text && !in_array($v, $variants, true)) $variants[] = $v;
+    };
+    $compact = preg_replace('/\s+/u', '', $text);
+    if($compact !== '' && $compact !== $text) $addVariant($compact);
+    if(preg_match('/\s+[\/|｜]\s+|｜/u', $text))
+    {
+        foreach(preg_split('/\s*[\/|｜]\s*/u', $text) as $part) $addVariant($part);
+    }
+    $variants = array_slice($variants, 0, 4);
+
+    $dbYear = 0;
+    if(is_array($meta) && isset($meta['year']))
+    {
+        $dbYear = intval(preg_replace('/\D/', '', (string)$meta['year']));
+    }
+    $yearHint = 0;
+    if($dbYear > 0 && ai_year_is_trusted($dbYear, 1)) $yearHint = $dbYear;
+    elseif($titleYear > 0 && ai_year_is_trusted($titleYear, 1)) $yearHint = $titleYear;
+
+    return array(
+        'original'   => $original,
+        'title'      => $text,
+        'year'       => $yearHint,
+        'db_year'    => $dbYear,
+        'title_year' => $titleYear,
+        'season'     => $season,
+        'version'    => implode(' ', array_values(array_unique($versions))),
+        'variants'   => $variants,
+    );
+}
+
+/**
+ * 地区名称归一化（把站内“大陆/港/台”等映射为模型/来源常用名称）
+ */
+function ai_normalize_area($area)
+{
+    $area = ai_clean_text_basic($area);
+    if($area === '' || deepseek_is_placeholder($area, 40)) return '';
+
+    $map = array(
+        '大陆'   => '中国大陆',
+        '内地'   => '中国大陆',
+        '中国大陆' => '中国大陆',
+        '香港'   => '中国香港',
+        '港'     => '中国香港',
+        '中国香港' => '中国香港',
+        '台湾'   => '中国台湾',
+        '台'     => '中国台湾',
+        '中国台湾' => '中国台湾',
+        '澳门'   => '中国澳门',
+        '澳'     => '中国澳门',
+        '中国澳门' => '中国澳门',
+    );
+    if(isset($map[$area])) return $map[$area];
+    return mb_substr($area, 0, 40, 'UTF-8');
+}
+
+/**
+ * 清洗作品识别提示（年份/地区/类型/导演/主演/季数等）
+ * 过滤占位内容、拆分空格分隔的中文名单、丢弃不可信年份。
+ */
+function ai_clean_work_meta($meta, $parsed = null)
+{
+    if(!is_array($meta)) return array();
+    $out = array();
+
+    $year = 0;
+    if(isset($meta['year']))
+    {
+        $year = intval(preg_replace('/\D/', '', (string)$meta['year']));
+    }
+    $yearTrusted = ($year > 0 && ai_year_is_trusted($year, 1));
+    if(!$yearTrusted && is_array($parsed) && isset($parsed['year']))
+    {
+        $py = intval($parsed['year']);
+        if($py > 0 && ai_year_is_trusted($py, 1))
+        {
+            $year = $py;
+            $yearTrusted = true;
+        }
+    }
+    if($yearTrusted) $out['year'] = $year;
+
+    if(isset($meta['season']))
+    {
+        $season = ai_clean_text_basic($meta['season']);
+        if($season !== '' && !deepseek_is_placeholder($season, 40)) $out['season'] = $season;
+    }
+    elseif(is_array($parsed) && !empty($parsed['season']))
+    {
+        $out['season'] = $parsed['season'];
+    }
+    if(is_array($parsed) && !empty($parsed['version']))
+    {
+        $out['version'] = $parsed['version'];
+    }
+    elseif(isset($meta['version']))
+    {
+        $version = ai_clean_text_basic($meta['version']);
+        if($version !== '' && !deepseek_is_placeholder($version, 40)) $out['version'] = $version;
+    }
+
+    if(isset($meta['area']))
+    {
+        $area = ai_normalize_area($meta['area']);
+        if($area !== '') $out['area'] = $area;
+    }
+    foreach(array('jqtype', 'director', 'actor') as $k)
+    {
+        if(!isset($meta[$k])) continue;
+        $list = deepseek_name_list($meta[$k]);
+        if(!empty($list))
+        {
+            $out[$k] = implode(',', $k === 'jqtype' ? array_slice($list, 0, 8) : $list);
+        }
+    }
+    if(isset($meta['episodes'])) $out['episodes'] = max(0, intval($meta['episodes']));
+
+    return $out;
+}
+
+/**
+ * 统一入口：清洗片名与本地提示，供各 AI/TMDB 函数复用
+ */
+function ai_prepare_video_input($name, $meta = array())
+{
+    $parsed = ai_parse_title_query($name, $meta);
+    $cleanMeta = ai_clean_work_meta($meta, $parsed);
+    return array(
+        'title'    => $parsed['title'],
+        'original' => $parsed['original'],
+        'meta'     => $cleanMeta,
+        'query'    => $parsed,
+    );
+}
+
+/**
  * 构造作品识别信息文本，供 AI 消歧（同名 / 翻拍 / 多版本）
  *
- * @param array $meta 可含 year/area/jqtype/director/actor
+ * @param array $meta 可含 year/season/area/jqtype/director/actor/version
  * @return string
  */
 function deepseek_work_meta_text($meta)
 {
     if(!is_array($meta)) return '';
+    $meta = ai_clean_work_meta($meta);
 
     $map = array(
         'year'     => '年份',
+        'season'   => '季数',
         'area'     => '地区',
         'jqtype'   => '类型',
         'director' => '导演',
         'actor'    => '主要演员',
+        'version'  => '版本提示',
     );
 
     $lines = array();
@@ -980,7 +1188,7 @@ function deepseek_work_meta_text($meta)
     {
         $v = isset($meta[$k]) ? trim((string)$meta[$k]) : '';
         if($v === '') continue;
-        $lines[] = $label.'：'.mb_substr($v, 0, 200, 'UTF-8');
+        $lines[] = $label.'：'.mb_substr($v, 0, 300, 'UTF-8');
     }
 
     return implode("\n", $lines);
@@ -1003,11 +1211,28 @@ function deepseek_flag_true($v)
 function deepseek_name_list($str)
 {
     $out = array();
-    foreach(preg_split('/[,，、\/|;；]+/u', (string)$str) as $one)
+    $str = ai_clean_text_basic($str);
+    if($str === '') return $out;
+
+    foreach(preg_split('/[,，、\/|｜;；&＆]+/u', $str) as $chunk)
     {
-        $one = trim($one);
-        if($one === '' || deepseek_is_placeholder($one, 40)) continue;
-        $out[$one] = 1;
+        $chunk = trim($chunk);
+        if($chunk === '') continue;
+
+        // 站内演员常见“张三 李四”空格分隔；仅对含中文的片段按空白拆分，避免拆散英文人名
+        $parts = array($chunk);
+        if(preg_match('/[\x{4e00}-\x{9fff}]/u', $chunk) && preg_match('/\s/u', $chunk))
+        {
+            $parts = preg_split('/\s+/u', $chunk);
+        }
+        foreach($parts as $one)
+        {
+            $one = trim((string)$one);
+            $one = preg_replace('/^[\s"\'\x{2018}\x{2019}\x{201C}\x{201D}]+|[\s"\'\x{2018}\x{2019}\x{201C}\x{201D}]+$/u', '', $one);
+            if($one === null) $one = '';
+            if($one === '' || deepseek_is_placeholder($one, 40)) continue;
+            $out[$one] = 1;
+        }
     }
     return array_keys($out);
 }
@@ -1056,6 +1281,7 @@ function deepseek_work_mismatch($ref, $meta, $aiActors = '', $aiDirectors = '')
     if(isset($ref['ambiguous']) && deepseek_flag_true($ref['ambiguous'])) return true;
 
     if(!is_array($meta)) return false;
+    $meta = ai_clean_work_meta($meta);
 
     $refYear   = isset($ref['year']) ? intval(preg_replace('/\D/', '', (string)$ref['year'])) : 0;
     $localYear = isset($meta['year']) ? intval(preg_replace('/\D/', '', (string)$meta['year'])) : 0;
@@ -1143,7 +1369,9 @@ function ai_strip_title_prefix($text, $title)
  */
 function deepseek_fetch_video($videoName, $meta = array())
 {
-    $videoName = trim($videoName);
+    $prep = ai_prepare_video_input($videoName, $meta);
+    $videoName = $prep['title'];
+    $meta = $prep['meta'];
     if($videoName === '')
     {
         return array('ok'=>false, 'error'=>'影片名称不能为空');
@@ -1355,10 +1583,11 @@ function deepseek_plain_text($str, $max = 2000)
  */
 function deepseek_is_placeholder($str, $maxLen = 80)
 {
-    $str = trim((string)$str);
+    $str = ai_clean_text_basic($str);
     if($str === '') return true;
 
-    $key = trim($str, " \t\n\r\0\x0B，。,.!！?？:：;；、-—…()（）[]【】\"'“”");
+    $key = preg_replace('/^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/u', '', $str);
+    if($key === null) $key = $str;
     $exact = array(
         '未知','暂无','无','不详','内详','待定','未定','未提供','未公开','未收录','未找到','无法确认',
         '暂无资料','暂无信息','暂无数据','暂无相关','无资料','没有','待补充','待完善',
@@ -1406,8 +1635,9 @@ function deepseek_is_placeholder($str, $maxLen = 80)
  */
 function deepseek_is_placeholder_title($str)
 {
-    $key = trim((string)$str);
-    $key = trim($key, " \t\n\r\0\x0B，。,.!！?？:：;；、-—…()（）[]【】\"'“”");
+    $key = ai_clean_text_basic($str);
+    $key = preg_replace('/^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/u', '', $key);
+    if($key === null) $key = '';
     if($key === '') return true;
     $set = array('未知','暂无','无','不详','待定','未定','未提供','未公开','未收录','未找到','无标题','暂无标题','未知标题','暂无资料','暂无信息','none','null','n/a','unknown','not found','not available');
     return in_array(strtolower($key), $set, true);
@@ -1423,7 +1653,9 @@ function deepseek_is_placeholder_title($str)
  */
 function deepseek_fetch_episodes($videoName, $meta = array(), $totalEpisodes = 0)
 {
-    $videoName = trim($videoName);
+    $prep = ai_prepare_video_input($videoName, $meta);
+    $videoName = $prep['title'];
+    $meta = $prep['meta'];
     if($videoName === '') return array('ok'=>false, 'error'=>'影片名称不能为空');
 
     $pageSize      = 15;   // 每页集数，避免单次输出过长被截断
@@ -1490,6 +1722,9 @@ function deepseek_fetch_episodes($videoName, $meta = array(), $totalEpisodes = 0
  */
 function deepseek_fetch_episodes_page($videoName, $from, $to, $meta = array(), $totalEpisodes = 0)
 {
+    $prep = ai_prepare_video_input($videoName, $meta);
+    $videoName = $prep['title'];
+    $meta = $prep['meta'];
     $from  = max(1, intval($from));
     $to    = max($from, intval($to));
     $count = $to - $from + 1;
@@ -1558,7 +1793,9 @@ SYS;
  */
 function deepseek_fetch_roles($videoName, $meta = array())
 {
-    $videoName = trim($videoName);
+    $prep = ai_prepare_video_input($videoName, $meta);
+    $videoName = $prep['title'];
+    $meta = $prep['meta'];
     if($videoName === '') return array('ok'=>false, 'error'=>'影片名称不能为空');
 
     $metaText = deepseek_work_meta_text($meta);
@@ -1898,58 +2135,6 @@ function deepseek_hot_movies($siteName = '', $count = 12)
 }
 
 /**
- * 内容合规审查表（幂等建表）
- *
- * 每条被 AI 审核过的用户内容都会写入一条记录（bad=0 合规 / bad=1 违规），
- * 以此作为“已检测”标记，避免重复消耗 token。
- */
-function ai_censor_ensure_schema($force = false)
-{
-    global $dsql;
-    if(!is_object($dsql)) return false;
-
-    $lock = dirname(__FILE__).'/../data/cache/ai_censor.schema.lock';
-    $dropLock = dirname(__FILE__).'/../data/cache/ai_censor.drop_reason.lock';
-    if(!$force && is_file($lock))
-    {
-        // 历史表结构中的 reason 字段一次性移除（不再存储判定理由）
-        if(!is_file($dropLock))
-        {
-            $col = $dsql->GetOne("SELECT COUNT(*) AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sea_ai_censor' AND COLUMN_NAME='reason'");
-            $col = is_array($col) ? $col : array();
-            if(intval($col['c']) > 0) @$dsql->ExecuteNoneQuery("ALTER TABLE `sea_ai_censor` DROP COLUMN `reason`");
-            @file_put_contents($dropLock, date('Y-m-d H:i:s'));
-        }
-        return true;
-    }
-
-    $sql = "CREATE TABLE IF NOT EXISTS `sea_ai_censor` (
-      `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-      `src` varchar(20) NOT NULL DEFAULT '' COMMENT '来源 guestbook/comment/danmaku/erradd',
-      `rid` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '来源记录ID',
-      `v_id` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '关联视频/新闻ID',
-      `stype` varchar(20) NOT NULL DEFAULT '' COMMENT '来源细分（留言/视频评论/新闻评论/弹幕/报错）',
-      `title` varchar(255) NOT NULL DEFAULT '' COMMENT '关联内容标题',
-      `content` text COMMENT '审查内容原文',
-      `bad` tinyint(4) NOT NULL DEFAULT 0 COMMENT '1=违规',
-      `category` varchar(30) NOT NULL DEFAULT '' COMMENT '违规类别',
-      `level` tinyint(4) NOT NULL DEFAULT 0 COMMENT '严重程度 1-3',
-      `ip` varchar(64) NOT NULL DEFAULT '' COMMENT '来源IP',
-      `addtime` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '检测时间',
-      PRIMARY KEY (`id`),
-      UNIQUE KEY `uk_src_rid` (`src`,`rid`),
-      KEY `idx_bad` (`bad`,`id`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI内容合规审查记录'";
-
-    $dsql->ExecuteNoneQuery($sql);
-
-    if(!is_dir(dirname($lock))) @mkdir(dirname($lock), 0777, true);
-    @file_put_contents($lock, date('Y-m-d H:i:s'));
-    @file_put_contents($dropLock, date('Y-m-d H:i:s'));
-    return true;
-}
-
-/**
  * AI 内容合规审查：判断一段用户提交内容是否违规
  *
  * @param string $text      待审查内容
@@ -2128,31 +2313,6 @@ SYS;
 }
 
 /**
- * 演职人员 AI 填充记录表（幂等建表）
- *
- * 被 AI 处理过的演职人员会写入一条记录，避免反复重试消耗 token。
- */
-function ai_credits_fill_ensure_schema($force = false)
-{
-    global $dsql;
-    if(!is_object($dsql)) return false;
-
-    $lock = dirname(__FILE__).'/../data/cache/ai_credits_fill.schema.lock';
-    if(!$force && is_file($lock)) return true;
-
-    $sql = "CREATE TABLE IF NOT EXISTS `sea_ai_credits_fill` (
-      `cid` int(10) unsigned NOT NULL COMMENT '演职人员ID',
-      `addtime` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '处理时间',
-      PRIMARY KEY (`cid`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='演职人员AI填充记录'";
-    $dsql->ExecuteNoneQuery($sql);
-
-    if(!is_dir(dirname($lock))) @mkdir(dirname($lock), 0777, true);
-    @file_put_contents($lock, date('Y-m-d H:i:s'));
-    return true;
-}
-
-/**
  * 批量补全演职人员资料（一次请求处理多人，输出全部字段 + 约300字简介）
  *
  * @param array $items 每项 array('cid'=>int, 'name'=>string)
@@ -2262,8 +2422,8 @@ function credits_http_get($url, $timeout = 10, $referer = '')
         CURLOPT_MAXREDIRS      => 3,
         CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_TIMEOUT        => intval($timeout),
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => false,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_USERAGENT      => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
         CURLOPT_HTTPHEADER     => array('Accept-Language: zh-CN,zh;q=0.9'),
     ));
@@ -2281,7 +2441,6 @@ function credits_http_get($url, $timeout = 10, $referer = '')
 
     $body = curl_exec($ch);
     $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
-    curl_close($ch);
     if($body === false || $code < 200 || $code >= 300)
     {
         return array('ok'=>false, 'code'=>$code, 'body'=>'');
@@ -2295,6 +2454,7 @@ function credits_http_get($url, $timeout = 10, $referer = '')
 function credits_tmdb_candidates($name)
 {
     $cfg = deepseek_load_config();
+    if($cfg['open'] !== 'on') return array();
     $key = isset($cfg['tmdb_key']) ? trim($cfg['tmdb_key']) : '';
     if($key === '' || trim($name) === '') return array();
 
@@ -2391,8 +2551,6 @@ function credits_download_pic($url, $cid, $referer = '')
         $saved = @imagejpeg($dst, $dir.$fn, 88);
         if($saved) $relPath = $rel.$fn;
     }
-    imagedestroy($src);
-    imagedestroy($dst);
     if($saved)
     {
         require_once(dirname(__FILE__).'/oss/bootstrap.php');
@@ -2437,6 +2595,8 @@ function credits_so_pic_url($name, $type)
  */
 function credits_fetch_pic($cid, $name, $ename, $type)
 {
+    $cfg = deepseek_load_config();
+    if($cfg['open'] !== 'on') return '';
     $cid  = intval($cid);
     $name = trim($name);
     if($cid <= 0 || $name === '') return '';
@@ -2467,6 +2627,7 @@ function credits_fetch_pic($cid, $name, $ename, $type)
 function ai_tmdb_key()
 {
     $cfg = deepseek_load_config();
+    if($cfg['open'] !== 'on') return '';
     return isset($cfg['tmdb_key']) ? trim($cfg['tmdb_key']) : '';
 }
 
@@ -2552,7 +2713,9 @@ function ai_tmdb_title_score($title, $orig, $name, $year, $date, $popularity, $v
  */
 function ai_tmdb_find($name, $meta = array())
 {
-    $name = trim((string)$name);
+    $prep = ai_prepare_video_input($name, $meta);
+    $name = $prep['title'];
+    $meta = $prep['meta'];
     if($name === '' || ai_tmdb_key() === '') return null;
 
     $year    = isset($meta['year']) ? intval($meta['year']) : 0;
@@ -2561,6 +2724,14 @@ function ai_tmdb_find($name, $meta = array())
     $queries = array($name);
     $compact = preg_replace('/\s+/u', '', $name);
     if($compact !== '' && $compact !== $name) $queries[] = $compact;
+    if(isset($prep['query']['variants']) && is_array($prep['query']['variants']))
+    {
+        foreach($prep['query']['variants'] as $v)
+        {
+            if($v !== '' && !in_array($v, $queries, true)) $queries[] = $v;
+        }
+    }
+    $queries = array_values(array_unique($queries));
 
     $best = null;
     $bestScore = -1;
@@ -2684,8 +2855,13 @@ function ai_tmdb_region($codes)
  */
 function ai_tmdb_fetch_video($name, $meta = array())
 {
+    $cfg = deepseek_load_config();
+    if($cfg['open'] !== 'on') return array('ok'=>false, 'error'=>'AI 功能未开启');
     if(ai_tmdb_key() === '') return array('ok'=>false, 'error'=>'TMDB 未配置');
 
+    $prep = ai_prepare_video_input($name, $meta);
+    $name = $prep['title'];
+    $meta = $prep['meta'];
     $pick = ai_tmdb_find($name, $meta);
     if($pick === null) return array('ok'=>false, 'error'=>'TMDB 未找到匹配影片');
 
@@ -2794,6 +2970,8 @@ function ai_tmdb_fetch_video($name, $meta = array())
  */
 function ai_tmdb_fetch_roles($name, $meta = array())
 {
+    $cfg = deepseek_load_config();
+    if($cfg['open'] !== 'on') return array('ok'=>false, 'error'=>'AI 功能未开启');
     if(ai_tmdb_key() === '') return array('ok'=>false, 'error'=>'TMDB 未配置');
 
     $pick = ai_tmdb_find($name, $meta);
@@ -2831,7 +3009,9 @@ function ai_tmdb_fetch_roles($name, $meta = array())
  */
 function deepseek_fill_role_intros($videoName, $roles, $meta = array())
 {
-    $videoName = trim((string)$videoName);
+    $prep = ai_prepare_video_input($videoName, $meta);
+    $videoName = $prep['title'];
+    $meta = $prep['meta'];
     if($videoName === '' || !is_array($roles) || empty($roles))
     {
         return array('ok'=>false, 'error'=>'没有可补充的角色');
@@ -2942,6 +3122,8 @@ function ai_fetch_roles_hybrid($name, $meta = array())
  */
 function ai_tmdb_fetch_episodes($name, $meta = array(), $totalEpisodes = 0)
 {
+    $cfg = deepseek_load_config();
+    if($cfg['open'] !== 'on') return array('ok'=>false, 'error'=>'AI 功能未开启');
     if(ai_tmdb_key() === '') return array('ok'=>false, 'error'=>'TMDB 未配置');
 
     $pick = ai_tmdb_find($name, $meta);
@@ -3004,7 +3186,9 @@ function ai_tmdb_fetch_episodes($name, $meta = array(), $totalEpisodes = 0)
 function ai_input_censor_enabled()
 {
     $cfg = deepseek_load_config();
-    return isset($cfg['input_censor']) && $cfg['input_censor'] === 'on';
+    // 必须同时满足「AI 大模型总开关开启」与「实时合规检测开关开启」
+    $masterOpen = isset($cfg['open']) && $cfg['open'] === 'on';
+    return $masterOpen && isset($cfg['input_censor']) && $cfg['input_censor'] === 'on';
 }
 
 /**
@@ -3033,16 +3217,39 @@ function ai_input_censor_secret()
     return $sec;
 }
 
-/**
- * 生成放行票据：scene|内容哈希|过期时间戳 的 HMAC
- */
-function ai_input_censor_ticket($content, $scene, $exp)
+function ai_input_censor_norm_scene($scene)
 {
-    return hash_hmac('sha256', $scene.'|'.md5(trim($content)).'|'.intval($exp), ai_input_censor_secret());
+    return preg_replace('/[^a-z]/', '', strtolower((string)$scene));
+}
+
+function ai_input_censor_norm_text($text)
+{
+    $text = (string)$text;
+    $normalized = preg_replace('/\s+/u', ' ', $text);
+    if($normalized === null)
+    {
+        $normalized = $text;
+    }
+    return trim($normalized);
+}
+
+function ai_input_censor_ticket_sign($content, $scene, $exp, $nonce)
+{
+    $scene = ai_input_censor_norm_scene($scene);
+    return hash_hmac('sha256', $scene.'|'.md5(ai_input_censor_norm_text($content)).'|'.intval($exp).'|'.$nonce, ai_input_censor_secret());
 }
 
 /**
- * 校验放行票据（120 秒内有效）
+ * 生成放行票据：scene|内容哈希|过期时间戳|一次性 nonce 的 HMAC
+ */
+function ai_input_censor_ticket($content, $scene, $exp)
+{
+    $nonce = bin2hex(random_bytes(8));
+    return $nonce . '.' . ai_input_censor_ticket_sign($content, $scene, $exp, $nonce);
+}
+
+/**
+ * 校验放行票据（120 秒内有效，校验 content/scene/ts 绑定并确保一次性使用）
  */
 function ai_input_censor_verify($content, $scene, $ticket, $ts)
 {
@@ -3051,17 +3258,29 @@ function ai_input_censor_verify($content, $scene, $ticket, $ts)
     if($ticket === '' || $ts <= 0) return false;
     $now = time();
     if($ts < $now - 120 || $ts > $now + 60) return false;
-    return hash_equals(ai_input_censor_ticket($content, $scene, $ts), $ticket);
+    if(!preg_match('/^([a-f0-9]{16})\.([a-f0-9]{64})$/', $ticket, $m)) return false;
+    $nonce = $m[1];
+    $expected = ai_input_censor_ticket_sign($content, $scene, $ts, $nonce);
+    if(!hash_equals($expected, $m[2])) return false;
+
+    // 一次性 nonce：窗口期内禁止重放（Redis 优先、MySQL 兜底）
+    $ttl = $ts + 120 - $now;
+    if($ttl < 1) $ttl = 1;
+    return sea_state_censor_nonce_claim($nonce, $ttl);
 }
 
 /**
  * 前台 AJAX 检测：返回 array('ok'=>1,'bad'=>0/1,'ticket'=>string,'ts'=>int)
- * AI 异常时放行（fail-open），仍签发可用票据。
+ * 仅当 bad=0 时签发可用票据；AI 异常时放行（fail-open）并签发票据。
  */
 function ai_input_censor_api_check($text, $scene)
 {
-    $scene = preg_replace('/[^a-z]/', '', strtolower((string)$scene));
-    if(!in_array($scene, array('comment', 'newscomment', 'gbook', 'err'), true))
+    if(!ai_input_censor_enabled())
+    {
+        return array('ok'=>1, 'bad'=>0, 'off'=>1, 'ticket'=>'', 'ts'=>0);
+    }
+    $scene = ai_input_censor_norm_scene($scene);
+    if(!in_array($scene, array('comment', 'newscomment', 'gbook', 'err', 'danmaku'), true))
     {
         return array('ok'=>0, 'error'=>'参数无效');
     }
@@ -3076,16 +3295,20 @@ function ai_input_censor_api_check($text, $scene)
         return array('ok'=>1, 'bad'=>0, 'fail'=>1, 'ticket'=>ai_input_censor_ticket($text, $scene, $ts), 'ts'=>$ts);
     }
 
+    $bad = !empty($r['bad']) ? 1 : 0;
     return array(
         'ok'     => 1,
-        'bad'    => !empty($r['bad']) ? 1 : 0,
-        'ticket' => ai_input_censor_ticket($text, $scene, $ts),
-        'ts'     => $ts,
+        'bad'    => $bad,
+        'ticket' => $bad === 0 ? ai_input_censor_ticket($text, $scene, $ts) : '',
+        'ts'     => $bad === 0 ? $ts : 0,
     );
 }
 
 /**
- * 服务端提交守卫：开关关闭 / 票据有效 → 放行；否则当场调用 AI 判定，AI 故障放行。
+ * 服务端提交守卫：
+ * - 开关关闭 / 内容为空 → 放行；
+ * - 携带票据时严格校验（绑定 content/scene/ts、一次性使用），校验失败直接拦截；
+ * - 未携带票据（如 App 接口）由服务端当场调用 AI 判定，AI 故障放行。
  *
  * @return bool true=允许提交，false=检测到不合规
  */
@@ -3096,7 +3319,11 @@ function ai_input_censor_guard($text, $scene, $ticket, $ts)
     $text = trim((string)$text);
     if($text === '') return true;
 
-    if(ai_input_censor_verify($text, $scene, $ticket, $ts)) return true;
+    $ticket = is_string($ticket) ? trim($ticket) : '';
+    if($ticket !== '')
+    {
+        return ai_input_censor_verify($text, $scene, $ticket, $ts);
+    }
 
     $r = deepseek_censor_text($text, '用户提交内容');
     if(empty($r['ok'])) return true;

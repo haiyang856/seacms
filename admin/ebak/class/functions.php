@@ -402,26 +402,25 @@ function Ebak_ClearAddsData($data){
 	return $data;
 }
 
-//取得IP
+//取得IP（统一使用 GetIP，支持 IPv6 与可信代理）
 function Ebak_egetip(){
-	if(getenv('HTTP_CLIENT_IP')&&strcasecmp(getenv('HTTP_CLIENT_IP'),'unknown')) 
+	if(function_exists('GetIP'))
 	{
-		$ip=getenv('HTTP_CLIENT_IP');
-	} 
-	elseif(getenv('HTTP_X_FORWARDED_FOR')&&strcasecmp(getenv('HTTP_X_FORWARDED_FOR'),'unknown'))
-	{
-		$ip=getenv('HTTP_X_FORWARDED_FOR');
-	}
-	elseif(getenv('REMOTE_ADDR')&&strcasecmp(getenv('REMOTE_ADDR'),'unknown'))
-	{
-		$ip=getenv('REMOTE_ADDR');
+		$ip=GetIP();
 	}
 	elseif(isset($_SERVER['REMOTE_ADDR'])&&$_SERVER['REMOTE_ADDR']&&strcasecmp($_SERVER['REMOTE_ADDR'],'unknown'))
 	{
-		$ip=$_SERVER['REMOTE_ADDR'];
+		$ip=trim((string)$_SERVER['REMOTE_ADDR']);
 	}
-	$ip=RepPostVar(preg_replace("/^([\d\.]+).*/","\\1",$ip));
-	return $ip;
+	else
+	{
+		$ip='';
+	}
+	if($ip===''||strcasecmp($ip,'unknown')===0||!filter_var($ip,FILTER_VALIDATE_IP))
+	{
+		$ip='0.0.0.0';
+	}
+	return RepPostVar($ip);
 }
 
 
@@ -602,7 +601,6 @@ require(\"../../inc/footer.php\");
 	{
 		$dumpsql.=Ebak_Returnstru($btb[$t],$b_strufour);
 	}
-	$sql=$empire->query("select * from `".$btb[$t]."` limit $s,$num");
 	//取得字段数
 	if(empty($fnum))
 	{
@@ -627,6 +625,8 @@ require(\"../../inc/footer.php\");
 	{
 		$hexf=Ebak_ReturnInStrTbfield($b_dbname,$btb[$t]);
 	}
+	//流式读取数据，避免整表结果集缓冲导致内存溢出
+	$sql=$empire->query_unbuffered("select * from `".$btb[$t]."` limit $s,$num");
 	$b=0;
 	while($r=$empire->fetch($sql))
 	{
@@ -787,14 +787,6 @@ require(\"../../inc/footer.php\");
 	}
 	//自动识别自增项
 	$aufval=(int)$aufval;
-	if($b_autoauf==1&&$auf)
-	{
-		$sql=$empire->query("select * from `".$btb[$t]."` where ".$auf.">".$aufval." order by ".$auf." limit $b_bakline");
-	}
-	else
-	{
-		$sql=$empire->query("select * from `".$btb[$t]."` limit $s,$b_bakline");
-	}
 	//完整插入
 	$inf='';
 	if($b_beover==1)
@@ -806,6 +798,15 @@ require(\"../../inc/footer.php\");
 	if($b_bakdatatype==1)
 	{
 		$hexf=Ebak_ReturnInStrTbfield($b_dbname,$btb[$t]);
+	}
+	//流式读取数据，避免大结果集缓冲导致内存溢出
+	if($b_autoauf==1&&$auf)
+	{
+		$sql=$empire->query_unbuffered("select * from `".$btb[$t]."` where ".$auf.">".$aufval." order by ".$auf." limit $b_bakline");
+	}
+	else
+	{
+		$sql=$empire->query_unbuffered("select * from `".$btb[$t]."` limit $s,$b_bakline");
 	}
 	$b=0;
 	while($r=$empire->fetch($sql))
@@ -907,11 +908,13 @@ function Ebak_EchoReDataSt($tbname,$tbnum,$tb,$pnum,$p){
 //取得表记录数
 function Ebak_GetTotal($dbname,$tbname){
 	global $empire;
-	/*
-	$tr=$empire->fetch1("select count(*) AS total from ".$btb[$t]);
-	$num=$tr[total];
-	*/
 	$tr=$empire->fetch1("SHOW TABLE STATUS LIKE '".$tbname."';");
+	// InnoDB 的 SHOW TABLE STATUS Rows 为估算值，可能为 0 或偏小，会导致备份 LIMIT 截断丢失数据，改用精确 COUNT(*)
+	if($tr)
+	{
+		$cnt=$empire->fetch1("SELECT COUNT(*) AS total FROM `".$tbname."`");
+		$tr['Rows']=$cnt?intval($cnt['total']):0;
+	}
 	return $tr;
 }
 
@@ -1035,12 +1038,35 @@ function Ebak_ReSqlFtext($str,$bakdatatype,$i,$tbstrf){
 	return $restr;
 }
 
+//统计某表备份分卷文件数（取最大分卷序号）
+function Ebak_GetTableFileNum($table,$path){
+	$num=0;
+	if(!is_dir($path)) return 0;
+	$dh=@opendir($path);
+	if(!$dh) return 0;
+	while(($f=readdir($dh))!==false)
+	{
+		if(preg_match('/^'.preg_quote($table,'/').'_(\d+)\.php$/',$f,$m))
+		{
+			$n=intval($m[1]);
+			if($n>$num) $num=$n;
+		}
+	}
+	closedir($dh);
+	return $num;
+}
+
 //替换文件数
 function Ebak_RepFilenum($p,$table,$path){
 	if(empty($p))
 	{$p=0;}
+	$p=intval($p);
 	$file=$path."/config.php";
 	$text=ReadFiletext($file);
+	$rep1="\$tb['".$table."']=0;";
+	$rep2="\$tb['".$table."']=".$p.";";
+	$text=str_replace($rep1,$rep2,$text);
+	//兼容旧版本无引号格式
 	$rep1="\$tb[".$table."]=0;";
 	$rep2="\$tb[".$table."]=".$p.";";
 	$text=str_replace($rep1,$rep2,$text);
@@ -1083,6 +1109,7 @@ function Ebak_Returnstru($table,$strufour){
 	//数据表结构
 	$r=$empire->fetch1("SHOW CREATE TABLE `$table`;");
 	$create=str_replace("\"","\\\"",$r[1]);
+	$create=preg_replace('/utf8mb4_0900_[a-z0-9_]+/i','utf8mb4_unicode_ci',$create);
 	//转为4.0格式
 	if($strufour)
 	{
@@ -1116,11 +1143,14 @@ function Ebak_ReplaceFieldChar($sql){
 //加编码
 function Ebak_AddDbchar($sql){
 	global $phome_db_ver,$phome_db_char,$b_dbchar;
+	//统一为 MySQL 5.6 与 MySQL 9.x 均支持的排序规则
+	$sql=preg_replace('/utf8mb4_0900_[a-z0-9_]+/i','utf8mb4_unicode_ci',$sql);
 	//加编码
-	if($phome_db_ver>='4.1'&&!strstr($sql,'ENGINE=')&&($phome_db_char||$b_dbchar)&&$b_dbchar!='auto')
+	if(($phome_db_ver==='' || $phome_db_ver>='4.1')&&!strstr($sql,'ENGINE=')&&($phome_db_char||$b_dbchar)&&$b_dbchar!='auto')
 	{
 		$dbcharset=$b_dbchar?$b_dbchar:$phome_db_char;
-		$sql=Ebak_DoCreateTable($sql,$phome_db_ver,$dbcharset);
+		if(strtolower($dbcharset)==='utf8') $dbcharset='utf8mb4';
+		$sql=Ebak_DoCreateTable($sql,($phome_db_ver===''?'5.0':$phome_db_ver),$dbcharset);
 	}
 	elseif($phome_db_ver=='4.0'&&strstr($sql,'ENGINE='))
 	{
@@ -1133,10 +1163,20 @@ function Ebak_AddDbchar($sql){
 
 //建表
 function Ebak_DoCreateTable($sql,$mysqlver,$dbcharset){
+	if($mysqlver==='') $mysqlver='5.0';
+	if(strtolower($dbcharset)==='utf8') $dbcharset='utf8mb4';
 	$type=strtoupper(preg_replace("/^\s*CREATE TABLE\s+.+\s+\(.+?\).*(ENGINE|TYPE)\s*=\s*([a-z]+?).*$/isU","\\2",$sql));
-	$type=in_array($type,array('MYISAM','HEAP'))?$type:'MYISAM';
-	return preg_replace("/^\s*(CREATE TABLE\s+.+\s+\(.+?\)).*$/isU","\\1",$sql).
-		($mysqlver>='4.1'?" ENGINE=$type DEFAULT CHARSET=$dbcharset":" TYPE=$type");
+	if(empty($type)||!preg_match('/^[A-Z0-9_]+$/',$type)) $type='INNODB';
+	if($mysqlver>='4.1')
+	{
+		$option=' ENGINE='.$type.' DEFAULT CHARSET='.$dbcharset;
+		if(strtolower($dbcharset)==='utf8mb4') $option.=' COLLATE=utf8mb4_unicode_ci';
+	}
+	else
+	{
+		$option=' TYPE='.$type;
+	}
+	return preg_replace("/^\s*(CREATE TABLE\s+.+\s+\(.+?\)).*$/isU","\\1",$sql).$option;
 }
 
 //返回版权信息
@@ -1171,6 +1211,19 @@ function Ebak_ReData($add,$mypath){
 	}
 	$waitbaktime=(int)$add['waitbaktime'];
 	$btb=explode(",",$b_table);
+	//兼容旧备份：config.php 中分卷数为 0 时按实际分卷文件修复，避免只还原第 1 卷
+	foreach($btb as $tbname)
+	{
+		if(!isset($tb[$tbname]) || intval($tb[$tbname])<=0)
+		{
+			$fnum=Ebak_GetTableFileNum($tbname,$path);
+			if($fnum>0)
+			{
+				$tb[$tbname]=$fnum;
+				Ebak_RepFilenum($fnum,$tbname,$path);
+			}
+		}
+	}
 	$nfile=$path."/".$btb[0]."_1.php?t=0&p=0&mydbname=$add[mydbname]&mypath=$mypath&waitbaktime=$waitbaktime";
 	Header("Location:$nfile");
 	exit();

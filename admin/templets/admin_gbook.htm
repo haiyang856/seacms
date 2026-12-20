@@ -2,11 +2,10 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head><meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-<link  href="img/style.css" rel="stylesheet" type="text/css" />
+<link  href="img/style.css?v=20261213b" rel="stylesheet" type="text/css" />
 <title>留言管理</title>
 <script src="js/jquery.js"></script>
 <script src="js/layer.js"></script>
-<link href="img/style.css" rel="stylesheet" type="text/css" />
 <script src="js/common.js" type="text/javascript"></script>
 <script src="js/main.js" type="text/javascript"></script>
 <script>
@@ -22,29 +21,123 @@ var showLYx=function (id) {
             maxmin: true   //弹出层是否全屏
         });
     }
+function ciBoxes(){return document.querySelectorAll('input[name="e_id[]"]');}
+function ciUpdateCount(){
+    var tip=document.getElementById('ciSelectedCount');
+    if(tip) tip.textContent='已选 '+document.querySelectorAll('input[name="e_id[]"]:checked').length+' 条';
+}
+function ciCheckAll(checked){
+    ciBoxes().forEach(function(box){box.checked=checked;});
+    ciUpdateCount();
+}
+function ciBatch(action,msg){
+    if(!document.querySelector('input[name="e_id[]"]:checked')){alert('请先选择留言');return false;}
+    if(!confirm(msg)) return false;
+    var form=document.forms['newslistform'];
+    form.action='?action='+action;
+    form.submit();
+    return false;
+}
+function gbCsrf(){
+    var meta=document.querySelector('meta[name="csrf-token"]');
+    if(meta&&meta.content) return meta.content;
+    var field=document.querySelector('#gbookCheckAllForm input[name="csrf_token"]');
+    return field?field.value:'';
+}
+function gbToast(msg,isError){
+    var box=document.getElementById('gbToast');
+    if(!box){box=document.createElement('div');box.id='gbToast';document.body.appendChild(box);}
+    box.textContent=msg;
+    box.className='ci-toast show'+(isError?' error':'');
+    clearTimeout(box._timer);
+    box._timer=setTimeout(function(){box.className='ci-toast';},2200);
+}
+function gbCheck(id){
+    var btn=document.getElementById('gb-check-'+id);
+    var row=document.getElementById('gb-row-'+id);
+    if(!btn||btn.disabled) return;
+    btn.disabled=true;
+    var body=new URLSearchParams();
+    body.append('csrf_token',gbCsrf());
+    body.append('ajax','1');
+    body.append('id',id);
+    fetch('admin_comment.php?action=checkgbook',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:body.toString()}).then(function(res){return res.json();}).then(function(res){
+        if(!res||!res.ok){btn.disabled=false;gbToast((res&&res.msg)||'操作失败',true);return;}
+        btn.className='dist-btn';
+        btn.textContent='已审核';
+        var badge=row?row.querySelector('.gb-check-badge'):null;
+        if(badge){badge.className='ci-badge gb-check-badge ok';badge.textContent='已审核';}
+        gbToast(res.msg||'审核成功');
+    }).catch(function(){btn.disabled=false;gbToast('网络错误，请重试',true);});
+}
 </script>
+<style>
+.ci-wrap{padding:16px;font-size:13px;color:#344054}
+.ci-panel{background:#fff;border:1px solid #e4e7ec;border-radius:8px;margin-bottom:14px}
+.ci-toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:13px 14px;margin:0}
+.ci-field{display:flex;flex-direction:column;gap:5px}
+.ci-field label{color:#667085;font-size:12px;line-height:16px}
+.ci-field input{height:34px;padding:0 10px;border:1px solid #d0d5dd;border-radius:5px;min-width:240px;box-sizing:border-box;margin:0;font-size:13px}
+.ci-field select{height:34px;padding:0 10px;border:1px solid #d0d5dd;border-radius:5px;min-width:150px;box-sizing:border-box;margin:0;font-size:13px;background:#fff}
+.ci-btn{display:inline-block;padding:6px 12px;border:1px solid #d0d5dd;border-radius:5px;background:#fff;color:#344054;text-decoration:none;cursor:pointer;line-height:18px;font-size:13px;box-sizing:border-box;margin:0}
+.ci-btn:hover{background:#f2f4f7;text-decoration:none}
+.ci-toolbar>.ci-btn{height:34px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center}
+.ci-btn.primary{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.ci-btn.primary:hover{background:#2560d8;border-color:#2560d8}
+.ci-btn.danger{color:#b42318;border-color:#f0b4ae}
+.ci-btn.danger:hover{background:#fef3f2;border-color:#b42318}
+.ci-total{margin-left:auto;color:#667085;line-height:34px;white-space:nowrap}
+.ci-list-panel{padding:0;overflow:hidden}
+.ci-table{width:100%;border-collapse:collapse;background:#fff}
+.ci-table th,.ci-table td{padding:10px 12px;border-bottom:1px solid #edf0f4;text-align:left;vertical-align:top}
+.ci-table th{background:#f6f8fb;color:#475467;font-weight:600;white-space:nowrap}
+.ci-table tbody tr:hover{background:#f9fbff}
+.ci-check{width:36px;text-align:center}
+.ci-check input{margin:0}
+.ci-id{white-space:nowrap;color:#475467;font-weight:600;line-height:20px}
+.ci-badge{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;line-height:16px;font-weight:500}
+.ci-badge.ok{background:#e7f8ee;color:#0a7d32}
+.ci-badge.pending{background:#fff4df;color:#a86400}
+.ci-msg{max-width:380px;line-height:21px;word-break:break-word}
+.ci-msg .ci-detail-link{white-space:nowrap;margin-left:4px}
+.ci-sub{color:#98a2b3;font-size:12px}
+.ci-time{white-space:nowrap;color:#475467;line-height:20px}
+.ci-actions{display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap;align-items:center}
+.ci-actions .dist-btn{flex:none;padding:2px 7px;font-size:11px;line-height:16px;border-radius:4px}
+.ci-batch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;background:#fcfcfd;border-top:1px solid #edf0f4}
+.ci-checkall{display:inline-flex;align-items:center;gap:5px;color:#475467;white-space:nowrap;cursor:pointer}
+.ci-checkall input{margin:0}
+.ci-muted{color:#667085}
+.ci-batch .ci-muted{margin-left:auto}
+.ci-empty{text-align:center;color:#98a2b3;padding:34px}
+.ci-pager{padding:0 14px 14px}
+.ci-toast{position:fixed;left:50%;top:24px;transform:translateX(-50%);padding:9px 18px;border-radius:6px;background:#101828;color:#fff;line-height:20px;z-index:9999;opacity:0;pointer-events:none;transition:opacity .2s}
+.ci-toast.show{opacity:1}
+.ci-toast.error{background:#b42318}
+@media(max-width:900px){.ci-list-panel{overflow-x:auto}.ci-table{min-width:820px}}
+</style>
 </head>
 <body>
 <!--当前导航-->
 <script type="text/JavaScript">if(parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;扩展&nbsp;&raquo;&nbsp;留言管理 ';</script>
-<div class="r_main">
-<div class="r_content">
-	<div class="r_content_1">
-<table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style">
-<?php
-if($action=='viewgbook'){
+<?php if($action=='viewgbook'){
 $row=$dsql->GetOne("select msg from sea_guestbook where id='$id'");
 $row=is_array($row)?$row:array();
 ?>
-
+<div class="r_main"><div class="r_content"><div class="r_content_1">
+<table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style">
 <tr><td class="td_border">
 <?php echo showFace($row['msg']);?>
 </td></tr>
+</table>
+</div></div></div>
 <?php 
 }elseif($action=='editgbook'){
 $row=$dsql->GetOne("select * from sea_guestbook where id='$id'");
 $row=is_array($row)?$row:array();
 ?>
+<div class="r_main"><div class="r_content"><div class="r_content_1">
+<table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style">
 <form name="newslistform" method="post" action="?action=editgbooksave">
 	<tr class="thead"><th colspan="2">编辑留言</th></tr>
 	<tr>
@@ -61,7 +154,7 @@ $row=is_array($row)?$row:array();
 	</tr>
 	<tr>
 	  <td width="11%" height="30" class="td_border" align="left">&nbsp;留言内容：</td>
-	  <td height="30" class="td_border" align="left"><textarea name="msg" cols="60" rows="5"><?php echo jstrim($row['msg'],500); ?></textarea>&nbsp;更改的留言内容HTML代码不会被屏蔽，可用HTML语法编辑。</td>
+	  <td height="30" class="td_border" align="left"><textarea name="msg" cols="60" rows="5"><?php echo jstrim($row['msg'],500); ?></textarea>&nbsp;留言内容按纯文本保存，HTML代码会被转义。</td>
 	</tr>
 	<tr>
 	  <td width="11%" height="30" class="td_border" align="left">&nbsp;管理员回复：</td>
@@ -71,10 +164,19 @@ $row=is_array($row)?$row:array();
 	<td height="40" colspan="2" align="left" class="td_border"> &nbsp;<input type="submit" name="Submit" value="确认保存" class="rb1"/>&nbsp;&nbsp;<input type="button" value="返    回" onClick="self.location.href='<?php echo $Pirurl;?>'" class="rb1" />&nbsp;&nbsp; <input type="reset" name="reset" value="清除重置" class="rb1"/></td>
 	</tr>
 </form>
+</table>
+</div></div></div>
 <?php
 }else{
 $numPerPage=30;
-if(!empty($keyword)) $whereStr=" where msg like '%".$keyword."%' ";
+$keyword = isset($_GET['keyword']) ? trim(stripslashes((string)$_GET['keyword'])) : (is_string($keyword) ? stripslashes($keyword) : '');
+$checkState = isset($_GET['state']) ? (string)$_GET['state'] : 'all';
+if(!in_array($checkState, array('all','pending','done'), true)) $checkState='all';
+$conds = array();
+if($keyword !== '') $conds[] = "msg like '%".ci_escape($keyword)."%'";
+if($checkState === 'pending') $conds[] = 'ischeck=0';
+elseif($checkState === 'done') $conds[] = 'ischeck=1';
+$whereStr = $conds ? ' where '.implode(' and ', $conds).' ' : '';
 $page = isset($page) ? intval($page) : 1;
 if($page==0) $page=1;
 $csqlStr="select count(*) as dd from `sea_guestbook`$whereStr";
@@ -89,69 +191,101 @@ if ($page>$TotalPage) $page=$TotalPage;
 $limitstart = ($page-1) * $numPerPage;
 if($limitstart<0) $limitstart=0;
 $sqlStr="select id,title,uname,ip,dtime,ischeck,msg from `sea_guestbook`$whereStr order by dtime desc limit $limitstart,$numPerPage";
+$pagerParams = array('action' => 'gbook');
+if($keyword !== '') $pagerParams['keyword'] = $keyword;
+if($checkState !== 'all') $pagerParams['state'] = $checkState;
 ?>
-<form name="newslistform" method="post">
-<tr class="thead"><th colspan="15">留言管理 <input name="keyword" type="text" id="keyword" size="20" value=""  > <input type="submit" name="selectBtn" value="查 询" class="btn" onclick="location.href='?keyword='+escape($('keyword').value);" /></th></tr>
-<?php
-if($TotalResult==0){
-if(!empty($keyword))
-echo "<tr align='center'><td>关键字  <font color=red>\"".$keyword."\"</font>   没有记录</td></tr>";
-else
-echo "<tr align='center'><td colspan=\"15\">   没有记录</td></tr>";
-}else{
-?>
+<div class="ci-wrap">
+  <form class="ci-panel ci-toolbar" method="get" action="admin_comment.php">
+    <input type="hidden" name="action" value="gbook">
+    <div class="ci-field">
+      <label for="keyword">留言内容</label>
+      <input id="keyword" name="keyword" type="text" value="<?php echo ci_e($keyword); ?>" placeholder="输入留言关键字进行搜索">
+    </div>
+    <div class="ci-field">
+      <label for="state">审核状态</label>
+      <select id="state" name="state">
+        <option value="all" <?php echo $checkState==='all' ? 'selected' : ''; ?>>全部留言</option>
+        <option value="pending" <?php echo $checkState==='pending' ? 'selected' : ''; ?>>待审核</option>
+        <option value="done" <?php echo $checkState==='done' ? 'selected' : ''; ?>>已审核</option>
+      </select>
+    </div>
+    <button class="ci-btn primary" type="submit">查询</button>
+    <a class="ci-btn" href="admin_comment.php?action=gbook">重置</a>
+    <button class="ci-btn" type="submit" form="gbookCheckAllForm" onclick="return confirm('确定将全部留言标记为已审核吗？')">一键审核所有留言</button>
+    <span class="ci-total">共 <?php echo intval($TotalResult); ?> 条留言</span>
+  </form>
+  <form method="post" id="gbookCheckAllForm" style="display:none">
+    <?php echo admin_csrf_field(); ?>
+    <input type="hidden" name="action" value="checkallgbook">
+  </form>
 
-<tr>
-<td width="10%" height="30" class="td_btop3">ID </td>
-<td class="td_btop3">留言内容 </td>
-<td class="td_btop3">留言者IP </td>
-<td class="td_btop3">留言时间 </td>
-<td width="10%" class="td_btop3">留言人</td>
-<td class="td_btop3">操作</td>
-</tr>
-<?php
-$dsql->SetQuery($sqlStr);
-$dsql->Execute('gbook_list');
-while($row=$dsql->GetObject('gbook_list'))
-{
-?>		
-<tr bgcolor="#FFF" style="background-color:#FFF" onmouseover="style.backgroundColor='#E6F2FB'" onmouseout="style.backgroundColor='#FFF'">
-<td height="30" class="td_border"><input type="checkbox" value="<?php echo $row->id;?>" name="e_id[]"  class="checkbox" /><?php echo $row->id.".".IsCheck($row->ischeck);?> </td>
-<td class="td_border"><?php echo showFace(encodeHtml(cn_substr($row->msg,40)));?>  <a href="javascript:;" onclick="javascript:showLYx('<?php echo $row->id;?>');">查看详情</a></td>
-<td class="td_border"><?php echo $row->ip;?></td>
-<td class="td_border"><?php echo isCurrentDay($row->dtime);?></td>
-<td class="td_border"><?php echo $row->uname;?></td>
-<td class="td_border"><a href="?action=editgbook&id=<?php echo $row->id;?>" >编辑/回复</a> <a onClick="if(confirm('确定要删除吗')){return true;}else{return false;}" href="?action=delgbook&id=<?php echo $row->id;?>" >删除</a></td>
-</tr>
-<?php }?>	
-    <tr>
-    <td colspan="5"><div class="cuspages"><div class="pages">全选<input type="checkbox" name="chkall" id="chkall" class="checkbox" onClick="checkAll(this.checked,'input','e_id[]')" />反选<input type="checkbox" name="chkothers" id="chkothers" class="checkbox" onClick="checkOthers('input','e_id[]')" /><input type="submit" value="批量删除" onClick="if(confirm('确定要删除吗')){newslistform.action='?action=delallgbook';}else{return false}" class="rb1"  />
-    
-	<input type="submit" value="全部删除" onClick="if(confirm('确定要删除全部吗')){newslistform.action='?action=deltotalgbook'}" class="rb1"/>
-	<input type="submit" value="审核留言" onClick="if(confirm('确定要审核留言吗')){newslistform.action='?action=checkgbook'}" class="rb1"/>
-页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&action=gbook">首页</a> <a href="?page=<?php echo ($page-1);?>&action=gbook">上一页</a> <?php
-              $pgLen = min(10, intval($TotalPage));
-              $pgBefore = intval(ceil($pgLen / 2) - 1);
-              if (intval($page) - $pgBefore < 1) { $pgBegin = 1; $pgEnd = $pgLen; }
-              elseif (intval($page) - $pgBefore + $pgLen > intval($TotalPage)) { $pgBegin = intval($TotalPage) - $pgLen + 1; $pgEnd = intval($TotalPage); }
-              else { $pgBegin = intval($page) - $pgBefore; $pgEnd = intval($page) - $pgBefore + $pgLen - 1; }
-              for ($pgNo = $pgBegin; $pgNo <= $pgEnd; $pgNo++) {
-                  if ($pgNo == intval($page)) echo '<span><font color=red>'.$pgNo.'</font></span>';
-                  else echo '<a href="?page='.$pgNo.'&action=gbook">'.$pgNo.'</a>';
-              }
-              ?> <a href="?page=<?php echo ($page+1);?>&action=gbook">下一页</a> <a href="?page=<?php echo $TotalPage;?>&action=gbook">尾页</a>&nbsp;&nbsp;跳转
-                <input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>
-                &nbsp;&nbsp;
-                <input type="button" value="确 定" class="btn" onclick="location.href='?page='+ document.getElementById('skip').value +'&action=gbook';"/></div></div>
-    </td></tr>
-<?php }?>
-</form>
-<?php }?>
-</table>
-	</div>
-</div>
-</div>
+  <form name="newslistform" method="post" class="ci-panel ci-list-panel">
+    <?php echo admin_csrf_field(); ?>
+    <table class="ci-table">
+      <thead>
+        <tr>
+          <th class="ci-check"><input type="checkbox" class="checkbox" title="全选" onclick="ciCheckAll(this.checked)"></th>
+          <th>ID / 状态</th>
+          <th>留言内容</th>
+          <th>留言人</th>
+          <th>时间 / IP</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+      <?php if($TotalResult==0){ ?>
+        <tr><td colspan="6" class="ci-empty"><?php echo ($keyword !== '' || $checkState !== 'all') ? '当前筛选条件下没有留言' : '暂无留言数据'; ?></td></tr>
+      <?php } else {
+        $gbDelIds = array();
+        $dsql->SetQuery($sqlStr);
+        $dsql->Execute('gbook_list');
+        while($row=$dsql->GetObject('gbook_list'))
+        {
+        $gbDelIds[] = intval($row->id);
+      ?>
+        <tr id="gb-row-<?php echo intval($row->id); ?>">
+          <td class="ci-check"><input type="checkbox" value="<?php echo intval($row->id);?>" name="e_id[]" class="checkbox" onchange="ciUpdateCount()"></td>
+          <td class="ci-id"><?php echo intval($row->id);?><br><span class="ci-badge gb-check-badge <?php echo $row->ischeck==1 ? 'ok' : 'pending'; ?>"><?php echo $row->ischeck==1 ? '已审核' : '待审核'; ?></span></td>
+          <td class="ci-msg"><?php echo showFace(encodeHtml(cn_substr($row->msg,60)));?> <a class="ci-detail-link" href="javascript:;" onclick="showLYx('<?php echo intval($row->id);?>');">查看详情</a></td>
+          <td><?php echo empty($row->uname) ? '匿名用户' : ci_e($row->uname);?></td>
+          <td class="ci-time"><?php echo isCurrentDay($row->dtime);?><br><span class="ci-sub"><?php echo ci_e($row->ip);?></span></td>
+          <td>
+            <div class="ci-actions">
+              <a class="dist-btn" href="?action=editgbook&id=<?php echo intval($row->id);?>">编辑/回复</a>
+              <?php if($row->ischeck==1){ ?>
+              <button type="button" class="dist-btn" disabled>已审核</button>
+              <?php } else { ?>
+              <button type="button" class="dist-btn primary" id="gb-check-<?php echo intval($row->id);?>" onclick="gbCheck(<?php echo intval($row->id);?>)">待审核</button>
+              <?php } ?>
+              <button type="submit" form="gbdel-<?php echo intval($row->id);?>" class="dist-btn danger" onclick="return confirm('确定要删除该留言吗？')">删除</button>
+            </div>
+          </td>
+        </tr>
+      <?php } } ?>
+      </tbody>
+    </table>
+    <div class="ci-batch">
+      <label class="ci-checkall"><input type="checkbox" class="checkbox" onclick="ciCheckAll(this.checked)">全选</label>
+      <button type="button" class="ci-btn primary" onclick="ciBatch('checkgbook','确定将所选留言标记为已审核？')">审核留言</button>
+      <button type="button" class="ci-btn danger" onclick="ciBatch('delallgbook','确定删除所选留言？该操作不可恢复。')">批量删除</button>
+      <button type="button" class="ci-btn danger" onclick="ciBatch('deltotalgbook','确定删除全部留言？该操作不可恢复。')">全部删除</button>
+      <span class="ci-muted" id="ciSelectedCount">已选 0 条</span>
+    </div>
+  </form>
 
+  <?php if(!empty($gbDelIds)){ foreach($gbDelIds as $gbDelId){ ?>
+  <form id="gbdel-<?php echo $gbDelId; ?>" method="post" action="?action=delgbook" style="display:none">
+    <?php echo admin_csrf_field(); ?>
+    <input type="hidden" name="id" value="<?php echo $gbDelId; ?>" />
+  </form>
+  <?php } } ?>
+
+  <?php if($TotalResult>0){ ?>
+  <div class="ci-pager"><?php echo admin_standard_pager($TotalResult, $page, $numPerPage, $pagerParams); ?></div>
+  <?php } ?>
+</div>
+<?php } ?>
 <?php
 viewFoot();
 ?>

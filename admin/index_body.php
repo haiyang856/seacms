@@ -2,6 +2,7 @@
 require_once(dirname(__FILE__)."/config.php");
 require(sea_INC.'/image.func.php');
 require_once("../include/common.php");
+require_once(sea_INC.'/meili_search.php');
 $mysqlver=$dsql->GetOne("select VERSION()");
 
 // ========== 在线升级提示（检测逻辑与 admin_update.php 一致） ==========
@@ -43,7 +44,6 @@ function index_body_fetch_ver($url, $timeout)
 	));
 	$body = curl_exec($ch);
 	$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-	curl_close($ch);
 	if ($body === false || $code < 200 || $code >= 400) return null;
 	return index_body_ver_norm(json_decode($body, true));
 }
@@ -88,12 +88,13 @@ if ($updTipRemoteVer === null) {
 	}
 }
 
-// 判断是否有更新（与 admin_update.php 的 hasUpdate 规则一致）
+// 判断是否有更新（与 admin_update.php 的 hasUpdate 规则一致：仅服务器时间戳更新时才算有升级）
 $updTipHasNew = false;
 if ($updTipRemoteVer !== null) {
-	$updTipHasNew = ($updTipRemoteVer['time'] > $updTipLocalVer['time'])
-		|| ($updTipRemoteVer['ver'] !== '' && $updTipRemoteVer['ver'] !== $updTipLocalVer['ver']);
+	$updTipHasNew = ($updTipRemoteVer['time'] > $updTipLocalVer['time']);
 }
+$updTipLocalTimeText = $updTipLocalVer['time'] > 0 ? date('Y-m-d', $updTipLocalVer['time']) : '未知';
+$updTipRemoteTimeText = ($updTipRemoteVer !== null && $updTipRemoteVer['time'] > 0) ? date('Y-m-d', $updTipRemoteVer['time']) : '未知';
 
 // ========== 仪表盘数据采集 ==========
 // 内容统计（与 admin_info.htm 原始查询一致）
@@ -107,9 +108,28 @@ $todayUser = $dsql->GetOne("select count(*) as dd from sea_member where TO_DAYS(
 $todayUser=is_array($todayUser)?$todayUser:array();
 $gbookWait = $dsql->GetOne("select count(*) as dd from sea_guestbook where ischeck=0");
 $errWait = $dsql->GetOne("select count(*) as dd from sea_erradd where ischeck=0");
-$vplWait = $dsql->GetOne("select count(*) as dd from sea_comment where ischeck=0 and m_type != 1");
-$nplWait = $dsql->GetOne("select count(*) as dd from sea_comment where ischeck=0 and m_type = 1");
-$gbookWait=is_array($gbookWait)?$gbookWait:array(); $errWait=is_array($errWait)?$errWait:array(); $vplWait=is_array($vplWait)?$vplWait:array(); $nplWait=is_array($nplWait)?$nplWait:array(); $totalWait = $gbookWait['dd'] + $errWait['dd'] + $vplWait['dd'] + $nplWait['dd'];
+$gbookWait=is_array($gbookWait)?$gbookWait:array(); $errWait=is_array($errWait)?$errWait:array();
+
+// 互动内容隐藏项与未处理举报（表不存在时按 0 处理，避免影响首页）
+function index_body_safe_count($sql)
+{
+	global $dsql;
+	$result = @mysqli_query($dsql->linkID, $sql);
+	if (!$result) return 0;
+	$row = mysqli_fetch_row($result);
+	mysqli_free_result($result);
+	return $row ? intval($row[0]) : 0;
+}
+$videoCommentHidden = index_body_safe_count("select count(*) from sea_comment where m_type=0 and report_hidden=1");
+$newsCommentHidden = index_body_safe_count("select count(*) from sea_comment where m_type=1 and report_hidden=1");
+$danmakuHidden = index_body_safe_count("select count(*) from sea_danmaku_list where status=3");
+$danmakuReportWait = index_body_safe_count("select count(*) from sea_danmaku_report where status=0");
+$videoCommentReportWait = index_body_safe_count("select count(*) from sea_comment_report where status=0 and m_type=0");
+$newsCommentReportWait = index_body_safe_count("select count(*) from sea_comment_report where status=0 and m_type=1");
+
+$totalWait = intval($gbookWait['dd'] ?? 0) + intval($errWait['dd'] ?? 0)
+	+ $videoCommentHidden + $newsCommentHidden + $danmakuHidden
+	+ $danmakuReportWait + $videoCommentReportWait + $newsCommentReportWait;
 
 // 远程图片数（与 admin_info.htm 一致）
 $remotePic = $dsql->GetOne("select count(*) as dd from sea_data where instr(v_pic,'#err')=0 and instr(v_pic,'http')!=0");
@@ -127,13 +147,32 @@ $todayVod=is_array($todayVod)?$todayVod:array();
 $todayNews = $dsql->GetOne("select count(*) as dd from sea_news where TO_DAYS(from_unixtime(n_addtime)) = TO_DAYS(NOW()) AND n_recycled != 1");
 $todayNews=is_array($todayNews)?$todayNews:array();
 
-// Gzip 压缩是否实际开启（zlib.output_compression 或已注册 ob_gzhandler）
+// Gzip 压缩是否实际开启（PHP zlib / 输出压缩处理器 / Nginx gzip）
 $gzipOn = false;
-if (@ini_get('zlib.output_compression') && strtolower(@ini_get('zlib.output_compression')) !== 'off') {
+$gzipSource = '';
+$zlibCompression = @ini_get('zlib.output_compression');
+if ($zlibCompression && strtolower((string)$zlibCompression) !== 'off' && (string)$zlibCompression !== '0') {
 	$gzipOn = true;
+	$gzipSource = 'PHP zlib';
 } else {
 	foreach (ob_list_handlers() as $h) {
-		if (stripos($h, 'ob_gzhandler') !== false) { $gzipOn = true; break; }
+		if (stripos($h, 'ob_gzhandler') !== false || stripos($h, 'zlib') !== false) {
+			$gzipOn = true;
+			$gzipSource = 'PHP 输出压缩';
+			break;
+		}
+	}
+}
+if (!$gzipOn) {
+	foreach (array('/Applications/ServBay/etc/nginx/nginx.conf', '/etc/nginx/nginx.conf', '/usr/local/etc/nginx/nginx.conf') as $nginxConf) {
+		if (is_file($nginxConf) && is_readable($nginxConf)) {
+			$nginxRaw = @file_get_contents($nginxConf);
+			if (is_string($nginxRaw) && preg_match('/(^|\n)\s*gzip\s+on\s*;/i', $nginxRaw)) {
+				$gzipOn = true;
+				$gzipSource = 'Nginx gzip';
+			}
+			break;
+		}
 	}
 }
 $gzipEnabled = $gzipOn ? 'ON' : 'OFF';
@@ -159,6 +198,160 @@ $serverOS = PHP_OS;
 $hostIP = @gethostbyname($_SERVER['SERVER_NAME']);
 $serverPort = $_SERVER['SERVER_PORT'];
 $mysqlVer = $mysqlver['0'];
+
+// ========== 首页顶部：性能与加速状态检测 ==========
+// Meilisearch 状态
+$meiliCfg = meili_config_read();
+$meiliCircuitOpen = function_exists('meili_circuit_is_open') ? meili_circuit_is_open() : false;
+$meiliHealth = array('ok' => false, 'elapsed_ms' => 0, 'data' => null);
+if ((isset($meiliCfg['enabled']) ? $meiliCfg['enabled'] : 'off') === 'on') {
+	try {
+		$meiliHealth = meili_http_request($meiliCfg, 'GET', '/health', null, 500);
+	} catch (Throwable $e) {
+		$meiliHealth = array('ok' => false, 'elapsed_ms' => 0, 'data' => null);
+	}
+}
+$meiliAvailable = !empty($meiliHealth['ok']) && is_array($meiliHealth['data']) && (isset($meiliHealth['data']['status']) ? $meiliHealth['data']['status'] : '') === 'available';
+if ((isset($meiliCfg['enabled']) ? $meiliCfg['enabled'] : 'off') !== 'on') {
+	$meiliState = array('class' => 'off', 'label' => '未启用', 'detail' => '后台配置中未开启');
+} elseif ($meiliAvailable) {
+	$meiliState = array('class' => 'ok', 'label' => '运行正常', 'detail' => '健康检查 ' . intval($meiliHealth['elapsed_ms']) . ' ms' . ($meiliCircuitOpen ? ' · 熔断冷却中' : ''));
+} elseif ($meiliCircuitOpen) {
+	$meiliState = array('class' => 'warn', 'label' => '熔断中', 'detail' => '已自动回退 MySQL，等待服务恢复');
+} else {
+	$meiliState = array('class' => 'err', 'label' => '服务异常', 'detail' => '已自动回退 MySQL 保障搜索可用');
+}
+
+// Redis 状态（phpredis 扩展优先，未加载时用原始 Socket PING 探测服务）
+$redisHost = isset($GLOBALS['cfg_redishost']) && trim((string)$GLOBALS['cfg_redishost']) !== '' ? trim((string)$GLOBALS['cfg_redishost']) : '127.0.0.1';
+$redisPort = isset($GLOBALS['cfg_redisport']) ? intval($GLOBALS['cfg_redisport']) : 6379;
+if ($redisPort <= 0) {
+	$redisPort = 6379;
+}
+$redisPsw = isset($GLOBALS['cfg_redispsw']) ? (string)$GLOBALS['cfg_redispsw'] : '';
+$redisCacheType = isset($GLOBALS['cfg_cachetype']) ? (string)$GLOBALS['cfg_cachetype'] : 'file';
+$redisExt = class_exists('Redis');
+$redisReachable = false;
+if ($redisExt) {
+	try {
+		$redisObj = new Redis();
+		if (@$redisObj->connect($redisHost, $redisPort, 0.5)) {
+			if ($redisPsw !== '') {
+				@$redisObj->auth($redisPsw);
+			}
+			$pong = @$redisObj->ping();
+			$redisReachable = ($pong === true || $pong === '+PONG' || $pong === 'PONG');
+		}
+		@$redisObj->close();
+	} catch (Throwable $e) {
+		$redisReachable = false;
+	}
+}
+if (!$redisReachable) {
+	$redisFp = @fsockopen($redisHost, $redisPort, $redisErrno, $redisErrstr, 0.5);
+	if (is_resource($redisFp)) {
+		@stream_set_timeout($redisFp, 0, 500000);
+		$redisProbeOk = true;
+		if ($redisPsw !== '') {
+			$authCmd = "*2\r\n$4\r\nAUTH\r\n$" . strlen($redisPsw) . "\r\n" . $redisPsw . "\r\n";
+			@fwrite($redisFp, $authCmd);
+			$authLine = @fgets($redisFp, 512);
+			if (!is_string($authLine) || strpos($authLine, '+OK') !== 0) {
+				$redisProbeOk = false;
+			}
+		}
+		if ($redisProbeOk) {
+			@fwrite($redisFp, "PING\r\n");
+			$pongLine = @fgets($redisFp, 512);
+			$redisReachable = is_string($pongLine) && stripos($pongLine, '+PONG') !== false;
+		}
+		@fclose($redisFp);
+	}
+}
+$redisBenefit = '缓存前台热点数据与查询结果，减少 MySQL 重复查询，提升高并发响应速度';
+$redisCacheEnabled = isset($GLOBALS['cfg_iscache']) && (string)$GLOBALS['cfg_iscache'] === '1';
+if ($redisCacheType === 'redis' && $redisCacheEnabled) {
+	if ($redisReachable && $redisExt) {
+		$redisState = array('class' => 'ok', 'label' => '运行正常', 'detail' => '前台已接入 Redis 缓存');
+	} elseif ($redisReachable && !$redisExt) {
+		$redisState = array('class' => 'err', 'label' => '扩展未加载', 'detail' => '前台 Redis 可达，但 phpredis 扩展未加载');
+	} else {
+		$redisState = array('class' => 'err', 'label' => '连接失败', 'detail' => '前台已配置 Redis 缓存但无法连接服务');
+	}
+} else {
+	if ($redisReachable) {
+		$redisState = array('class' => 'warn', 'label' => '未启用', 'detail' => $redisCacheType === 'redis' ? '前台 Redis 缓存开关未开启' : '前台当前缓存方式：文件缓存');
+		$redisBenefit = '开启 Redis 缓存后可减少前台 MySQL 重复查询、降低数据库压力并提升并发响应速度';
+	} else {
+		$redisState = array('class' => 'off', 'label' => '未启用', 'detail' => $redisCacheType === 'redis' ? '前台 Redis 缓存开关未开启' : '前台当前缓存方式：文件缓存');
+		$redisBenefit = '开启 Redis 缓存后可减少前台 MySQL 重复查询、降低数据库压力并提升并发响应速度';
+	}
+}
+
+// 系统缓存状态（缓存开关 / 缓存类型 / 数据库缓存）
+$cacheSwitch = isset($GLOBALS['cfg_iscache']) ? (string)$GLOBALS['cfg_iscache'] : '0';
+$cacheTypeRaw = isset($GLOBALS['cfg_cachetype']) ? (string)$GLOBALS['cfg_cachetype'] : 'file';
+$cacheTypeName = ($cacheTypeRaw === 'redis') ? 'Redis' : '文件';
+$sqlCacheOn = isset($GLOBALS['cfg_issqlcache']) && (string)$GLOBALS['cfg_issqlcache'] === '1';
+$cacheExpire = isset($GLOBALS['cfg_cachetime']) ? intval($GLOBALS['cfg_cachetime']) : 0;
+if ($cacheSwitch === '1') {
+	$cacheState = array(
+		'class' => 'ok',
+		'label' => '已开启',
+		'detail' => '类型：' . $cacheTypeName . ' · 数据库缓存：' . ($sqlCacheOn ? '开启' : '关闭') . (!$sqlCacheOn ? ' · 周期' . $cacheExpire . '分钟' : ''),
+	);
+} else {
+	$cacheState = array(
+		'class' => 'warn',
+		'label' => '未开启',
+		'detail' => '缓存已关闭 · 类型：' . $cacheTypeName . ' · 数据库缓存：' . ($sqlCacheOn ? '开启' : '关闭'),
+	);
+}
+
+$perfItems = array(
+	array(
+		'name' => 'OPcache',
+		'class' => $opcacheEnabled === 'ON' ? 'ok' : 'warn',
+		'label' => $opcacheEnabled === 'ON' ? '已开启' : '未开启',
+		'detail' => $opcacheEnabled === 'ON' ? 'PHP 字节码缓存已生效' : '建议开启 opcache.enable=1',
+		'benefit' => '缓存 PHP 预编译字节码，减少重复解析编译，降低 CPU 占用并加快响应速度',
+	),
+	array(
+		'name' => 'JIT',
+		'class' => $jitEnabled === 'ON' ? 'ok' : ($opcacheEnabled === 'ON' ? 'warn' : 'off'),
+		'label' => $jitEnabled === 'ON' ? '已开启' : '未开启',
+		'detail' => $jitEnabled === 'ON' ? '热点代码即时编译已生效' : ($opcacheEnabled === 'ON' ? '建议开启 opcache.jit 与 jit_buffer_size' : '需先开启 OPcache'),
+		'benefit' => '将热点代码编译为机器码，减少解释执行开销，提升 PHP 8 计算密集场景性能',
+	),
+	array(
+		'name' => 'Gzip',
+		'class' => $gzipOn ? 'ok' : 'warn',
+		'label' => $gzipOn ? '已开启' : '未开启',
+		'detail' => $gzipOn ? '已启用：' . $gzipSource : '建议开启 PHP zlib 或 Nginx gzip',
+		'benefit' => '压缩 HTML/CSS/JS 等文本响应，减少约 60%-80% 传输体积，加快页面加载并节省带宽',
+	),
+	array(
+		'name' => 'Cache',
+		'class' => $cacheState['class'],
+		'label' => $cacheState['label'],
+		'detail' => $cacheState['detail'],
+		'benefit' => '缓存页面与查询结果，减少重复 SQL 查询与模板解析，降低数据库和 CPU 压力',
+	),
+	array(
+		'name' => 'Meilisearch',
+		'class' => $meiliState['class'],
+		'label' => $meiliState['label'],
+		'detail' => $meiliState['detail'],
+		'benefit' => '搜索/筛选毫秒级响应，复杂查询不压 MySQL，异常自动回退保障可用',
+	),
+	array(
+		'name' => 'Redis',
+		'class' => $redisState['class'],
+		'label' => $redisState['label'],
+		'detail' => $redisState['detail'],
+		'benefit' => $redisBenefit,
+	),
+);
 
 // 函数检测（本项目实际使用的25个常被限制的关键PHP函数）
 $needFuncs = array(
@@ -186,7 +379,7 @@ $funcAllCount = count($funcStatus);
 $funcOkAll = ($funcOkCount == $funcAllCount);
 
 // 待审比例条
-$maxWait = max($gbookWait['dd'], $errWait['dd'], $vplWait['dd'], $nplWait['dd'], 1);
+$maxWait = max(intval($gbookWait['dd'] ?? 0), intval($errWait['dd'] ?? 0), $videoCommentHidden, $newsCommentHidden, $danmakuHidden, $danmakuReportWait, $videoCommentReportWait, $newsCommentReportWait, 1);
 	//require(sea_INC.'/inc/inc_fun_funAdmin.php');
 	//$verLockFile = sea_ROOT.'/data/admin/ver.txt';
 	//$fp = fopen($verLockFile,'r');
@@ -219,7 +412,7 @@ function CmsgetDirSize($dir)
 	return $sizeResult;
 }
 	// 单位自动转换函数
-	$info=$CmsScrpits.$CmsDomain.$CmsInfo.$CmsFileType.$CmsBihe.$CmsScrpite;
+	$info=''; // 不再加载外部版本信息脚本，避免离线环境产生控制台 500 与外部请求
 function CmsgetRealSize($size)
 { 
 	$kb = 1024;         // Kilobyte

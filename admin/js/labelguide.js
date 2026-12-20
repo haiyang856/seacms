@@ -463,7 +463,7 @@
 					desc: '播放/下载地址填写规范与播放器可用的 JS 变量，用于排查播放器与地址配置问题。',
 					notes: [
 						'标准地址格式：集数$地址$后缀，例如 第一集$https://www.xxx.com/video/1.mp4$ckplayer。每行一集，必须包含集数、地址、后缀三部分。',
-						'云盘无密码直接写地址；有密码写「地址,密码」；CKplayer/Dplayer 字幕写「地址|字幕」；弹幕播放器写「地址,aid」。',
+						'云盘无密码直接写地址；有密码写「地址,密码」；弹幕播放器写「地址,aid」。',
 						'播放器参数（JS 变量）：parent.now 播放地址、parent.vid 视频 ID、parent.vfrom 播放器、parent.vpart 当前分集、parent.prePage 上一页地址、parent.nextPage 下一集地址。',
 						'播放器宽度与高度使用 parent.playerw、parent.playerh；解析接口使用 parent.jxAname、parent.jxAapi（B/C/D/E 同理）。',
 						'播放器需全屏时，在 iframe 上添加 allowfullscreen="allowfullscreen" 及各浏览器前缀的 allowfullscreen 属性。'

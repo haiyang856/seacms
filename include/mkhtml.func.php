@@ -165,7 +165,7 @@ function makeDay()
 	if($currentPage>$TotalPage)
 	{
 		$ids="";
-		$sqlt="SELECT tid from sea_data where v_wrong=0 and v_recycled=0 ".$wheresql." GROUP BY tid";
+		$sqlt="SELECT tid from sea_data where v_wrong=0 and v_recycled=0 ".$wheresql." GROUP BY tid ORDER BY tid";
 		$dsql->SetQuery($sqlt);
 		$dsql->Execute('makeDayt');
 		while($rowt=$dsql->GetObject('makeDayt'))
@@ -225,7 +225,7 @@ function makeNewsDay()
 	if($currentPage>$TotalPage)
 	{
 		$ids="";
-		$sqlt="SELECT tid from sea_news where n_recycled=0 ".$wheresql." GROUP BY tid";
+		$sqlt="SELECT tid from sea_news where n_recycled=0 ".$wheresql." GROUP BY tid ORDER BY tid";
 		$dsql->SetQuery($sqlt);
 		$dsql->Execute('makeDayt');
 		while($rowt=$dsql->GetObject('makeDayt'))
@@ -311,9 +311,9 @@ function makeArticleById($vId)
 	$content=str_replace("{news:hit}",$row['n_hit'],$content);
 	$content=str_replace("{news:diggnum}",$row['n_digg'],$content);
 	$content=str_replace("{news:scorenum}",$row['n_score'],$content);
-	$content=str_replace("{news:scorenumer}",$row['n_scorenum'],$content);
-	$scorenum = intval($row['n_scorenum']);
-	$score = $scorenum > 0 ? number_format($row['n_score']/$scorenum,1) : '0.0';
+	$content=str_replace("{news:scorenumer}",sea_score_effective_num($row['n_score'],$row['n_scorenum']),$content);
+	$scorenum = sea_score_effective_num($row['n_score'],$row['n_scorenum']);
+	$score = sea_score_average($row['n_score'],$scorenum);
 	$content=str_replace("{news:score}",$score,$content);
 	$content=str_replace("{news:treadnum}",$row['n_tread'],$content);
 	$content=str_replace("{news:nolinkkeywords}",$row['n_keyword'],$content);
@@ -360,9 +360,9 @@ function makeArticleById($vId)
 	$content=str_replace("{news:addtime}",MyDate('Y-m-d H:i',$row['n_addtime']),$content);
 	$content=str_replace("{news:addtime2}",MyDate('Y-m-d\TH:i:s',$row['n_addtime']),$content);
 	$content=str_replace("{news:scorenum}",$row['n_score'],$content);
-	$content=str_replace("{news:scorenumer}",$row['n_scorenum'],$content);
-	$scorenum = intval($row['n_scorenum']);
-	$score = $scorenum > 0 ? number_format($row['n_score']/$scorenum,1) : '0.0';
+	$content=str_replace("{news:scorenumer}",sea_score_effective_num($row['n_score'],$row['n_scorenum']),$content);
+	$scorenum = sea_score_effective_num($row['n_score'],$row['n_scorenum']);
+	$score = sea_score_average($row['n_score'],$scorenum);
 	$content=str_replace("{news:score}",$score,$content);
 	$content=str_replace("{news:outline}",$row['n_outline'],$content);
 	$content=str_replace("{news:commend}",$row['n_commend'],$content);
@@ -528,10 +528,10 @@ function makeContentById($vId)
 		$content=str_replace("{playpage:note}",$row['v_note'],$content);
 		$content=str_replace("{playpage:longtxt}",$row['v_longtxt'],$content);
 		$content=str_replace("{playpage:diggnum}",$row['v_digg'],$content);
-		$score=$row['v_scorenum']>0?number_format($row['v_score']/$row['v_scorenum'],1):'0.0';
+		$score=sea_score_average($row['v_score'],$row['v_scorenum']);
 	    $content=str_replace("{playpage:score}",$score,$content);
 		$content=str_replace("{playpage:scorenum}",$row['v_score'],$content);
-		$content=str_replace("{playpage:scorenumer}",$row['v_scorenum'],$content);
+		$content=str_replace("{playpage:scorenumer}",sea_score_effective_num($row['v_score'],$row['v_scorenum']),$content);
 		$content=str_replace("{playpage:treadnum}",$row['v_tread'],$content);
 		$content=str_replace("{playpage:nolinkkeywords}",$row['v_tags'],$content);
 		$content=str_replace("{playpage:nolinkjqtype}",$row['v_jq'],$content);
@@ -663,7 +663,7 @@ $str=implode('$$$',$arr1); //最终地址
 				$playerurl=str_replace('//','/',$playerurl);
 				
 				$content = str_replace("{playpage:textlink}",$typeText."&nbsp;&raquo;&nbsp;<a href='".$contentLink2."'>".$row['v_name']."</a>",$content);
-				$content = str_replace("{playpage:player}","<iframe id='cciframe' scrolling='no' frameborder='0' allowfullscreen></iframe><script>var pn=pn;var forcejx1=forcejx;var forcejx2=\"no\";var forcejx3=forcejx;if(forcejx1!=forcejx2 && contains(unforcejxARR,pn)==false){pn=forcejx3;}else{pn=pn;}document.getElementById(\"cciframe\").width = playerw;document.getElementById(\"cciframe\").height = playerh;document.getElementById(\"cciframe\").src = '{$playerurl}'+ pn + '.html';</script>",$content);
+				$content = str_replace("{playpage:player}","<iframe id='cciframe' scrolling='no' frameborder='0' allowfullscreen></iframe><script>var pn=pn;var forcejx1=forcejx;var forcejx2=\"no\";var forcejx3=forcejx;if(forcejx1!=forcejx2 && contains(unforcejxARR,pn)==false){pn=forcejx3;}else{pn=pn;}document.getElementById(\"cciframe\").width = playerw;document.getElementById(\"cciframe\").height = playerh;document.getElementById(\"cciframe\").src = '{$playerurl}'+ pn + '.html?v=20261217fullscreen1';</script>",$content);
 				//$content=$mainClassObj->parseIf($content);
 				$playArr = playData2Ary($row['v_playdata']);
 				makePlayByData($vType,$vId,$playArr,$str2,$content,date('Y-n',$row['v_addtime']),$row['v_enname'],$stringecho);

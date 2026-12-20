@@ -199,18 +199,29 @@ function dist_convert_points($uid, $cents)
     }
     $m = dist_money($cents);
     $now = time();
-    $sql = "UPDATE sea_dist_account SET available_amount=available_amount-{$m},points_converted=points_converted+{$m},version=version+1,update_time={$now}
-        WHERE uid={$uid} AND available_amount>={$m}";
-    if (intval($dsql->ExecuteNoneQuery2($sql)) !== 1) {
-        return array('ok' => false, 'message' => '可提现余额不足');
-    }
     $orderno = dist_new_no('FX');
     $remark = '分销佣金转积分，佣金金额 ' . $m . ' 元';
-    $ok = dist_credit_points($uid, $points, $remark, $orderno);
-    if (!$ok) {
-        // 回滚账户
-        $dsql->ExecuteNoneQuery("UPDATE sea_dist_account SET available_amount=available_amount+{$m},points_converted=GREATEST(points_converted-{$m},0),version=version+1,update_time={$now} WHERE uid={$uid}");
-        return array('ok' => false, 'message' => '积分入账失败，请稍后再试');
+    try {
+        sea_db_tx_begin();
+        $debited = sea_db_execute(
+            "UPDATE sea_dist_account SET available_amount=available_amount-?,points_converted=points_converted+?,version=version+1,update_time=?
+             WHERE uid=? AND available_amount>=?",
+            'ddiid', [$m, $m, $now, $uid, $m]
+        );
+        if ($debited['affected_rows'] !== 1) {
+            throw new RuntimeException('insufficient_available');
+        }
+        if (!dist_credit_points($uid, $points, $remark, $orderno)) {
+            throw new RuntimeException('points_credit_failed');
+        }
+        sea_db_tx_commit();
+    } catch (Throwable $e) {
+        sea_db_tx_rollback();
+        if ($e->getMessage() === 'insufficient_available') {
+            return array('ok' => false, 'message' => '可提现余额不足');
+        }
+        error_log('[DIST CONVERT] uid=' . $uid . ' err=' . intval($e->getCode()));
+        return array('ok' => false, 'message' => '积分入账失败，本次兑换已回滚，请稍后再试');
     }
     // 同步佣金流水状态：已兑换为积分的部分同样置为已发放
     dist_commission_mark_paid($uid, $cents);
@@ -229,28 +240,26 @@ function dist_credit_points($uid, $points, $remark = '', $orderno = '')
     if ($uid <= 0 || $points <= 0) {
         return false;
     }
-    $member = $dsql->GetOne("SELECT username FROM sea_member WHERE id={$uid} limit 1");
+    $member = sea_db_get_one('SELECT username FROM sea_member WHERE id=? LIMIT 1', 'i', [$uid]);
     if (!is_array($member)) {
         return false;
     }
-    $uname = addslashes((string)$member['username']);
     if ($orderno === '') {
         $orderno = dist_new_no('FX');
     }
-    $ordernoEsc = addslashes($orderno);
-    $remarkEsc = addslashes(substr((string)$remark, 0, 255));
-    $ip = addslashes(dist_client_ip());
-    $ua = addslashes(dist_user_agent());
     $now = time();
-    $sql = "INSERT INTO sea_paylog (orderno,uid,uname,rtype,channel,amount,currency,points,ratio,status,trade_no,card_id,card_key,parent_uid,dist_level,dist_rate,remark,ip,user_agent,ext,addtime,paytime)
-        VALUES ('{$ordernoEsc}',{$uid},'{$uname}',3,'dist',0,'POINTS',{$points},0,1,'',0,'',0,0,0,'{$remarkEsc}','{$ip}','{$ua}','',{$now},{$now})";
-    if (!$dsql->ExecuteNoneQuery($sql)) {
-        return false;
-    }
-    $ok = $dsql->ExecuteNoneQuery("UPDATE sea_member SET points=points+{$points} WHERE id={$uid}");
-    if (!$ok) {
-        $dsql->ExecuteNoneQuery("DELETE FROM sea_paylog WHERE orderno='{$ordernoEsc}'");
-        return false;
+    sea_db_execute(
+        "INSERT INTO sea_paylog (orderno,uid,uname,rtype,channel,amount,currency,points,ratio,status,trade_no,card_id,card_key,parent_uid,dist_level,dist_rate,remark,ip,user_agent,ext,addtime,paytime)
+         VALUES (?,?,?,3,'dist',0,'POINTS',?,0,1,'',0,'',0,0,0,?,?,?,'',?,?)",
+        'sisisssii', [
+            $orderno, $uid, (string)$member['username'], $points,
+            substr((string)$remark, 0, 255), substr((string)dist_client_ip(), 0, 45),
+            substr((string)dist_user_agent(), 0, 255), $now, $now
+        ]
+    );
+    $credited = sea_db_execute('UPDATE sea_member SET points=points+? WHERE id=?', 'ii', [$points, $uid]);
+    if ($credited['affected_rows'] !== 1) {
+        throw new RuntimeException('member_points_update_failed');
     }
     return true;
 }

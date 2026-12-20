@@ -58,7 +58,6 @@ function sso_http_request($url, $body = null, $headers = array(), $timeout = 15)
         $errno = curl_errno($ch);
         $error = $errno ? curl_error($ch) : '';
         $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
-        curl_close($ch);
         if ($errno) {
             return array('ok' => false, 'body' => '', 'code' => $code, 'error' => $error);
         }
@@ -80,7 +79,19 @@ function sso_http_request($url, $body = null, $headers = array(), $timeout = 15)
         return array('ok' => false, 'body' => '', 'code' => 0, 'error' => 'HTTP 请求失败');
     }
     $code = 0;
-    if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
+    $responseHeaders = array();
+    if (function_exists('http_get_last_response_headers')) {
+        $lastHeaders = http_get_last_response_headers();
+        if (is_array($lastHeaders)) {
+            $responseHeaders = $lastHeaders;
+        }
+    } else {
+        $definedVars = get_defined_vars();
+        if (isset($definedVars['http_response_header']) && is_array($definedVars['http_response_header'])) {
+            $responseHeaders = $definedVars['http_response_header'];
+        }
+    }
+    if (isset($responseHeaders[0]) && preg_match('/\s(\d{3})\s/', $responseHeaders[0], $m)) {
         $code = intval($m[1]);
     }
     return array('ok' => true, 'body' => (string)$result, 'code' => $code, 'error' => '');

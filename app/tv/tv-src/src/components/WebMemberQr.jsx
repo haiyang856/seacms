@@ -27,8 +27,8 @@ export default function WebMemberQr({ onClose }) {
     description="在手机浏览器中打开网站会员中心，管理资料、会员、充值与已购影片。"
     onClose={onClose}
     wide
+    hideClose
     className="web-member-qr-modal"
-    footer={<button className="btn btn-primary focusable" type="button" onClick={onClose} data-autofocus data-focus-key="web-member-qr-close">知道了</button>}
   >
     <div className="web-member-qr-layout">
       <div className="web-member-qr-panel">

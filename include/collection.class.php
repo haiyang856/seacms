@@ -3,6 +3,7 @@ if(!defined('sea_INC'))
 {
 	exit("Request Error!");
 }
+require_once __DIR__ . '/meili_search.php';
  
 $dcollect = $col = new Collect();
 class Collect
@@ -544,6 +545,8 @@ foreach ($replace_Config as $replace_Name) {
 		unset($v_data['v_des']);
 		unset($v_data['v_playdata']);
 		unset($v_data['v_downdata']);
+		$v_data['v_enname'] = getUniqueEnname(isset($v_data['v_enname']) ? $v_data['v_enname'] : '', 0, isset($v_data['v_name']) ? $v_data['v_name'] : '');
+		$v_data['v_letter'] = strtoupper(substr($v_data['v_enname'], 0, 1));
 		if(insert_record('sea_data',$v_data))
 		{
 			$v_id = $dsql->GetLastID();
@@ -551,6 +554,7 @@ foreach ($replace_Config as $replace_Name) {
 			$playdata=array('v_id'=>$v_id,'tid'=>$v_data['tid'],'body'=>$v_playdata,'body1'=>$v_downdata);
 			insert_record('sea_content',$desdata);
 			insert_record('sea_playdata',$playdata);
+			if ($v_id > 0) meili_sync_video($v_id, 'upsert');
 			return "数据<font color=red>".$v_data['v_name']."</font>已经采集成功<br>";
 		}
 	}
@@ -739,6 +743,10 @@ foreach ($replace_Config as $replace_Name) {
 		//$v_data['v_addtime'] = time();
 		$autocol_str = !empty($v_data['v_from']) ? $i.'. <a href="'.$v_data['v_from'].'" target="_blank">'.$v_data['v_from'].'</a>' :'';
 		$db = !empty($v_data['v_from'])  ? 'sea_co_data':'sea_temp';
+		$allowCols = ($db == 'sea_co_data')
+			? array('v_id','tid','tname','v_name','v_state','v_pic','v_spic','v_gpic','v_hit','v_money','v_rank','v_digg','v_tread','v_commend','v_wrong','v_director','v_enname','v_lang','v_actor','v_color','v_publishyear','v_publisharea','v_addtime','v_topic','v_note','v_tags','v_letter','v_from','v_inbase','v_des','v_playdata','v_downdata','v_jq','v_longtxt')
+			: array('v_id','tid','v_name','v_state','v_pic','v_actor','v_publishyear','v_publisharea','v_addtime','v_note','v_letter','v_playdata','v_des','v_director','v_enname','v_lang');
+		$v_data = array_intersect_key($v_data, array_flip($allowCols));
 		if($db == 'sea_temp')
 		{
 			unset($v_data['tname']);
@@ -780,6 +788,7 @@ foreach ($replace_Config as $replace_Name) {
 	{
 		update_record('sea_data',"where v_id=".$rs['v_id'],array('v_ismake'=>'0','v_state'=>$v_data['v_state'],'v_note'=>$v_data['v_note'],'v_addtime'=>time()));
 		update_record('sea_playdata',"where v_id=".$rs['v_id'],array('body'=>$v_data['v_playdata'],'body1'=>$v_data['v_downdata']));
+		meili_sync_video($rs['v_id'], 'upsert');
 		return "数据<font color=red>".$v_data['v_name']."</font>已存在,仅更新地址及状态<br>";
 	}
 	
@@ -821,6 +830,11 @@ foreach ($replace_Config as $replace_Name) {
 		unset($v_data['v_des']);
 		unset($v_data['v_playdata']);
 		unset($v_data['v_downdata']);
+		if(isset($v_data['v_enname']))
+		{
+			$v_data['v_enname'] = getUniqueEnname($v_data['v_enname'], $rs['v_id'], isset($v_data['v_name']) ? $v_data['v_name'] : '');
+			if(isset($v_data['v_letter'])) $v_data['v_letter'] = strtoupper(substr($v_data['v_enname'], 0, 1));
+		}
 		update_record('sea_data',"where v_id=".$rs['v_id'],$v_data);
 		update_record('sea_data',"where v_id=".$rs['v_id'],array('v_ismake'=>'0'));
 		if(strpos($cfg_gatherset,'Y')!==false){unset($v_data['v_addtime']);}else{update_record('sea_data',"where v_id=".$rs['v_id'],array('v_addtime'=>time()));}
@@ -830,6 +844,7 @@ foreach ($replace_Config as $replace_Name) {
 		{update_record('sea_playdata',"where v_id=".$rs['v_id'],array('body1'=>$v_downdata));}
 		if(strpos($cfg_gatherset,'U')!==false)
 		{update_record('sea_content',"where v_id=".$rs['v_id'],array('body'=>$v_des));}
+		meili_sync_video($rs['v_id'], 'upsert');
 		return "数据<font color=red>".$v_data['v_name']."</font>已存在,更新数据<br>";
 	}
 	
@@ -842,10 +857,16 @@ foreach ($replace_Config as $replace_Name) {
 		unset($v_data['v_des']);
 		unset($v_data['v_playdata']);
 		unset($v_data['v_downdata']);
+		if(isset($v_data['v_enname']))
+		{
+			$v_data['v_enname'] = getUniqueEnname($v_data['v_enname'], $rs['v_id'], isset($v_data['v_name']) ? $v_data['v_name'] : '');
+			if(isset($v_data['v_letter'])) $v_data['v_letter'] = strtoupper(substr($v_data['v_enname'], 0, 1));
+		}
 		update_record('sea_data',"where v_id=".$rs['v_id'],$v_data);
 		update_record('sea_data',"where v_id=".$rs['v_id'],array('v_ismake'=>'0','v_addtime'=>time()));
 		update_record('sea_playdata',"where v_id=".$rs['v_id'],array('body'=>$v_playdata,'body1'=>$v_downdata));
 		update_record('sea_content',"where v_id=".$rs['v_id'],array('body'=>$v_des));
+		meili_sync_video($rs['v_id'], 'upsert');
 		return "数据<font color=red>".$v_data['v_name']."</font>已存在,更新数据,更新图片。<br>";
 	}
 	

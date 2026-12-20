@@ -212,7 +212,11 @@ function play_access_episode($vid, $sourceNo, $episodeNo, $uid = 0)
         $unlocked = (bool)$_SESSION['sea_play_passwords'][$vid];
     } elseif (isset($_POST['password']) && is_string($_POST['password']) && hash_equals((string)($video['v_psd'] ?? ''), $_POST['password'])) {
         $unlocked = true;
-        if (isset($_SESSION)) {
+        // 匿名访客提交播放密码时按需启动会话，保证解锁状态可跨请求保持
+        if (session_status() !== PHP_SESSION_ACTIVE && function_exists('sea_front_session_start')) {
+            sea_front_session_start();
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
             $_SESSION['sea_play_passwords'][$vid] = true;
         }
     }

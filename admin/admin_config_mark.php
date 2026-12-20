@@ -22,7 +22,9 @@ if($dopost=="save")
 		$configstr .= "\${$v} = '".${$v}."';\r\n";
 	}
 	$shortname = "";
-	if(is_uploaded_file($newimg))
+	$newimg = (isset($_FILES['newimg']) && is_array($_FILES['newimg']) && isset($_FILES['newimg']['tmp_name'])) ? $_FILES['newimg']['tmp_name'] : '';
+	$newimg_name = (isset($_FILES['newimg']) && is_array($_FILES['newimg']) && isset($_FILES['newimg']['name'])) ? $_FILES['newimg']['name'] : '';
+	if($newimg !== '' && is_uploaded_file($newimg))
 	{
 		$allowimgtype= explode('|',$cfg_imgtype);
 		$finfo=pathinfo($newimg_name);

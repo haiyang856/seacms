@@ -31,21 +31,62 @@ if ($n_recycled=="ok") $whereStr.=" and d.n_recycled=1";
 if ($n_commend=="ok") $whereStr.=" and d.n_commend>0";
 if (!empty($type)) $whereStr.=" and d.tid in (".getTypeId($type).")";
 if (!empty($keyword)) $whereStr.=" and d.n_title like '%".$keyword."%' or d.n_keyword like '%".$keyword."%' or d.n_author like '%".$keyword."%' or d.n_id = '$keyword'";
-$whereorder = str_replace("where order","order",str_replace("where and","and",$whereStr.$orderStr));
-$csqlStr="select count(*) as dd from `sea_news` d where d.n_recycled=0 ".$whereorder;
-if ($n_recycled=="ok")$csqlStr="select count(*) as dd from `sea_news` d where d.n_recycled=1 ".$whereorder;
-$row = $dsql->GetOne($csqlStr);
-if(is_array($row)){
-$TotalResult = $row['dd'];
-}else{
-$TotalResult = 0;
+$meiliNewsUsed = false;
+$meiliStart = microtime(true);
+$meiliAttempt = null;
+if (function_exists('meili_news_search_ids') && !preg_match('/^[0-9]+$/', trim((string)$keyword)) && ($keyword !== '' || $action === 'nullpic' || $action === 'errpic' || $n_recycled === 'ok' || $n_commend === 'ok' || $type !== '' || $order !== 'n_addtime')) {
+	$mCfg = meili_config_read();
+	$mFilters = array('recycled' => ($n_recycled == "ok" ? 1 : 0));
+	if ($action == "nullpic") $mFilters['has_pic'] = 0;
+	if ($action == "errpic") $mFilters['pic_err'] = 1;
+	if ($n_commend == "ok") $mFilters['commend_gt'] = 0;
+	if (!empty($type)) {
+		$mTypeIds = array_values(array_filter(array_map('intval', explode(',', (string)getTypeId($type)))));
+		if ($mTypeIds) $mFilters['type_ids'] = $mTypeIds;
+	}
+	$mFilterList = meili_build_news_filters($mFilters);
+	$mOrderWhitelist = array('n_addtime' => 'time', 'n_id' => 'id', 'n_hit' => 'hit', 'n_commend' => 'commend');
+	$mOrder = isset($mOrderWhitelist[$order]) ? $mOrderWhitelist[$order] : 'time';
+	$mPage = max(1, intval($page));
+	$mRes = meili_news_search_ids($mCfg, stripslashes((string)$keyword), $mFilterList, $mOrder, $mPage, $numPerPage, array('channel' => 'admin_news', 'cache_channel' => 'admin_news', 'filter_summary' => 'admin_news:' . ($n_recycled == "ok" ? 1 : 0), 'attributes_to_search_on' => array('n_title', 'n_keyword', 'n_author')));
+	if ($mRes['ok']) {
+		$mIds = array_values(array_filter(array_map('intval', $mRes['ids'])));
+		$TotalResult = intval($mRes['total']);
+		$TotalPage = ceil($TotalResult / $numPerPage);
+		if ($TotalPage > 0 && $mPage > $TotalPage) $mPage = $TotalPage;
+		$page = $mPage;
+		$limitstart = max(0, ($mPage - 1) * $numPerPage);
+		if ($mIds) {
+			$mIdList = implode(',', $mIds);
+			$sqlStr = "select d.n_id,d.n_title,d.n_pic,d.n_hit,0,d.tid,d.n_addtime,d.n_commend,t.tname from sea_news d left join `sea_type` t on t.tid=d.tid where d.n_id in ($mIdList) order by FIELD(d.n_id,$mIdList)";
+		} else {
+			$sqlStr = "select d.n_id,d.n_title,d.n_pic,d.n_hit,0,d.tid,d.n_addtime,d.n_commend,t.tname from sea_news d left join `sea_type` t on t.tid=d.tid where 1=0";
+		}
+		$meiliNewsUsed = true;
+	} elseif (!empty($mRes['attempted'])) {
+		$meiliAttempt = $mRes;
+	}
 }
-$TotalPage = ceil($TotalResult/$numPerPage);
-if ($page>$TotalPage) $page=$TotalPage;
-$limitstart = ($page-1) * $numPerPage;
-if($limitstart<0) $limitstart=0;
-$sqlStr="select d.n_id,d.n_title,d.n_pic,d.n_hit,0,d.tid,d.n_addtime,d.n_commend,t.tname from sea_news d left join `sea_type` t on t.tid=d.tid where d.n_recycled=0 ".$whereorder." limit $limitstart,$numPerPage";
-if ($n_recycled=="ok") $sqlStr="select d.n_id,d.n_title,d.n_hit,0,d.tid,d.n_addtime,d.n_commend,t.tname from sea_news d left join `sea_type` t on t.tid=d.tid  where 1=1 ".$whereorder." limit $limitstart,$numPerPage";
+if (!$meiliNewsUsed) {
+	$whereorder = str_replace("where order","order",str_replace("where and","and",$whereStr.$orderStr));
+	$csqlStr="select count(*) as dd from `sea_news` d where d.n_recycled=0 ".$whereorder;
+	if ($n_recycled=="ok")$csqlStr="select count(*) as dd from `sea_news` d where d.n_recycled=1 ".$whereorder;
+	$row = $dsql->GetOne($csqlStr);
+	if(is_array($row)){
+	$TotalResult = $row['dd'];
+	}else{
+	$TotalResult = 0;
+	}
+	$TotalPage = ceil($TotalResult/$numPerPage);
+	if ($page>$TotalPage) $page=$TotalPage;
+	$limitstart = ($page-1) * $numPerPage;
+	if($limitstart<0) $limitstart=0;
+	$sqlStr="select d.n_id,d.n_title,d.n_pic,d.n_hit,0,d.tid,d.n_addtime,d.n_commend,t.tname from sea_news d left join `sea_type` t on t.tid=d.tid where d.n_recycled=0 ".$whereorder." limit $limitstart,$numPerPage";
+	if ($n_recycled=="ok") $sqlStr="select d.n_id,d.n_title,d.n_hit,0,d.tid,d.n_addtime,d.n_commend,t.tname from sea_news d left join `sea_type` t on t.tid=d.tid  where 1=1 ".$whereorder." limit $limitstart,$numPerPage";
+	if (is_array($meiliAttempt)) {
+		meili_record_fallback('admin_news', stripslashes((string)$keyword), 'admin_news:' . ($n_recycled == "ok" ? 1 : 0), $meiliAttempt, intval($TotalResult), $meiliStart);
+	}
+}
 
 ?>
 <div class="r_main">
@@ -126,14 +167,14 @@ $contentUrl=getArticleLink($tid,$n_id,'');
 <tr><td height="30" colspan="11" class="td_border">
 <?php if($n_recycled=="ok"){ ?>
 <div class="cuspages"><div class="pages">
-页次：<?php echo $page;?>/<?php echo $TotalPage;?>  每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">上一页</a> 
-<?php echo makePageNumber($page, 10, $TotalPage, "videolist");?>
+页<?php echo $page;?>/<?php echo $TotalPage;?> 数<?php echo $numPerPage;?>/<?php echo $TotalResult;?> <a href="?page=1&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">上一页</a> 
+<?php echo makePageNumber($page,3,$TotalPage, "videolist");?>
 <a href="?page=<?php echo ($page+1);?>&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">下一页</a> <a href="?page=<?php echo $TotalPage;?>&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">尾页</a>&nbsp;&nbsp;跳转<input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>&nbsp;&nbsp;<input type="button" value="确 定" class="btn" onclick="location.href='?page='+ document.getElementById('skip').value +'&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>';"/></div></div>
 <?php
 }else{ ?>
 <div class="cuspages"><div class="pages">
-页次：<?php echo $page;?>/<?php echo $TotalPage;?>  每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">上一页</a> 
-<?php echo makePageNumber($page, 10, $TotalPage, "videolist");?>
+页<?php echo $page;?>/<?php echo $TotalPage;?> 数<?php echo $numPerPage;?>/<?php echo $TotalResult;?> <a href="?page=1&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">上一页</a> 
+<?php echo makePageNumber($page,3,$TotalPage, "videolist");?>
 <a href="?page=<?php echo ($page+1);?>&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">下一页</a> <a href="?page=<?php echo $TotalPage;?>&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">尾页</a>&nbsp;&nbsp;跳转<input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>&nbsp;&nbsp;<input type="button" value="确 定" class="btn" onclick="location.href='?page='+ document.getElementById('skip').value +'&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>';"/></div></div>
 <?php } ?>
 </td>

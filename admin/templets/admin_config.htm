@@ -7,7 +7,7 @@
 
 
 
-<link href="img/style.css" rel="stylesheet" type="text/css" />
+<link href="img/style.css?v=20261213b" rel="stylesheet" type="text/css" />
 <script src="js/common.js" type="text/javascript"></script>
 <script src="js/main.js" type="text/javascript"></script>
 <script src="js/jquery.js"></script>
@@ -365,12 +365,12 @@ $(function() {
       <tr>
         <td>过滤关键词:</td>
         <td><input type="text" name="edit___cfg_notallowstr" size="80" value="<?php echo htmlspecialchars($cfg_notallowstr, ENT_QUOTES);?>">
-          请以'|'分离，适用于留言/评论</td>
+          请以'|'分离，适用于留言/评论/弹幕；过滤词会替换为 *</td>
       </tr>
       <tr>
         <td>禁止关键词:</td>
         <td><input type="text" name="edit___cfg_banwords" size="80" value="<?php echo $cfg_banwords ;?>">
-          请以'|'分离，适用于留言/评论</td>
+          请以'|'分离，适用于留言/评论/弹幕；命中后禁止发布</td>
       </tr>
 	  <tr>
         <td>搜索过滤词:</td>
@@ -388,7 +388,11 @@ $(function() {
 	$publisharea = array();
 	if(filesize($publishareatxt)>0)
 	{
-		$publisharea = file($publishareatxt);
+		foreach(file($publishareatxt, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line)
+		{
+			$line = trim($line);
+			if($line!=='') $publisharea[] = $line;
+		}
 	}
     $publisharea = implode('|',$publisharea);
     echo htmlspecialchars($publisharea, ENT_QUOTES);
@@ -401,7 +405,11 @@ $(function() {
 	$publishyear = array();
 	if(filesize($publishyeartxt)>0)
 	{
-		$publishyear = file($publishyeartxt);
+		foreach(file($publishyeartxt, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line)
+		{
+			$line = trim($line);
+			if($line!=='') $publishyear[] = $line;
+		}
 	}
     $publishyear = implode('|',$publishyear);
     echo htmlspecialchars($publishyear, ENT_QUOTES);
@@ -414,7 +422,11 @@ $(function() {
 	$publishyuyan = array();
 	if(filesize($publishyuyantxt)>0)
 	{
-		$publishyuyan = file($publishyuyantxt);
+		foreach(file($publishyuyantxt, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line)
+		{
+			$line = trim($line);
+			if($line!=='') $publishyuyan[] = $line;
+		}
 	}
     $publishyuyan = implode('|',$publishyuyan);
     echo htmlspecialchars($publishyuyan, ENT_QUOTES);
@@ -429,7 +441,11 @@ $(function() {
 	$ver = array();
 	if(filesize($vertxt)>0)
 	{
-		$ver = file($vertxt);
+		foreach(file($vertxt, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line)
+		{
+			$line = trim($line);
+			if($line!=='') $ver[] = $line;
+		}
 	}
     $ver = implode('|',$ver);
     echo htmlspecialchars($ver, ENT_QUOTES);
@@ -829,12 +845,49 @@ $(function() {
           &nbsp;&nbsp;关闭:
           <input type="radio" name="edit___cfg_feedbackcheck"  value="0" <?php if ($cfg_feedbackcheck=='0') echo "checked";?> class="radio"/></td>
       </tr>
-	  <tr>
-        <td width="110" align="left" class="td_border">评论审核:</td>
-        <td class="td_border">开启:
-          <input type="radio" name="edit___cfg_gbcheck"  value="1" <?php if ($cfg_gbcheck=='1') echo "checked";?> class="radio"/>
-          &nbsp;&nbsp;关闭:
-          <input type="radio" name="edit___cfg_gbcheck"  value="0" <?php if ($cfg_gbcheck=='0') echo "checked";?> class="radio"/></td>
+      <tr>
+        <td width="110" align="left" class="td_border">弹幕开关:</td>
+        <td class="td_border">
+          开启:
+          <input type="radio" name="edit___cfg_dm_switch" value="1" <?php if (($cfg_dm_switch ?? '')=='1') echo 'checked';?> class="radio" />
+          &nbsp;&nbsp;
+          登录开启:
+          <input type="radio" name="edit___cfg_dm_switch" value="2" <?php if (($cfg_dm_switch ?? '')=='2') echo 'checked';?> class="radio" />
+          &nbsp;&nbsp;
+          关闭:
+          <input type="radio" name="edit___cfg_dm_switch" value="0" <?php if (($cfg_dm_switch ?? '0')=='0') echo 'checked';?> class="radio" />
+          &nbsp;&nbsp;关闭后不加载、不显示弹幕；开启允许游客和登录会员发送，登录开启仅允许会员发送
+        </td>
+      </tr>
+      <tr>
+        <td width="110" align="left" class="td_border">弹幕时间间隔:</td>
+        <td class="td_border"><input type="text" name="edit___cfg_dm_times" size="6" value="<?php echo intval($cfg_dm_times ?? 5);?>" /> 秒&nbsp;&nbsp;两次发送之间的最小间隔，0 表示不限制</td>
+      </tr>
+      <tr>
+        <td width="110" align="left" class="td_border">弹幕发布后:</td>
+        <td class="td_border">
+          显示:
+          <input type="radio" name="edit___cfg_dm_publish_hidden" value="0" <?php if (intval($cfg_dm_publish_hidden ?? 0) !== 1) echo 'checked';?> class="radio" />
+          &nbsp;&nbsp;
+          隐藏:
+          <input type="radio" name="edit___cfg_dm_publish_hidden" value="1" <?php if (intval($cfg_dm_publish_hidden ?? 0) === 1) echo 'checked';?> class="radio" />
+          &nbsp;&nbsp;选择隐藏后新弹幕不公开显示，可在弹幕管理中恢复
+        </td>
+      </tr>
+      <tr>
+        <td width="110" align="left" class="td_border">评论发布后:</td>
+        <td class="td_border">
+          显示:
+          <input type="radio" name="edit___cfg_comment_publish_hidden" value="0" <?php if (intval($cfg_comment_publish_hidden ?? 0) !== 1) echo 'checked';?> class="radio" />
+          &nbsp;&nbsp;
+          隐藏:
+          <input type="radio" name="edit___cfg_comment_publish_hidden" value="1" <?php if (intval($cfg_comment_publish_hidden ?? 0) === 1) echo 'checked';?> class="radio" />
+          &nbsp;&nbsp;选择隐藏后新评论和回复不公开显示，可在评论管理中恢复
+        </td>
+      </tr>
+      <tr>
+        <td width="110" align="left" class="td_border">举报自动隐藏阈值:</td>
+        <td class="td_border"><input type="text" name="edit___cfg_report_hide" size="6" value="<?php echo intval($cfg_report_hide ?? 5);?>" /> 次&nbsp;&nbsp;适用于弹幕、视频评论和新闻评论；不同登录会员举报达到该数量后自动隐藏，0 表示不自动隐藏，仍进入举报复审</td>
       </tr>
       <tr>
         <td width="110"  align="left" class="td_border">前台提交验证码:</td>
@@ -892,17 +945,6 @@ $(function() {
 		  </td>
       </tr>
 	  
-	   <tr>
-        <td>Redis缓存配置:</td>
-        <td class="td_border">
-             主机：<input name="edit___cfg_redishost" type="text" id="edit___cfg_redishost" value="<?php echo htmlspecialchars($cfg_redishost, ENT_QUOTES);?>" size="15" />
-			 &nbsp;&nbsp;
-			 端口：<input name="edit___cfg_redisport" type="text" id="edit___cfg_redisport" value="<?php echo htmlspecialchars($cfg_redisport, ENT_QUOTES);?>" size="5" />
-			 &nbsp;&nbsp;
-			 密码：<input name="edit___cfg_redispsw"  type="text" id="edit___cfg_redispsw" value="<?php echo htmlspecialchars($cfg_redispsw, ENT_QUOTES);?>" size="15" />
-		  &nbsp;为空表示不需要密码</td>
-      </tr>
-	  
       <tr id="sqlcache">
         <td width="110"  align="left" class="td_border">数据库缓存:</td>
         <td class="td_border">开启: <input type="radio" name="edit___cfg_issqlcache" value="1" <?php if ($cfg_issqlcache=='1') echo "checked";?> class="radio"/>
@@ -913,6 +955,13 @@ $(function() {
         <td class="td_border" width="110"  align="left">图片尺寸压缩:</td>
         <td class="td_border">宽度：<input name="edit___cfg_ddimg_width" type="text" id="edit___cfg_ddimg_width" value="<?php echo htmlspecialchars($cfg_ddimg_width, ENT_QUOTES);?>" size="6" />px&nbsp;&nbsp;&nbsp;高度：<input name="edit___cfg_ddimg_height" type="text" id="edit___cfg_ddimg_height" value="<?php echo htmlspecialchars($cfg_ddimg_height, ENT_QUOTES);?>" size="6" />px &nbsp;&nbsp;&nbsp;仅视频和新闻海报图片有效，宽度设置为 0 则关闭，对上传和同步图片均有效
 		  </td>
+      </tr>
+      <tr>
+        <td class="td_border" width="110" align="left">可信代理 IP:</td>
+        <td class="td_border">
+          <textarea cols="60" rows="3" name="edit___cfg_trusted_proxies" id="edit___cfg_trusted_proxies" placeholder="例如：127.0.0.1、10.0.0.0/8、::1、2001:db8::/32"><?php echo htmlspecialchars(isset($cfg_trusted_proxies) ? $cfg_trusted_proxies : '', ENT_QUOTES);?></textarea>
+          <br>每行或逗号分隔，支持 IPv4、IPv6 及 CIDR；仅当访问来源命中此处配置的代理地址时，才解析 X-Forwarded-For 获取真实客户端 IP。站点直连访问请留空
+        </td>
       </tr>
 
       <tr style="display:none;">

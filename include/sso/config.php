@@ -358,43 +358,6 @@ function sso_entry_url($provider)
 }
 
 /**
- * 数据表兜底创建（老站未执行升级时也能使用）
- */
-function sso_ensure_table()
-{
-    static $done = false;
-    if ($done) {
-        return;
-    }
-    $done = true;
-    global $dsql;
-    if (!is_object($dsql)) {
-        return;
-    }
-    $row = $dsql->GetOne("SHOW TABLES LIKE 'sea_member_oauth'");
-    if (is_array($row)) {
-        return;
-    }
-    $sql = "CREATE TABLE IF NOT EXISTS `sea_member_oauth` (
-      `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-      `uid` mediumint(8) unsigned NOT NULL DEFAULT '0',
-      `provider` varchar(20) NOT NULL DEFAULT '',
-      `openid` varchar(128) NOT NULL DEFAULT '',
-      `unionid` varchar(128) NOT NULL DEFAULT '',
-      `nickname` varchar(100) NOT NULL DEFAULT '',
-      `avatar` varchar(255) NOT NULL DEFAULT '',
-      `email` varchar(255) NOT NULL DEFAULT '',
-      `addtime` int(10) unsigned NOT NULL DEFAULT '0',
-      `lasttime` int(10) unsigned NOT NULL DEFAULT '0',
-      PRIMARY KEY (`id`),
-      UNIQUE KEY `uk_provider_openid` (`provider`,`openid`),
-      KEY `idx_uid` (`uid`),
-      KEY `idx_unionid` (`provider`,`unionid`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci";
-    $dsql->ExecuteNoneQuery($sql);
-}
-
-/**
  * HTML 转义
  */
 function sso_html($str)

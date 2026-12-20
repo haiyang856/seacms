@@ -238,7 +238,8 @@ function getplayurl($urls)
 				  $flag=$z["$f"];
 			  }
 		}
-		$str = $str . "<dd flag=\"". $flag ."\"><![CDATA[" . $arr2['1']. "]]></dd>";
+		if($flag != ""){$urlstr = str_replace('|*|'.$flag,'',$arr2['1']);}else{$urlstr = $arr2['1'];}
+		$str = $str . "<dd flag=\"". $flag ."\"><![CDATA[" . $urlstr . "]]></dd>";
 	}
 	$str=str_replace('|*|','$',$str);
 	return $str;

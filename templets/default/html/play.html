@@ -9,6 +9,31 @@
 		<style>
 			.playon a{color:red;}
 			.playvip a{background:#282828 url(images/img/vip.png) no-repeat;}
+			/* 手机端播放页适配：加高播放器、紧凑操作栏、选集侧栏自适应，避免播放界面被裁切 */
+			@media (max-width: 767px){
+				body{overflow-x:hidden;}
+				.myui-player{margin-top:0;}
+				/* 播放器容器移动端通栏，消除左右间隙 */
+				.myui-player>.container{padding-left:0!important;padding-right:0!important;}
+				.myui-player>.container>.row{margin-left:0!important;margin-right:0!important;}
+				.myui-player__item{border-radius:0;}
+				.myui-player__item .tips{display:none;}
+				/* 视频区域高度较原比例增加 60px */
+				.embed-responsive{padding-bottom:calc(62.5% + 60px)!important;}
+				.myui-player__operate{padding:10px 0;flex-wrap:wrap;}
+				.myui-player__operate li{flex:0 0 20%;margin-bottom:6px;}
+				.myui-player__operate li .fa{font-size:17px;}
+				.myui-player__operate li a{font-size:12px;}
+				.myui-player__operate .dropdown-box{left:auto;right:0;margin-left:0!important;max-width:80vw;}
+				#player-sidebar{max-height:none;overflow:visible;}
+				.myui-player__box,.myui-player__item{overflow:hidden;}
+			}
+			/* 页面级全屏：播放器容器铺满视口，保留 iframe 内弹幕层，不触发系统原生全屏 */
+			.player-fixed.sea-player-fullscreen{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;z-index:99999;width:100vw!important;height:100vh!important;height:100dvh!important;margin:0!important;padding:0!important;background:#000!important;}
+			.player-fixed.sea-player-fullscreen .tips,.player-fixed.sea-player-fullscreen .player-fixed-off{display:none!important;}
+			.player-fixed.sea-player-fullscreen .embed-responsive{position:absolute!important;top:0;left:0;width:100%;height:100%!important;padding-bottom:0!important;}
+			.player-fixed.sea-player-fullscreen .embed-responsive iframe{position:absolute;top:0;left:0;width:100%!important;height:100%!important;border:0;}
+			body.sea-player-fullscreen-lock{overflow:hidden!important;background:#000!important;}
 		</style>
 		<script>
 		function hiddenps(){
@@ -109,7 +134,7 @@
 													<div class="dropdown-box bottom">
 														<ul class="item">
 															{playpage:playlist}
-															<li><a href="#player[playlist:i]" tabindex="-1" data-toggle="tab"><font color="{if:{playpage:from}==[playlist:from]}#FFA500{end if}">[playlist:from]</font></a></li>
+															<li><a href="#player[playlist:i]" tabindex="-1" data-toggle="tab"><font color="{if:'{playpage:from}'=='[playlist:from]'}#FFA500{end if}">[playlist:from]</font></a></li>
 															{/playpage:playlist}
 														</ul>
 													</div>
@@ -119,7 +144,7 @@
 										</div>
 										<div class="tab-content mb10">
 											{playpage:playlist}
-											<div id="player[playlist:i]" class="tab-pane fade in{if:{playpage:from}==[playlist:from]} active{end if} clearfix">
+											<div id="player[playlist:i]" class="tab-pane fade in{if:'{playpage:from}'=='[playlist:from]'} active{end if} clearfix">
 												<ul class="myui-content__list playlist clearfix" id="playlist">
 													[playlist:link target=_self]
 												</ul>
@@ -171,12 +196,14 @@
 						</div>
 					</div>
 
+					{if:{playpage:commentenabled}==1}
 					<!-- 评论 -->
 					<div class="myui-panel myui-panel-bg clearfix">
 						<div class="myui-panel-box clearfix" style="padding:15px;">
 							{playpage:comment}
 						</div>
 					</div>
+					{end if}
 				</div>
 
 				<!-- 侧栏 -->

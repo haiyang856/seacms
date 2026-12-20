@@ -1,12 +1,12 @@
 <?php 
 define('InEmpireBAKDbSql',TRUE);
 
-//------------------------- Êý¾Ý¿â -------------------------
+//------------------------- æ•°æ®åº“ -------------------------
 
 function do_dbconnect($dbhost,$dbport,$dbusername,$dbpassword,$dbname=''){
 	global $phome_db_char,$phome_db_ver;
 	$dblocalhost=$dbhost;
-	//¶Ë¿Ú
+	//ç«¯å£
 	if($dbport)
 	{
 		$dblocalhost.=':'.$dbport;
@@ -16,16 +16,13 @@ function do_dbconnect($dbhost,$dbport,$dbusername,$dbpassword,$dbname=''){
 	{
 		eDbConnectError();
 	}
-	//±àÂë
-	if($phome_db_ver>='4.1')
-	{
-		//±àÂë
-		DoSetDbChar($phome_db_char);
-		if($phome_db_ver>='5.0')
-		{
-			@mysql_query("SET sql_mode=''");
-		}
-	}
+	//ç¼–ç 
+	// è®¾ç½®è¿žæŽ¥ç¼–ç ä¸Ž sql_modeï¼ˆå…¼å®¹ MySQL 5.6 ä¸Ž MySQL 9.xï¼‰
+	$dbchar = $phome_db_char ? $phome_db_char : 'utf8mb4';
+	if (strtolower($dbchar) === 'utf8') $dbchar = 'utf8mb4';
+	DoSetDbChar($dbchar);
+	// ä¿ç•™éžä¸¥æ ¼æ¨¡å¼å…¼å®¹æ—§ç‰ˆç©ºå­—ç¬¦ä¸²å†™å…¥æ•°å€¼åˆ—ï¼›å¯ç”¨ ONLY_FULL_GROUP_BY æš´éœ²éžæ³•åˆ†ç»„æŸ¥è¯¢
+	@mysql_query("SET sql_mode='ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION'");
 	if($dbname)
 	{
 		@mysql_select_db($dbname,$dblink);
@@ -41,12 +38,14 @@ function do_dbclose(){
 	}
 }
 
-//ÉèÖÃ±àÂë
+//è®¾ç½®ç¼–ç 
 function do_DoSetDbChar($dbchar){
-	@mysql_query('set character_set_connection='.$dbchar.',character_set_results='.$dbchar.',character_set_client=binary;');
+	if(strtolower($dbchar)==='utf8') $dbchar='utf8mb4';
+	//æ ‡å‡†å­—ç¬¦é›†APIï¼šåŒæ­¥æœåŠ¡å™¨ä¸Žå®¢æˆ·ç«¯åº“çŠ¶æ€ï¼Œæ›¿ä»£é—ç•™çš„ character_set_client=binary ç›´é€šå†™æ³•
+	mysql_set_charset($dbchar);
 }
 
-//È¡µÃmysql°æ±¾
+//å–å¾—mysqlç‰ˆæœ¬
 function do_eGetDBVer($selectdb=0){
 	global $empire;
 	if($selectdb&&$empire)
@@ -60,11 +59,11 @@ function do_eGetDBVer($selectdb=0){
 	return $getdbver;
 }
 
-//ÆÕÍ¨²Ù×÷
+//æ™®é€šæ“ä½œ
 function do_dbconnect_common($dbhost,$dbport,$dbusername,$dbpassword,$dbname=''){
 	global $phome_db_char,$phome_db_ver;
 	$dblocalhost=$dbhost;
-	//¶Ë¿Ú
+	//ç«¯å£
 	if($dbport)
 	{
 		$dblocalhost.=':'.$dbport;
@@ -74,6 +73,7 @@ function do_dbconnect_common($dbhost,$dbport,$dbusername,$dbpassword,$dbname='')
 }
 
 function do_dbquery_common($query,$ecms=0){
+	Ebak_AddQueryNum();
 	if($ecms==0)
 	{
 		$sql=@mysql_query($query);
@@ -85,7 +85,7 @@ function do_dbquery_common($query,$ecms=0){
 	return $sql;
 }
 
-//Ñ¡ÔñÊý¾Ý¿â
+//é€‰æ‹©æ•°æ®åº“
 function do_eUseDb($dbname,$query=0){
 	if($query)
 	{
@@ -100,87 +100,96 @@ function do_eUseDb($dbname,$query=0){
 
 
 
-//------------------------- Êý¾Ý¿â²Ù×÷ -------------------------
+//------------------------- æ•°æ®åº“æ“ä½œ -------------------------
 
 class mysqlquery
 {
-	var $sql;//sqlÓï¾äÖ´ÐÐ½á¹û
-	var $query;//sqlÓï¾ä
-	var $num;//·µ»Ø¼ÇÂ¼Êý
-	var $r;//·µ»ØÊý×é
-	var $id;//·µ»ØÊý¾Ý¿âidºÅ
-	//Ö´ÐÐmysql_query()Óï¾ä
+	var $sql;//sqlè¯­å¥æ‰§è¡Œç»“æžœ
+	var $query;//sqlè¯­å¥
+	var $num;//è¿”å›žè®°å½•æ•°
+	var $r;//è¿”å›žæ•°ç»„
+	var $id;//è¿”å›žæ•°æ®åº“idå·
+	//æ‰§è¡Œmysql_query()è¯­å¥
 	function query($query)
 	{
+		Ebak_AddQueryNum();
 		$this->sql=mysql_query($query) or die(mysql_error()."<br>".$query);
 		return $this->sql;
 	}
-	//Ö´ÐÐmysql_query()Óï¾ä2
+	//æ‰§è¡Œmysql_query()è¯­å¥2
 	function query1($query)
 	{
+		Ebak_AddQueryNum();
 		$this->sql=mysql_query($query);
 		return $this->sql;
 	}
-	//Ö´ÐÐmysql_fetch_array()
-	function fetch($sql)//´Ë·½·¨µÄ²ÎÊýÊÇ$sql¾ÍÊÇsqlÓï¾äÖ´ÐÐ½á¹û
+	//æ‰§è¡Œmysql_query()è¯­å¥(ä¸ç¼“å†²ç»“æžœï¼ŒæŒ‰è¡Œæµå¼è¯»å–ï¼Œé¿å…å¤§è¡¨å ç”¨å†…å­˜)
+	function query_unbuffered($query)
+	{
+		Ebak_AddQueryNum();
+		$this->sql=mysql_unbuffered_query($query) or die(mysql_error()."<br>".$query);
+		return $this->sql;
+	}
+	//æ‰§è¡Œmysql_fetch_array()
+	function fetch($sql)//æ­¤æ–¹æ³•çš„å‚æ•°æ˜¯$sqlå°±æ˜¯sqlè¯­å¥æ‰§è¡Œç»“æžœ
 	{
 		$this->r=mysql_fetch_array($sql);
 		return $this->r;
 	}
-	//Ö´ÐÐfetchone(mysql_fetch_array())
-	//´Ë·½·¨Óëfetch()µÄÇø±ðÊÇ:1¡¢´Ë·½·¨µÄ²ÎÊýÊÇ$query¾ÍÊÇsqlÓï¾ä 
-	//2¡¢´Ë·½·¨ÓÃÓÚwhile(),for()Êý¾Ý¿âÖ¸Õë²»»á×Ô¶¯ÏÂÒÆ£¬¶øfetch()¿ÉÒÔ×Ô¶¯ÏÂÒÆ¡£
+	//æ‰§è¡Œfetchone(mysql_fetch_array())
+	//æ­¤æ–¹æ³•ä¸Žfetch()çš„åŒºåˆ«æ˜¯:1ã€æ­¤æ–¹æ³•çš„å‚æ•°æ˜¯$queryå°±æ˜¯sqlè¯­å¥ 
+	//2ã€æ­¤æ–¹æ³•ç”¨äºŽwhile(),for()æ•°æ®åº“æŒ‡é’ˆä¸ä¼šè‡ªåŠ¨ä¸‹ç§»ï¼Œè€Œfetch()å¯ä»¥è‡ªåŠ¨ä¸‹ç§»ã€‚
 	function fetch1($query)
 	{
 		$this->sql=$this->query($query);
 		$this->r=mysql_fetch_array($this->sql);
 		return $this->r;
 	}
-	//Ö´ÐÐmysql_num_rows()
-	function num($query)//´ËÀàµÄ²ÎÊýÊÇ$query¾ÍÊÇsqlÓï¾ä
+	//æ‰§è¡Œmysql_num_rows()
+	function num($query)//æ­¤ç±»çš„å‚æ•°æ˜¯$queryå°±æ˜¯sqlè¯­å¥
 	{
 		$this->sql=$this->query($query);
 		$this->num=mysql_num_rows($this->sql);
 		return $this->num;
 	}
-	//Ö´ÐÐnumone(mysql_num_rows())
-	//´Ë·½·¨Óënum()µÄÇø±ðÊÇ£º1¡¢´Ë·½·¨µÄ²ÎÊýÊÇ$sql¾ÍÊÇsqlÓï¾äµÄÖ´ÐÐ½á¹û¡£
+	//æ‰§è¡Œnumone(mysql_num_rows())
+	//æ­¤æ–¹æ³•ä¸Žnum()çš„åŒºåˆ«æ˜¯ï¼š1ã€æ­¤æ–¹æ³•çš„å‚æ•°æ˜¯$sqlå°±æ˜¯sqlè¯­å¥çš„æ‰§è¡Œç»“æžœã€‚
 	function num1($sql)
 	{
 		$this->num=mysql_num_rows($sql);
 		return $this->num;
 	}
-	//Ö´ÐÐnumone(mysql_num_rows())
-	//Í³¼Æ¼ÇÂ¼Êý
+	//æ‰§è¡Œnumone(mysql_num_rows())
+	//ç»Ÿè®¡è®°å½•æ•°
 	function gettotal($query)
 	{
 		$this->r=$this->fetch1($query);
 		return $this->r['total'];
 	}
-	//Ö´ÐÐfree(mysql_result_free())
-	//´Ë·½·¨µÄ²ÎÊýÊÇ$sql¾ÍÊÇsqlÓï¾äµÄÖ´ÐÐ½á¹û¡£Ö»ÓÐÔÚÓÃµ½mysql_fetch_arrayµÄÇé¿öÏÂÓÃ
+	//æ‰§è¡Œfree(mysql_result_free())
+	//æ­¤æ–¹æ³•çš„å‚æ•°æ˜¯$sqlå°±æ˜¯sqlè¯­å¥çš„æ‰§è¡Œç»“æžœã€‚åªæœ‰åœ¨ç”¨åˆ°mysql_fetch_arrayçš„æƒ…å†µä¸‹ç”¨
 	function free($sql)
 	{
 		mysql_free_result($sql);
 	}
-	//Ö´ÐÐseek(mysql_data_seek())
-	//´Ë·½·¨µÄ²ÎÊýÊÇ$sql¾ÍÊÇsqlÓï¾äµÄÖ´ÐÐ½á¹û,$pitÎªÖ´ÐÐÖ¸ÕëµÄÆ«ÒÆÊý
+	//æ‰§è¡Œseek(mysql_data_seek())
+	//æ­¤æ–¹æ³•çš„å‚æ•°æ˜¯$sqlå°±æ˜¯sqlè¯­å¥çš„æ‰§è¡Œç»“æžœ,$pitä¸ºæ‰§è¡ŒæŒ‡é’ˆçš„åç§»æ•°
 	function seek($sql,$pit)
 	{
 		mysql_data_seek($sql,$pit);
 	}
-	//Ö´ÐÐid(mysql_insert_id())
-	function lastid()//È¡µÃ×îºóÒ»´ÎÖ´ÐÐmysqlÊý¾Ý¿âidºÅ
+	//æ‰§è¡Œid(mysql_insert_id())
+	function lastid()//å–å¾—æœ€åŽä¸€æ¬¡æ‰§è¡Œmysqlæ•°æ®åº“idå·
 	{
 		$this->id=mysql_insert_id();
 		return $this->id;
 	}
-	//Ö´ÐÐescape_string()º¯Êý
+	//æ‰§è¡Œescape_string()å‡½æ•°
 	function EDbEscapeStr($str){
 		$str=mysql_real_escape_string($str);
 		return $str;
 	}
-	//È¡µÃÊý¾Ý¿â°æ±¾
+	//å–å¾—æ•°æ®åº“ç‰ˆæœ¬
 	function egetdbver()
 	{
 		$this->r=$this->fetch1('select version() as version');

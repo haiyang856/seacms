@@ -1,0 +1,736 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<meta name="robots" content="noindex,nofollow" />
+<title>Meilisearch 搜索服务 - 后台管理</title>
+<link href="img/style.css?v=20261213b" rel="stylesheet" type="text/css" />
+<script src="js/main.js" type="text/javascript"></script>
+<script src="js/common.js" type="text/javascript"></script>
+<style type="text/css">
+.meili-wrap{max-width:1280px;margin:0 auto;padding:14px 16px 24px;font-size:13px;line-height:1.55;color:#25324a}
+.meili-wrap *{box-sizing:border-box}
+.meili-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.meili-tabs a{display:inline-block;padding:8px 18px;border:1px solid #dce1e8;border-radius:6px;text-decoration:none;color:#5b6475;background:#fff;transition:background .18s,border-color .18s,color .18s}
+.meili-tabs a:hover{border-color:#b9c6d8;background:#f3f6fb;color:#263650;text-decoration:none}
+.meili-tabs a.on{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.meili-tabs a.on:hover{background:#245bca;border-color:#245bca;color:#fff}
+.meili-notice{margin:0 0 14px;padding:11px 14px;border:1px solid #dce9e5;border-left:4px solid #3b927b;border-radius:7px;background:#f1f8f5;color:#4f6861;line-height:20px}
+.meili-notice a{color:#2563eb;text-decoration:none}
+.meili-notice-warn{border-color:#f1e3c2;border-left-color:#d99a1b;background:#fdf8ec;color:#7a5a17}
+.meili-notice-error{border-color:#f3d0d0;border-left-color:#d14343;background:#fdf3f3;color:#8f2b2b}
+.meili-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.meili-card{border:1px solid #e2e8f1;border-radius:9px;background:#fff;padding:13px 15px;box-shadow:0 1px 2px rgba(25,42,70,.035)}
+.meili-card-label{color:#8794a8;font-size:12px;margin:0 0 6px}
+.meili-card-value{font-size:18px;font-weight:600;color:#25324a;line-height:1.3;word-break:break-all}
+.meili-card-value small{font-size:12px;font-weight:400;color:#8794a8}
+.meili-card-meta{font-size:12px;font-weight:400;color:#7d8a9c;line-height:1.6}
+.meili-panel{border:1px solid #e2e8f1;border-radius:9px;background:#fff;margin:0 0 14px;overflow:hidden;box-shadow:0 1px 2px rgba(25,42,70,.035)}
+.meili-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid #eef1f6;background:#f8fafd}
+.meili-panel-head h2{margin:0;font-size:14px;font-weight:600;color:#2c3c56}
+.meili-panel-body{padding:14px 16px}
+.meili-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:6px 14px;border:1px solid #cfd8e5;border-radius:6px;background:#fff;color:#46566f;font-size:13px;line-height:18px;font-family:inherit;text-decoration:none;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+.meili-btn:hover{background:#f3f6fb;border-color:#b9c6d8;color:#263650;text-decoration:none}
+.meili-btn-primary{border-color:#2f6fed;background:#2f6fed;color:#fff;font-weight:600}
+.meili-btn-primary:hover{border-color:#245bca;background:#245bca;color:#fff}
+.meili-btn-danger{border-color:#efcfcf;background:#fff;color:#b53030}
+.meili-btn-danger:hover{border-color:#dfaaaa;background:#fff5f5;color:#a52828}
+.meili-btn:disabled{opacity:.5;cursor:not-allowed}
+.meili-table{width:100%;border-collapse:collapse}
+.meili-table th,.meili-table td{padding:9px 12px;border-bottom:1px solid #edf0f4;text-align:left;vertical-align:middle}
+.meili-table th{background:#f6f8fb;color:#5d6c82;font-size:12px;font-weight:600;white-space:nowrap}
+.meili-table tr:last-child td{border-bottom:0}
+.meili-table .meili-nowrap{white-space:nowrap}
+.meili-muted{color:#98a3b3}
+.meili-badge{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;font-size:11px;line-height:18px;white-space:nowrap;background:#eef2f7;color:#5c6f8c}
+.meili-badge-ok{background:#e7f8ee;color:#0a7d32}
+.meili-badge-off{background:#f3f4f6;color:#7b8494}
+.meili-badge-warn{background:#fff4df;color:#a86400}
+.meili-badge-danger{background:#fdecec;color:#b42318}
+.meili-empty{padding:32px 16px;text-align:center;color:#98a3b3}
+.meili-form-row{display:grid;grid-template-columns:180px 1fr;gap:12px;align-items:start;padding:10px 0;border-bottom:1px dashed #eef1f6}
+.meili-form-row:last-child{border-bottom:0}
+.meili-form-row>label{padding-top:6px;text-align:right;color:#5d6c82}
+.meili-field{min-width:0}
+.meili-field input[type=text],.meili-field input[type=password],.meili-field input[type=number],.meili-field select{width:100%;max-width:520px;height:34px;padding:0 10px;border:1px solid #d5dde9;border-radius:6px;background:#fff;color:#25324a;font-size:13px;font-family:inherit;outline:none}
+.meili-field input:focus,.meili-field select:focus{border-color:#2f6fed;box-shadow:0 0 0 3px rgba(47,111,237,.12)}
+.meili-field input[type=number]{max-width:180px}
+.meili-field-hint{margin:5px 0 0;color:#8b97a9;font-size:12px;line-height:18px}
+.meili-check{display:inline-flex;align-items:center;gap:7px;min-height:34px;color:#46566f;cursor:pointer}
+.meili-check input{width:16px;height:16px;margin:0;accent-color:#2f6fed;cursor:pointer}
+.meili-filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.meili-filter input[type=text],.meili-filter select{height:32px;padding:0 8px;border:1px solid #d8dee8;border-radius:5px;background:#fff;font-size:13px}
+.meili-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0 0 12px}
+.meili-toolbar-left,.meili-toolbar-right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.meili-savebar{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid #eef1f6}
+.meili-clip{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meili-check-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 14px}
+.meili-switch-groups{display:grid;grid-template-columns:1fr;gap:12px}
+.meili-switch-group{border:1px solid #e6ecf5;border-radius:7px;background:#fbfcfe;padding:10px 12px}
+.meili-switch-group-title{margin:0 0 6px;font-size:13px;font-weight:600;color:#2c3e58}
+.meili-switch-group .meili-check-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.meili-details{margin:8px 0;border:1px solid #e6ecf5;border-radius:7px;background:#f9fbfd;overflow:hidden}
+.meili-details>summary{padding:9px 12px;cursor:pointer;color:#3c4f6b;font-weight:600}
+.meili-details-body{padding:0 12px 10px;background:#fff}
+.meili-subhead{margin:14px 0 8px;font-size:13px;font-weight:600;color:#3c4f6b}
+.meili-inline-code{font-family:Menlo,Consolas,monospace;font-size:12px;color:#3b5b8a}
+.meili-job-log{margin:10px 0 0;padding:10px 12px;max-height:240px;overflow:auto;border:1px solid #e6ecf5;border-radius:6px;background:#f8fafd;color:#3c4f6b;font-family:Menlo,Consolas,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+.meili-wrap .meili-sync-guide{border:1px solid #e2e8f1;border-radius:8px;background:#fbfcfe;padding:12px 14px;color:#43536b;line-height:20px}
+.meili-wrap .meili-sync-guide-title{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-weight:600;color:#2c3e58;font-size:13px;line-height:20px}
+.meili-wrap .meili-sync-guide-title::before{content:"";display:inline-block;width:3px;height:13px;border-radius:2px;background:#2f6fed}
+.meili-wrap .meili-sync-steps{margin:0 0 8px;padding-left:20px;list-style:decimal outside}
+.meili-wrap .meili-sync-steps li{display:list-item;height:auto;min-height:0;margin:0 0 8px;padding:0;line-height:20px;list-style:decimal outside}
+.meili-wrap .meili-sync-code{display:block;height:auto;margin:6px 0 0;padding:9px 11px;border:1px solid #dde5f0;border-radius:6px;background:#fff;color:#2b4a78;font-family:Menlo,Consolas,monospace;font-size:12px;line-height:1.55;white-space:pre-wrap;word-break:break-all;overflow:visible}
+.meili-wrap .meili-sync-note{margin:0;padding-top:8px;border-top:1px dashed #e3e9f2;color:#7c899c;font-size:12px;line-height:19px}
+@media (max-width:900px){.meili-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.meili-form-row{grid-template-columns:1fr}.meili-form-row>label{text-align:left;padding-top:0}.meili-check-grid,.meili-switch-group .meili-check-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<script type="text/JavaScript">if(parent && parent.$ && parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;首页&nbsp;&raquo;&nbsp;Meilisearch';</script>
+<div class="container" id="cpcontainer">
+<div class="meili-wrap">
+  <nav class="meili-tabs">
+    <a href="?tab=dashboard" class="<?php echo $tab === 'dashboard' ? 'on' : ''; ?>">看板</a>
+    <a href="?tab=settings" class="<?php echo $tab === 'settings' ? 'on' : ''; ?>">设置</a>
+    <a href="?tab=slowlog" class="<?php echo $tab === 'slowlog' ? 'on' : ''; ?>">慢日志查询</a>
+  </nav>
+
+<?php if ($tab === 'dashboard') { ?>
+  <?php if (!$configWritable) { ?>
+  <div class="meili-notice meili-notice-warn">配置文件 data/admin/meiliserach.php 当前不可写，保存设置前请检查目录权限。</div>
+  <?php } ?>
+
+  <?php if ($dashboard['status'] === 'disabled') { ?>
+  <div class="meili-notice meili-notice-warn">Meilisearch 未启用，当前搜索请求将直接使用 MySQL。<a href="?tab=settings">前往设置</a></div>
+  <?php } elseif ($dashboard['status'] === 'error') { ?>
+  <div class="meili-notice meili-notice-error">无法连接 Meilisearch：<?php echo meili_e($dashboard['error']); ?>。搜索请求将自动回退 MySQL。</div>
+  <?php } else { ?>
+  <div class="meili-notice">Meilisearch 服务运行正常，健康检查耗时 <?php echo intval($dashboard['elapsed_ms']); ?> ms。</div>
+  <?php } ?>
+
+  <div class="meili-cards">
+    <div class="meili-card">
+      <div class="meili-card-label">服务状态</div>
+      <div class="meili-card-value">
+        <?php if ($dashboard['status'] === 'ok') { ?><span class="meili-badge meili-badge-ok">在线</span>
+        <?php } elseif ($dashboard['status'] === 'error') { ?><span class="meili-badge meili-badge-danger">连接失败</span>
+        <?php } else { ?><span class="meili-badge meili-badge-off">未启用</span><?php } ?>
+      </div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">版本</div>
+      <div class="meili-card-value"><?php echo $dashboard['version'] !== '' ? meili_e($dashboard['version']) : '<span class="meili-muted">—</span>'; ?></div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">索引数量</div>
+      <div class="meili-card-value"><?php echo count($dashboard['indexes']); ?></div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">索引占用</div>
+      <div class="meili-card-value"><?php echo $dashboard['status'] === 'ok' ? meili_e(meili_format_bytes($dashboard['database_size'])) : '<span class="meili-muted">—</span>'; ?></div>
+    </div>
+  </div>
+
+  <div class="meili-cards">
+    <div class="meili-card">
+      <div class="meili-card-label">慢查询记录</div>
+      <div class="meili-card-value"><?php echo $slowLogEnabled ? '<span class="meili-badge meili-badge-ok">记录中</span>' : '<span class="meili-badge meili-badge-off">未记录</span>'; ?> <small>阈值 <?php echo intval($slowLogThreshold); ?> ms</small></div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">慢日志总数</div>
+      <div class="meili-card-value"><?php echo intval($slowTotal); ?></div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">今日慢日志</div>
+      <div class="meili-card-value"><?php echo intval($slowToday); ?></div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">索引最后更新</div>
+      <div class="meili-card-value meili-card-meta"><?php echo $dashboard['last_update'] > 0 ? date('Y-m-d H:i:s', $dashboard['last_update']) : '<span class="meili-muted">—</span>'; ?></div>
+    </div>
+  </div>
+
+  <div class="meili-cards">
+    <div class="meili-card">
+      <div class="meili-card-label">任务队列</div>
+      <div class="meili-card-value meili-card-meta">
+        排队 <?php echo intval($dashboard['tasks']['enqueued']); ?> / 处理 <?php echo intval($dashboard['tasks']['processing']); ?> / 失败 <?php echo intval($dashboard['tasks']['failed']); ?>
+        <?php if (intval($dashboard['tasks']['failed']) > 0) { ?><span class="meili-badge meili-badge-danger">有失败</span><?php } ?>
+      </div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">数据一致性（MySQL / 索引）</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($mysqlTotal !== null && $dashboard['total_docs'] !== null) { ?>
+          <?php echo intval($mysqlTotal); ?> / <?php echo intval($dashboard['total_docs']); ?>
+          <?php $diff = intval($mysqlTotal) - intval($dashboard['total_docs']); ?>
+          <?php if ($diff === 0) { ?><span class="meili-badge meili-badge-ok">一致</span><?php } else { ?><span class="meili-badge meili-badge-warn">差 <?php echo $diff; ?></span><?php } ?>
+        <?php } else { ?><span class="meili-muted">—</span><?php } ?>
+      </div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">服务进程</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($processInfo['running']) { ?>
+          PID <?php echo meili_e($processInfo['pid']); ?> · 内存 <?php echo meili_e($processInfo['memory_mb']); ?> MB · CPU <?php echo meili_e($processInfo['cpu']); ?>%
+        <?php } elseif ($processInfo['available']) { ?>
+          <span class="meili-muted">未检测到 Meilisearch 进程</span>
+        <?php } else { ?><span class="meili-muted">—</span><?php } ?>
+      </div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">系统卷磁盘</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($diskInfo['available']) { ?>
+          <?php echo meili_e(meili_format_bytes($diskInfo['free'])); ?> / <?php echo meili_e(meili_format_bytes($diskInfo['total'])); ?>
+        <?php } else { ?><span class="meili-muted">—</span><?php } ?>
+      </div>
+    </div>
+  </div>
+
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>索引概览</h2>
+      <a class="meili-btn" href="?tab=dashboard">刷新状态</a>
+    </div>
+    <?php if (!$dashboard['indexes']) { ?>
+    <div class="meili-empty">暂无索引数据<?php echo $dashboard['status'] === 'disabled' ? '（请先在设置中启用并连接 Meilisearch）' : ''; ?></div>
+    <?php } else { ?>
+    <table class="meili-table">
+      <thead>
+        <tr>
+          <th>索引名称</th>
+          <th>文档数</th>
+          <th>字段数</th>
+          <th>索引状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach ($dashboard['indexes'] as $idx) { ?>
+        <tr>
+          <td><code><?php echo meili_e($idx['uid']); ?></code></td>
+          <td><?php echo intval($idx['documents']); ?></td>
+          <td><?php echo intval($idx['fields']); ?></td>
+          <td><?php echo $idx['indexing'] ? '<span class="meili-badge meili-badge-warn">索引中</span>' : '<span class="meili-badge meili-badge-ok">空闲</span>'; ?></td>
+        </tr>
+        <?php } ?>
+      </tbody>
+    </table>
+    <div class="meili-panel-body" style="border-top:1px solid #eef1f6">
+      <h3 class="meili-subhead" style="margin-top:0">字段覆盖分布</h3>
+      <?php foreach ($dashboard['indexes'] as $idx) { ?>
+        <?php if (empty($idx['field_distribution'])) { continue; } ?>
+        <details class="meili-details">
+          <summary><?php echo meili_e($idx['uid']); ?>（<?php echo intval($idx['documents']); ?> 文档，<?php echo count($idx['field_distribution']); ?> 字段）</summary>
+          <div class="meili-details-body">
+            <table class="meili-table">
+              <thead><tr><th>字段</th><th>有值文档数</th><th>覆盖率</th></tr></thead>
+              <tbody>
+              <?php foreach ($idx['field_distribution'] as $field => $count) { $pct = intval($idx['documents']) > 0 ? round(intval($count) * 100 / intval($idx['documents']), 1) : 0; ?>
+                <tr>
+                  <td><span class="meili-inline-code"><?php echo meili_e($field); ?></span></td>
+                  <td><?php echo intval($count); ?></td>
+                  <td><?php echo $pct; ?>%</td>
+                </tr>
+              <?php } ?>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      <?php } ?>
+    </div>
+    <?php } ?>
+  </div>
+
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>任务队列</h2>
+      <span class="meili-muted">排队 <?php echo intval($dashboard['tasks']['enqueued']); ?> · 处理中 <?php echo intval($dashboard['tasks']['processing']); ?> · 失败 <?php echo intval($dashboard['tasks']['failed']); ?></span>
+    </div>
+    <?php if (!$dashboard['tasks']['failed_list']) { ?>
+    <div class="meili-empty">暂无失败任务</div>
+    <?php } else { ?>
+    <table class="meili-table">
+      <thead><tr><th>任务 UID</th><th>索引</th><th>类型</th><th>错误信息</th><th>耗时</th><th>完成时间</th></tr></thead>
+      <tbody>
+      <?php foreach ($dashboard['tasks']['failed_list'] as $task) { ?>
+        <tr>
+          <td class="meili-nowrap"><?php echo intval($task['uid']); ?></td>
+          <td><code><?php echo meili_e($task['index_uid']); ?></code></td>
+          <td class="meili-nowrap"><?php echo meili_e($task['type']); ?></td>
+          <td><div class="meili-clip" title="<?php echo meili_e($task['error']); ?>"><?php echo $task['error'] !== '' ? meili_e($task['error']) : '<span class="meili-muted">—</span>'; ?></div></td>
+          <td class="meili-nowrap"><?php echo $task['duration'] !== '' ? meili_e($task['duration']) : '—'; ?></td>
+          <td class="meili-nowrap"><?php echo $task['finished_at'] !== '' ? meili_e($task['finished_at']) : '—'; ?></td>
+        </tr>
+      <?php } ?>
+      </tbody>
+    </table>
+    <?php } ?>
+  </div>
+
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>慢查询概览</h2>
+      <a class="meili-btn" href="?tab=slowlog">查看全部</a>
+    </div>
+    <div class="meili-panel-body">
+      <?php if (!$slowStats) { ?>
+      <div class="meili-empty">暂无慢查询记录</div>
+      <?php } else { ?>
+      <h3 class="meili-subhead" style="margin-top:0">按入口统计</h3>
+      <table class="meili-table">
+        <thead><tr><th>入口</th><th>慢查询数</th><th>平均总耗时</th><th>最大总耗时</th></tr></thead>
+        <tbody>
+        <?php foreach ($slowStats as $stat) { $statChannel = (string)($stat['channel'] ?? ''); $statChannelName = isset($channelLabels[$statChannel]) ? $channelLabels[$statChannel] : ($statChannel !== '' ? $statChannel : '—'); ?>
+          <tr>
+            <td class="meili-nowrap"><?php echo meili_e($statChannelName); ?></td>
+            <td><?php echo intval($stat['c'] ?? 0); ?></td>
+            <td class="meili-nowrap"><?php echo round(floatval($stat['avg_total'] ?? 0), 1); ?> ms</td>
+            <td class="meili-nowrap"><?php echo intval($stat['max_total'] ?? 0); ?> ms</td>
+          </tr>
+        <?php } ?>
+        </tbody>
+      </table>
+      <?php } ?>
+      <?php if ($recentSlow) { ?>
+      <h3 class="meili-subhead">最近慢查询</h3>
+      <table class="meili-table">
+        <thead><tr><th>时间</th><th>入口</th><th>关键词</th><th>总耗时</th><th>处理耗时</th><th>命中数</th><th>回退</th></tr></thead>
+        <tbody>
+        <?php foreach ($recentSlow as $row) { $rowChannel = (string)($row['channel'] ?? ''); $rowChannelName = isset($channelLabels[$rowChannel]) ? $channelLabels[$rowChannel] : ($rowChannel !== '' ? $rowChannel : '—'); ?>
+          <tr>
+            <td class="meili-nowrap"><?php echo intval($row['created_at'] ?? 0) > 0 ? date('Y-m-d H:i:s', intval($row['created_at'])) : '—'; ?></td>
+            <td class="meili-nowrap"><?php echo meili_e($rowChannelName); ?></td>
+            <td><?php echo (string)($row['keyword'] ?? '') !== '' ? meili_e($row['keyword']) : '<span class="meili-muted">—</span>'; ?></td>
+            <td class="meili-nowrap"><?php echo intval($row['total_ms'] ?? 0); ?> ms</td>
+            <td class="meili-nowrap"><?php echo intval($row['processing_ms'] ?? 0); ?> ms</td>
+            <td class="meili-nowrap"><?php echo intval($row['result_count'] ?? 0); ?></td>
+            <td class="meili-nowrap"><?php echo intval($row['is_fallback'] ?? 0) === 1 ? '<span class="meili-badge meili-badge-warn">是</span>' : '<span class="meili-badge meili-badge-off">否</span>'; ?></td>
+          </tr>
+        <?php } ?>
+        </tbody>
+      </table>
+      <?php } ?>
+    </div>
+  </div>
+
+<?php } elseif ($tab === 'settings') { ?>
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>Meilisearch 连接与开关</h2>
+    </div>
+    <div class="meili-panel-body">
+      <?php if (!$configWritable) { ?>
+      <div class="meili-notice meili-notice-warn">配置文件 data/admin/meiliserach.php 当前不可写，请检查 data/admin 目录权限。</div>
+      <?php } ?>
+      <form method="post" id="meiliTestForm" action="?action=test_connection" style="display:none"><?php echo admin_csrf_field(); ?></form>
+      <form method="post" action="?action=save_settings">
+        <?php echo admin_csrf_field(); ?>
+        <div class="meili-form-row">
+          <label>启用 Meilisearch</label>
+          <div class="meili-field">
+            <label class="meili-check"><input type="checkbox" name="enabled" value="on" <?php echo (($cfg['enabled'] ?? 'off') === 'on') ? 'checked' : ''; ?> /> 启用搜索服务</label>
+            <p class="meili-field-hint">关闭后所有搜索入口自动回退 MySQL；停用期间建议保留内容开关与同步配置，便于重新启用。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_host">服务地址</label>
+          <div class="meili-field">
+            <input type="text" id="meili_host" name="host" value="<?php echo meili_e($cfg['host'] ?? 'http://127.0.0.1'); ?>" placeholder="http://127.0.0.1" />
+            <p class="meili-field-hint">仅允许 http:// 或 https:// 地址，不要包含端口；建议仅监听 127.0.0.1。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_port">端口</label>
+          <div class="meili-field">
+            <input type="number" id="meili_port" name="port" min="1" max="65535" value="<?php echo intval($cfg['port'] ?? 7700); ?>" />
+            <p class="meili-field-hint">默认 7700。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_api_key">API Key</label>
+          <div class="meili-field">
+            <input type="password" id="meili_api_key" name="api_key" value="<?php echo meili_e($cfg['api_key'] ?? ''); ?>" autocomplete="new-password" placeholder="后台/Worker 访问密钥，可留空" />
+            <p class="meili-field-hint">用于后台看板与同步请求；请勿填写 master key 并暴露到前台。密钥保存在 data/admin/meiliserach.php。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_connect_timeout">连接超时（毫秒）</label>
+          <div class="meili-field">
+            <input type="number" id="meili_connect_timeout" name="connect_timeout_ms" min="50" max="5000" value="<?php echo intval($cfg['connect_timeout_ms'] ?? 200); ?>" />
+            <p class="meili-field-hint">范围 50–5000，默认 200。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_request_timeout">请求超时（毫秒）</label>
+          <div class="meili-field">
+            <input type="number" id="meili_request_timeout" name="request_timeout_ms" min="100" max="30000" value="<?php echo intval($cfg['request_timeout_ms'] ?? 1000); ?>" />
+            <p class="meili-field-hint">范围 100–30000，默认 1000；超时后搜索请求回退 MySQL。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_max_total_hits">最大命中总数</label>
+          <div class="meili-field">
+            <input type="number" id="meili_max_total_hits" name="max_total_hits" min="1000" max="10000000" step="1000" value="<?php echo intval($cfg['max_total_hits'] ?? 500000); ?>" />
+            <p class="meili-field-hint">对应 Meilisearch 索引设置 pagination.maxTotalHits，控制单次搜索可访问的最大结果数，范围 1000–10000000，默认 500000；保存后会同步到各索引设置，调大可能增加搜索与计数开销。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_reindex_batch_size">重建批次大小</label>
+          <div class="meili-field">
+            <input type="number" id="meili_reindex_batch_size" name="reindex_batch_size" min="100" max="10000" step="100" value="<?php echo intval($cfg['reindex_batch_size'] ?? 2000); ?>" />
+            <p class="meili-field-hint">全量重建索引时每批写入的文档数量，范围 100–10000，默认 2000；调小可降低单次请求内存压力，调大可加快重建速度。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_auto_sync_mode">自动同步队列</label>
+          <div class="meili-field">
+            <select id="meili_auto_sync_mode" name="auto_sync_mode">
+              <option value="off" <?php echo $autoSyncMode === 'off' ? 'selected' : ''; ?>>关闭（默认，不自动处理队列）</option>
+              <option value="system" <?php echo $autoSyncMode === 'system' ? 'selected' : ''; ?>>系统定时任务（外部 cron 调用 CLI）</option>
+              <option value="cms" <?php echo $autoSyncMode === 'cms' ? 'selected' : ''; ?>>CMS 计划任务（SeaCMS 计划任务，前台访问触发）</option>
+            </select>
+            <p class="meili-field-hint">如频繁出现数据索引不同步，可以开启此项自动同步索引。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_auto_sync_interval">同步间隔（分钟）</label>
+          <div class="meili-field">
+            <input type="number" id="meili_auto_sync_interval" name="auto_sync_interval" min="1" max="1440" value="<?php echo intval($autoSyncInterval); ?>" />
+            <p class="meili-field-hint">范围 1–1440，默认 10 分钟；两种定时任务均按此间隔节流，间隔不足时自动跳过。</p>
+            <p class="meili-field-hint" style="margin-top:6px">
+              当前模式：<?php echo $autoSyncMode === 'off' ? '关闭' : ($autoSyncMode === 'system' ? '系统定时任务' : 'CMS 计划任务'); ?>
+              · CMS 计划任务：<?php echo $autoSyncCron ? '已登记（' . meili_e(($autoSyncCron['available'] ?? '0') === '1' ? '启用' : '停用') . '）' : '未登记'; ?>
+              · 上次自动同步：<?php echo !empty($autoSyncState['last_run']) ? meili_e(date('Y-m-d H:i:s', intval($autoSyncState['last_run']))) : '暂无'; ?>
+              <?php if (!empty($autoSyncState['last_result']) && is_array($autoSyncState['last_result'])) { $ar = $autoSyncState['last_result']; ?>
+              （处理 <?php echo intval($ar['processed'] ?? 0); ?> · 失败 <?php echo intval($ar['failed'] ?? 0); ?> · 剩余 <?php echo intval($ar['remaining'] ?? 0); ?><?php echo !empty($ar['reconciled']) ? ' · 已对账' : ''; ?>）
+              <?php } ?>
+            </p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label>自动同步说明</label>
+          <div class="meili-field">
+            <div class="meili-notice" style="display:block;text-align:left;line-height:20px;margin-bottom:8px">
+              <b>三种模式的区别：</b><br />
+              1. <b>关闭</b>：不自动处理同步队列，也不执行每日对账；后台/前台保存时仍会实时内联同步单条或 ≤10 条数据，超过 10 条的批量入队和失败重试需在“队列与重建”页手动处理。<br />
+              2. <b>系统定时任务</b>：适合服务器有 crontab 权限、希望精确控制执行时间的环境；会停用 CMS 计划任务，由系统 cron 调用 CLI 执行。<br />
+              3. <b>CMS 计划任务</b>：无需服务器权限，自动登记 SeaCMS 系统计划任务 <code>meili_sync.php</code>，每 5 分钟检查一次，仅在有前台访问时触发，并按“同步间隔”节流。<br />
+              <b>共同行为：</b>每次实际执行会处理待处理/失败队列（每次最多 5 批 × 200 条），队列无失败且距上次对账满 24 小时时自动执行索引对账；结果记录在上方状态中。
+            </div>
+            <div class="meili-sync-guide">
+              <div class="meili-sync-guide-title">系统定时任务配置示例</div>
+              <ol class="meili-sync-steps">
+                <li>在服务器 crontab 中添加（路径按实际站点目录调整，每分钟或按间隔执行均可，程序内部会按“同步间隔”节流）：
+                  <code class="meili-sync-code">* * * * * <?php echo meili_e($meiliCliWorker); ?> autosync &gt;/dev/null 2&gt;&amp;1</code>
+                </li>
+                <li>也可直接执行以下命令手动测试：
+                  <code class="meili-sync-code">php <?php echo meili_e($meiliCliWorker); ?> autosync</code>
+                </li>
+              </ol>
+              <p class="meili-sync-note">
+                仅当模式为“系统定时任务”时以上命令才会真正执行，其他模式会跳过。
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label>内容开关</label>
+          <div class="meili-field">
+            <?php
+              $frontChannels = array();
+              $adminChannels = array();
+              foreach ($channelLabels as $chKey => $chLabel) {
+                  if (strpos((string)$chKey, 'admin_') === 0) {
+                      $adminChannels[$chKey] = $chLabel;
+                  } else {
+                      $frontChannels[$chKey] = $chLabel;
+                  }
+              }
+              $channelGroups = array('前台项目' => $frontChannels, '后台项目' => $adminChannels);
+            ?>
+            <div class="meili-switch-groups">
+              <?php foreach ($channelGroups as $groupTitle => $groupChannels) { ?>
+              <div class="meili-switch-group">
+                <div class="meili-switch-group-title"><?php echo meili_e($groupTitle); ?></div>
+                <div class="meili-check-grid">
+                  <?php foreach ($groupChannels as $chKey => $chLabel) { $fieldName = 'channel_' . $chKey; ?>
+                  <label class="meili-check"><input type="checkbox" name="<?php echo meili_e($fieldName); ?>" value="on" <?php echo (($cfg[$fieldName] ?? 'on') === 'on') ? 'checked' : ''; ?> /> <?php echo meili_e($chLabel); ?></label>
+                  <?php } ?>
+                </div>
+              </div>
+              <?php } ?>
+            </div>
+            <p class="meili-field-hint">关闭某个入口后，该入口搜索将直接回退 MySQL，其他入口不受影响。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_circuit_fail">熔断失败阈值</label>
+          <div class="meili-field">
+            <input type="number" id="meili_circuit_fail" name="circuit_fail_threshold" min="1" max="100" value="<?php echo intval($cfg['circuit_fail_threshold'] ?? 5); ?>" />
+            <p class="meili-field-hint">连续失败达到次数后进入熔断，范围 1–100，默认 5。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_circuit_cooldown">熔断冷却（秒）</label>
+          <div class="meili-field">
+            <input type="number" id="meili_circuit_cooldown" name="circuit_cooldown_seconds" min="5" max="3600" value="<?php echo intval($cfg['circuit_cooldown_seconds'] ?? 60); ?>" />
+            <p class="meili-field-hint">熔断后等待时间再探测恢复，范围 5–3600，默认 60。</p>
+          </div>
+        </div>
+        <div class="meili-savebar">
+          <input type="submit" value="保存设置" class="meili-btn meili-btn-primary" />
+          <button type="submit" form="meiliTestForm" class="meili-btn">测试连接</button>
+          <a class="meili-btn" href="?tab=settings">重置</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>运维操作</h2>
+    </div>
+    <div class="meili-panel-body">
+      <div class="meili-toolbar" style="margin:0">
+        <div class="meili-toolbar-left">
+          <form method="post" action="?action=clear_tasks" onsubmit="return confirm('确定清理 Meilisearch 已结束的历史任务？');">
+            <?php echo admin_csrf_field(); ?>
+            <button type="submit" class="meili-btn meili-btn-danger">清理历史任务</button>
+          </form>
+          <form method="post" action="?action=reindex" onsubmit="return confirm('确定全量重建全部索引？重建期间搜索继续使用现有索引，完成后自动切换。');">
+            <?php echo admin_csrf_field(); ?>
+            <button type="submit" class="meili-btn"<?php echo $jobRunning ? ' disabled' : ''; ?>>全量重建索引</button>
+          </form>
+          <form method="post" action="?action=retry_failed" onsubmit="return confirm('确定重试同步队列中的失败记录？');">
+            <?php echo admin_csrf_field(); ?>
+            <button type="submit" class="meili-btn"<?php echo $jobRunning ? ' disabled' : ''; ?>>重试失败队列</button>
+          </form>
+        </div>
+      </div>
+      <p class="meili-field-hint" style="margin-top:10px">同步队列：待处理 <span id="meiliQueuePending"><?php echo intval($queuePending); ?></span> 条，失败 <span id="meiliQueueFailed"><?php echo intval($queueFailed); ?></span> 条。全量重建索引在后台逐个重建并自动切换；重试失败队列会将失败记录重置为待处理并在后台重新同步。</p>
+      <?php if (is_array($jobState)) { ?>
+      <?php
+        $jobStatus = (string)($jobState['status'] ?? '');
+        $jobStatusLabels = array('running' => '运行中', 'done' => '已完成', 'failed' => '失败');
+        $jobStatusClasses = array('running' => 'meili-badge-warn', 'done' => 'meili-badge-ok', 'failed' => 'meili-badge-danger');
+        $jobStatusText = isset($jobStatusLabels[$jobStatus]) ? $jobStatusLabels[$jobStatus] : $jobStatus;
+        $jobStatusClass = isset($jobStatusClasses[$jobStatus]) ? $jobStatusClasses[$jobStatus] : '';
+        $jobLabel = (string)($jobState['label'] ?? '');
+        if ($jobLabel === '') {
+            $jobLabel = ((string)($jobState['type'] ?? '') === 'sync') ? '重试失败队列' : '全量重建索引';
+        }
+        $jobStartedAt = intval($jobState['started_at'] ?? 0);
+      ?>
+      <div class="meili-details" id="meiliJobBox" data-running="<?php echo $jobRunning ? '1' : '0'; ?>" style="margin-top:12px">
+        <div class="meili-details-body" style="padding-top:10px">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+            <strong>最近任务：<?php echo meili_e($jobLabel); ?></strong>
+            <span id="meiliJobStatus" class="meili-badge <?php echo $jobStatusClass; ?>"><?php echo meili_e($jobStatusText); ?></span>
+            <span class="meili-muted">开始 <?php echo $jobStartedAt > 0 ? date('Y-m-d H:i:s', $jobStartedAt) : '—'; ?> · 耗时 <span id="meiliJobElapsed"><?php echo intval($jobElapsed); ?></span> 秒</span>
+            <a class="meili-btn" href="?tab=settings">刷新</a>
+          </div>
+          <div id="meiliJobMessage" class="meili-field-hint" style="margin-top:6px"><?php echo meili_e((string)($jobState['message'] ?? '')); ?></div>
+          <pre id="meiliJobLog" class="meili-job-log"><?php echo meili_e($jobLogTail !== '' ? $jobLogTail : '暂无日志'); ?></pre>
+        </div>
+      </div>
+      <?php } ?>
+    </div>
+  </div>
+
+<?php } elseif ($tab === 'slowlog') { ?>
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>慢查询记录设置</h2>
+      <span class="meili-badge <?php echo $slowLogEnabled ? 'meili-badge-ok' : 'meili-badge-off'; ?>"><?php echo $slowLogEnabled ? '记录中' : '未记录'; ?><?php echo $slowLogEnabled ? ' · ' . meili_e($slowLogModes[$slowLogMode]) : ''; ?></span>
+    </div>
+    <div class="meili-panel-body">
+      <?php if (!$configWritable) { ?>
+      <div class="meili-notice meili-notice-warn">配置文件 data/admin/meiliserach.php 当前不可写，请检查 data/admin 目录权限。</div>
+      <?php } ?>
+      <form method="post" action="?action=save_slowlog">
+        <?php echo admin_csrf_field(); ?>
+        <div class="meili-form-row">
+          <label>记录慢查询</label>
+          <div class="meili-field">
+            <label class="meili-check"><input type="checkbox" name="slow_log_enabled" value="on" <?php echo $slowLogEnabled ? 'checked' : ''; ?> /> 是否记录慢查询</label>
+            <p class="meili-field-hint">开启后，搜索封装层按下方记录模式写入慢查询日志；关闭后不再记录新日志，已有记录保留。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_slow_mode">记录模式</label>
+          <div class="meili-field">
+            <select id="meili_slow_mode" name="slow_log_mode">
+              <?php foreach ($slowLogModes as $modeKey => $modeLabel) { ?>
+              <option value="<?php echo meili_e($modeKey); ?>" <?php echo $slowLogMode === $modeKey ? 'selected' : ''; ?>><?php echo meili_e($modeLabel); ?></option>
+              <?php } ?>
+            </select>
+            <p class="meili-field-hint">仅超阈值：处理或总耗时达到阈值才记录；全量记录：每次搜索都记录；仅回退或熔断记录：只在回退 MySQL 或熔断时记录。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_slow_threshold">慢查询阈值（毫秒）</label>
+          <div class="meili-field">
+            <input type="number" id="meili_slow_threshold" name="slow_log_threshold_ms" min="1" max="60000" value="<?php echo intval($slowLogThreshold); ?>" />
+            <p class="meili-field-hint">范围 1–60000，默认 200；仅在“仅超阈值记录”模式下生效。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="meili_slow_retention">日志保留天数</label>
+          <div class="meili-field">
+            <input type="number" id="meili_slow_retention" name="slow_log_retention_days" min="1" max="365" value="<?php echo intval($slowLogRetention); ?>" />
+            <p class="meili-field-hint">范围 1–365，默认 7；超过天数的慢日志会在访问本页面时自动清理。</p>
+          </div>
+        </div>
+        <div class="meili-savebar">
+          <input type="submit" value="保存慢日志设置" class="meili-btn meili-btn-primary" />
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>慢查询记录</h2>
+      <span class="meili-muted">共 <?php echo intval($logTotal); ?> 条</span>
+    </div>
+    <div class="meili-panel-body">
+      <?php if (!$schemaReady) { ?>
+      <div class="meili-notice meili-notice-error">慢日志表尚未创建成功，请检查数据库权限。</div>
+      <?php } ?>
+      <div class="meili-toolbar">
+        <form method="get" class="meili-toolbar-left">
+          <input type="hidden" name="tab" value="slowlog" />
+          <div class="meili-filter" style="margin:0">
+            <select name="channel">
+              <option value="">全部入口</option>
+              <?php foreach ($channelLabels as $key => $label) { ?>
+              <option value="<?php echo meili_e($key); ?>" <?php echo $logChannel === $key ? 'selected' : ''; ?>><?php echo meili_e($label); ?></option>
+              <?php } ?>
+            </select>
+            <select name="engine">
+              <option value="">全部引擎</option>
+              <?php foreach ($engineLabels as $key => $label) { ?>
+              <option value="<?php echo meili_e($key); ?>" <?php echo $logEngine === $key ? 'selected' : ''; ?>><?php echo meili_e($label); ?></option>
+              <?php } ?>
+            </select>
+            <input type="text" name="keyword" value="<?php echo meili_e($logKeyword); ?>" placeholder="关键词" />
+            <button type="submit" class="meili-btn meili-btn-primary">查询</button>
+            <a class="meili-btn" href="?tab=slowlog">重置</a>
+          </div>
+        </form>
+        <form method="post" action="?action=clear_slowlog" class="meili-toolbar-right" onsubmit="return confirm('确定清空全部慢查询日志？此操作不可恢复。');">
+          <?php echo admin_csrf_field(); ?>
+          <button type="submit" class="meili-btn meili-btn-danger">清空慢日志</button>
+        </form>
+      </div>
+
+      <?php if (!$logs) { ?>
+      <div class="meili-empty">暂无慢查询记录</div>
+      <?php } else { ?>
+      <table class="meili-table">
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>入口</th>
+            <th>关键词</th>
+            <th>引擎</th>
+            <th>处理耗时</th>
+            <th>总耗时</th>
+            <th>命中数</th>
+            <th>回退</th>
+            <th>过滤摘要</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach ($logs as $row) { ?>
+          <?php
+            $channelKey = (string)($row['channel'] ?? '');
+            $channelName = isset($channelLabels[$channelKey]) ? $channelLabels[$channelKey] : ($channelKey !== '' ? $channelKey : '—');
+            $engineKey = (string)($row['engine'] ?? '');
+            $engineName = isset($engineLabels[$engineKey]) ? $engineLabels[$engineKey] : ($engineKey !== '' ? $engineKey : '—');
+            $isFallback = intval($row['is_fallback'] ?? 0) === 1;
+            $isCircuitOpen = intval($row['is_circuit_open'] ?? 0) === 1;
+            $filterSummary = (string)($row['filter_summary'] ?? '');
+          ?>
+          <tr>
+            <td class="meili-nowrap"><?php echo intval($row['created_at'] ?? 0) > 0 ? date('Y-m-d H:i:s', intval($row['created_at'])) : '—'; ?></td>
+            <td class="meili-nowrap"><?php echo meili_e($channelName); ?></td>
+            <td><?php echo (string)($row['keyword'] ?? '') !== '' ? meili_e($row['keyword']) : '<span class="meili-muted">—</span>'; ?></td>
+            <td class="meili-nowrap"><span class="meili-badge <?php echo $engineKey === 'meili' ? 'meili-badge-ok' : 'meili-badge-warn'; ?>"><?php echo meili_e($engineName); ?></span></td>
+            <td class="meili-nowrap"><?php echo intval($row['processing_ms'] ?? 0); ?> ms</td>
+            <td class="meili-nowrap"><?php echo intval($row['total_ms'] ?? 0); ?> ms</td>
+            <td class="meili-nowrap"><?php echo intval($row['result_count'] ?? 0); ?></td>
+            <td class="meili-nowrap">
+              <?php if ($isFallback) { ?><span class="meili-badge meili-badge-warn">是</span><?php } else { ?><span class="meili-badge meili-badge-off">否</span><?php } ?>
+              <?php if ($isCircuitOpen) { ?><span class="meili-badge meili-badge-danger">熔断</span><?php } ?>
+            </td>
+            <td><div class="meili-clip" title="<?php echo meili_e($filterSummary); ?>"><?php echo $filterSummary !== '' ? meili_e($filterSummary) : '<span class="meili-muted">—</span>'; ?></div></td>
+          </tr>
+          <?php } ?>
+        </tbody>
+      </table>
+      <div style="padding:12px 0 2px">
+        <?php echo admin_standard_pager($logTotal, $logPage, $logPerPage, array('tab' => 'slowlog', 'channel' => $logChannel, 'engine' => $logEngine, 'keyword' => $logKeyword)); ?>
+      </div>
+      <?php } ?>
+    </div>
+  </div>
+<?php } ?>
+
+</div>
+</div>
+<?php if ($tab === 'settings' && is_array($jobState)) { ?>
+<script type="text/javascript">
+(function(){
+  var box = document.getElementById('meiliJobBox');
+  if (!box) return;
+  var logEl = document.getElementById('meiliJobLog');
+  var statusEl = document.getElementById('meiliJobStatus');
+  var elapsedEl = document.getElementById('meiliJobElapsed');
+  var msgEl = document.getElementById('meiliJobMessage');
+  var pendingEl = document.getElementById('meiliQueuePending');
+  var failedEl = document.getElementById('meiliQueueFailed');
+  var labels = {running:'运行中', done:'已完成', failed:'失败'};
+  var classes = {running:'meili-badge meili-badge-warn', done:'meili-badge meili-badge-ok', failed:'meili-badge meili-badge-danger'};
+  function setButtons(disabled){
+    var btns = document.querySelectorAll('form[action="?action=reindex"] button, form[action="?action=retry_failed"] button');
+    for (var i = 0; i < btns.length; i++) btns[i].disabled = !!disabled;
+  }
+  function render(job){
+    if (!job) return;
+    if (logEl) logEl.textContent = job.log ? job.log : '暂无日志';
+    if (statusEl) {
+      statusEl.className = 'meili-badge ' + (classes[job.status] || '');
+      statusEl.textContent = labels[job.status] || job.status;
+    }
+    if (elapsedEl) elapsedEl.textContent = job.elapsed;
+    if (msgEl) msgEl.textContent = job.message || '';
+    setButtons(job.status === 'running');
+  }
+  function renderQueue(queue){
+    if (!queue) return;
+    if (pendingEl) pendingEl.textContent = queue.pending;
+    if (failedEl) failedEl.textContent = queue.failed;
+  }
+  function poll(){
+    fetch('?action=job_status', {credentials:'same-origin', cache:'no-store'})
+      .then(function(res){ return res.json(); })
+      .then(function(data){
+        if (data && data.job) render(data.job);
+        if (data && data.queue) renderQueue(data.queue);
+        if (data && data.job && data.job.status === 'running') {
+          setTimeout(poll, 3000);
+        }
+      })
+      .catch(function(){ setTimeout(poll, 5000); });
+  }
+  if (box.getAttribute('data-running') === '1') {
+    setTimeout(poll, 2500);
+  }
+})();
+</script>
+<?php } ?>
+<?php viewFoot(); ?>
+</body>
+</html>

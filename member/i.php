@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__.'/../include/session_runtime.php'; sea_front_session_start();
 require_once(dirname(__DIR__)."/include/common.php");
 require_once(sea_INC."/main.class.php");
 require_once(sea_INC."/netpay/order.php");
@@ -10,28 +10,10 @@ $i=intval($i);
 $u=addslashes($_GET['uid'] ?? '');
 if(empty($u) OR !is_numeric($u)){showmsg('无法获取目标用户ID', '../index.php');exit;}
 
-function GetRealIP()
-{
-    
-	if(!empty($_SERVER["REMOTE_ADDR"]))
-	{
-		$cip = $_SERVER["REMOTE_ADDR"];
-	}
-	else if(!empty($_SERVER["HTTP_X_FORWARDED_FOR"]))
-	{
-		$cip = $_SERVER["HTTP_X_FORWARDED_FOR"];
-	}
-	else
-	{
-		$cip = '';
-	}
-	preg_match("/[\d\.]{7,15}/", $cip, $cips);
-	$cip = isset($cips[0]) ? $cips[0] : 'unknown';
-	unset($cips);
-	return $cip;
+$bip = GetIP();
+if (!filter_var($bip, FILTER_VALIDATE_IP)) {
+	$bip = '0.0.0.0';
 }
- 
-$bip = GetRealIP();
 
 $row = $dsql->GetOne("Select * from sea_ie where ip='$bip'");
 
@@ -45,7 +27,7 @@ if(!is_array($row))
 }
 
 $btime=time();
-$stime=strtotime($row['2']);
+$stime=strtotime($row['addtime']);
 if($btime-$stime > 86400)
 {
 	$dsql->ExecuteNoneQuery("Update sea_ie set addtime = NOW() where ip='$bip'");

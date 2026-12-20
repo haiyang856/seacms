@@ -26,13 +26,20 @@ if(isset($_GET['action']) && $_GET['action']==='adblockconfig')
 }
 if($cfg_isallphp=='1'){exit();};
 AjaxHead();
-$action = isset($action) ? trim($action) : '';
+$action = (isset($action) && is_string($action)) ? trim($action) : '';
 $id = (isset($id) && is_numeric($id)) ? $id : 0;
 $id = RemoveXSS(stripslashes($id));
 $id = addslashes(cn_substr($id,20));
 if($action=="" or empty($action))
 {
 	exit();
+}
+$csrfWriteActions = ['digg','tread','score','diggnews','treadnews','scorenews','hit','hitnews','addfav'];
+if (in_array($action, $csrfWriteActions, true)) {
+	if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST' || !sea_form_csrf_check('ajax')) {
+		http_response_code(403);
+		exit('err');
+	}
 }
 switch ($action) {
 	case "digg":
@@ -77,7 +84,8 @@ function getScore($operType){
 		$row=$dsql->GetOne($sql);
 		if(is_array($row))
 		{
-			return "[".$row['v_digg'].",".$row['v_tread'].",".$row['v_score'].",".$row['v_scorenum']."]";
+			$num = sea_score_effective_num($row['v_score'], $row['v_scorenum']);
+			return "[".$row['v_digg'].",".$row['v_tread'].",".$row['v_score'].",".$num."]";
 		}else{
 			return 0;
 		}
@@ -87,7 +95,8 @@ function getScore($operType){
 		$row=$dsql->GetOne($sql);
 		if(is_array($row))
 		{
-			return "[".$row['n_digg'].",".$row['n_tread'].",".$row['n_score'].",".$row['n_scorenum']."]";
+			$num = sea_score_effective_num($row['n_score'], $row['n_scorenum']);
+			return "[".$row['n_digg'].",".$row['n_tread'].",".$row['n_score'].",".$num."]";
 		}else{
 			return 0;
 		}
@@ -98,38 +107,31 @@ function getScore($operType){
 
 function scoreVideo($operType){
 	global $id,$dsql,$score;
-	$score = isset($score) ? $score : 0;
-	$score = RemoveXSS(stripslashes($score));
-	$score = addslashes(cn_substr($score,20));
-	
+	$id = intval($id);
 	if($id < 1) return "err";
-	if ($operType=="digg") {
-		if(GetCookie("ssea2_score".$id)=="ok") return "havescore";
-		$dsql->ExecuteNoneQuery("Update `sea_data` set v_digg = v_digg + 1 where v_id=$id");
-		$row = $dsql->GetOne("Select v_digg From `sea_data` where v_id=$id ");
-		if(is_array($row))
-		{
-			$digg=$row['v_digg'];
-		}else{
-			$digg=0;
-		}
+	$uid = isset($_SESSION['sea_user_id']) ? intval($_SESSION['sea_user_id']) : 0;
+	$actor = $uid > 0 ? ('u:'.$uid) : ('ip:'.GetIP());
+	$scoreVal = 0;
+	if($operType=="score"){
+		$scoreRaw = '';
+		if(isset($_GET['score']) && is_string($_GET['score'])) $scoreRaw = trim($_GET['score']);
+		elseif(isset($_POST['score']) && is_string($_POST['score'])) $scoreRaw = trim($_POST['score']);
+		elseif(isset($score) && is_scalar($score)) $scoreRaw = trim((string)$score);
+		if(!preg_match('/^[0-9]{1,2}$/', $scoreRaw)) return "err";
+		$scoreVal = intval($scoreRaw);
+		if($scoreVal < 1 || $scoreVal > 10) return "err";
+	}
+	if ($operType=="digg" || $operType=="tread") {
+		if(!sea_state_score_claim('video_vote',$id,$actor,86400)) return "havescore";
+		$field = $operType=="digg" ? 'v_digg' : 'v_tread';
+		$dsql->ExecuteNoneQuery("Update `sea_data` set $field = $field + 1 where v_id=$id");
+		$row = $dsql->GetOne("Select $field From `sea_data` where v_id=$id ");
+		$num = is_array($row) ? intval($row[$field]) : 0;
 		PutCookie("ssea2_score".$id,"ok",3600 * 24,'/');
-		return $digg;
-	}elseif($operType=="tread"){
-		if(GetCookie("ssea2_score".$id)=="ok") return "havescore";
-		$dsql->ExecuteNoneQuery("Update `sea_data` set v_tread = v_tread + 1 where v_id=$id");
-		$row = $dsql->GetOne("Select v_tread From `sea_data` where v_id=$id ");
-		if(is_array($row))
-		{
-			$tread=$row['v_tread'];
-		}else{
-			$tread=0;
-		}
-		PutCookie("ssea2_score".$id,"ok",3600 * 24,'/');
-		return $tread;
+		return $num;
 	}elseif($operType=="score"){
-		if(GetCookie("ssea3_score".$id)=="ok") return "havescore";
-		$dsql->ExecuteNoneQuery("Update `sea_data` set v_scorenum=v_scorenum+1,v_score=v_score+".$score." where v_id=$id");
+		if(!sea_state_score_claim('video_score',$id,$actor,86400)) return "havescore";
+		$dsql->ExecuteNoneQuery("Update `sea_data` set v_scorenum=CASE WHEN v_scorenum=1 AND v_score=0 THEN 1 WHEN v_scorenum=0 THEN 1 ELSE v_scorenum+1 END,v_score=v_score+".$scoreVal." where v_id=$id");
 		PutCookie("ssea3_score".$id,"ok",3600 * 24,'/');
 		return '';
 	}else{
@@ -139,37 +141,31 @@ function scoreVideo($operType){
 
 function scoreNews($operType){
 	global $id,$dsql,$score;
-	$score = isset($score) ? $score : 0;
-	$score = RemoveXSS(stripslashes($score));
-	$score = addslashes(cn_substr($score,20));
+	$id = intval($id);
 	if($id < 1) return "err";
-	if ($operType=="diggnews") {
-		if(GetCookie("ssea2_newsscore".$id)=="ok") return "havescore";
-		$dsql->ExecuteNoneQuery("Update `sea_news` set n_digg = n_digg + 1 where n_id=$id");
-		$row = $dsql->GetOne("Select n_digg From `sea_news` where n_id=$id ");
-		if(is_array($row))
-		{
-			$digg=$row['n_digg'];
-		}else{
-			$digg=0;
-		}
+	$uid = isset($_SESSION['sea_user_id']) ? intval($_SESSION['sea_user_id']) : 0;
+	$actor = $uid > 0 ? ('u:'.$uid) : ('ip:'.GetIP());
+	$scoreVal = 0;
+	if($operType=="scorenews"){
+		$scoreRaw = '';
+		if(isset($_GET['score']) && is_string($_GET['score'])) $scoreRaw = trim($_GET['score']);
+		elseif(isset($_POST['score']) && is_string($_POST['score'])) $scoreRaw = trim($_POST['score']);
+		elseif(isset($score) && is_scalar($score)) $scoreRaw = trim((string)$score);
+		if(!preg_match('/^[0-9]{1,2}$/', $scoreRaw)) return "err";
+		$scoreVal = intval($scoreRaw);
+		if($scoreVal < 1 || $scoreVal > 10) return "err";
+	}
+	if ($operType=="diggnews" || $operType=="treadnews") {
+		if(!sea_state_score_claim('news_vote',$id,$actor,86400)) return "havescore";
+		$field = $operType=="diggnews" ? 'n_digg' : 'n_tread';
+		$dsql->ExecuteNoneQuery("Update `sea_news` set $field = $field + 1 where n_id=$id");
+		$row = $dsql->GetOne("Select $field From `sea_news` where n_id=$id ");
+		$num = is_array($row) ? intval($row[$field]) : 0;
 		PutCookie("ssea2_newsscore".$id,"ok",3600 * 24,'/');
-		return $digg;
-	}elseif($operType=="treadnews"){
-		if(GetCookie("ssea2_newsscore".$id)=="ok") return "havescore";
-		$dsql->ExecuteNoneQuery("Update `sea_news` set n_tread = n_tread + 1 where n_id=$id");
-		$row = $dsql->GetOne("Select n_tread From `sea_news` where n_id=$id ");
-		if(is_array($row))
-		{
-		$tread=$row['n_tread'];
-		}else{
-			$tread=0;
-		}
-		PutCookie("ssea2_newsscore".$id,"ok",3600 * 24,'/');
-		return $tread;
+		return $num;
 	}elseif($operType=="scorenews"){
-		if(GetCookie("ssea3_newsscore".$id)=="ok") return "havescore";
-		$dsql->ExecuteNoneQuery("Update `sea_news` set n_scorenum=n_scorenum+1,n_score=n_score+".$score." where n_id=$id");
+		if(!sea_state_score_claim('news_score',$id,$actor,86400)) return "havescore";
+		$dsql->ExecuteNoneQuery("Update `sea_news` set n_scorenum=CASE WHEN n_scorenum=1 AND n_score=0 THEN 1 WHEN n_scorenum=0 THEN 1 ELSE n_scorenum+1 END,n_score=n_score+".$scoreVal." where n_id=$id");
 		PutCookie("ssea3_newsscore".$id,"ok",3600 * 24,'/');
 		return '';
 	}else{
@@ -241,45 +237,42 @@ function updateHitNews(){
 }
 
 function addfav(){
-	@session_start();
 	global $id,$dsql,$cfg_user;
 	$uid=intval($_SESSION['sea_user_id'] ?? 0);
 	if($uid < 1) return "err";
-	$row = $dsql->GetOne("Select id From `sea_favorite` where vid=$id and uid=$uid ");
-	if(!is_array($row))
-	{
-		$dsql->ExecuteNoneQuery("insert into `sea_favorite` values('','$uid','$id','".time()."')");
-	}
+	sea_db_execute(
+		"INSERT IGNORE INTO `sea_favorite`(uid,vid,kptime) VALUES(?,?,?)",
+		'iii', [$uid, intval($id), time()]
+	);
 	return "ok";
 }
 
 function vpingfen(){
 	global $id,$dsql;
 	$row = $dsql->GetOne("Select v_score,v_scorenum From `sea_data` where v_id=$id ");
-	$row=is_array($row)?$row:array(); $num=$row['v_scorenum'];
-	$sum=$row['v_score'];
-	$sc=$num > 0 ? number_format($sum/$num,1) : '0.0';
+	$row=is_array($row)?$row:array(); $sum=floatval($row['v_score'] ?? 0);
+	$num=sea_score_effective_num($sum, $row['v_scorenum'] ?? 0);
+	$sc=sea_score_average($sum, $num);
 	return "$num,$sum,$sc";
 }
 
 function npingfen(){
 	global $id,$dsql;
 	$row = $dsql->GetOne("Select n_score,n_scorenum From `sea_news` where n_id=$id ");
-	$row=is_array($row)?$row:array(); $num=intval($row['n_scorenum']);
-	$sum=$row['n_score'];
-	$sc=$num > 0 ? number_format($sum/$num,1) : '0.0';
+	$row=is_array($row)?$row:array(); $sum=floatval($row['n_score'] ?? 0);
+	$num=sea_score_effective_num($sum, $row['n_scorenum'] ?? 0);
+	$sc=sea_score_average($sum, $num);
 	return "$num,$sum,$sc";
 }
 function member()
 {
-	@session_start();
 	global $cfg_user;
 	if($cfg_user==0) return '';
 	global $cfg_phpurl;
 	if(!empty($_SESSION['sea_user_id'])) {
 		
 		$__uname = htmlspecialchars((string)($_SESSION['sea_user_name'] ?? ''), ENT_QUOTES, 'UTF-8');
-		$member = "您好<font id='user_name'>".$__uname." </font>[<a href='".$cfg_phpurl."member/exit.php'>退出</a>] [<a href='".$cfg_phpurl."member/index.php' target='_blank'>会员中心</a>]";
+		$member = "您好<font id='user_name'>".$__uname." </font>[<form method='post' action='".$cfg_phpurl."member/exit.php' style='display:inline'>".sea_form_csrf_field('logout')."<button type='submit' style='border:0;background:none;padding:0;color:inherit;cursor:pointer'>退出</button></form>] [<a href='".$cfg_phpurl."member/index.php' target='_blank'>会员中心</a>]";
 	} else {
 		$member = "<a href='".$cfg_phpurl."member/login.php'>登录</a> <a href='".$cfg_phpurl."member/reg.php'>注册</a>";
 	}

@@ -16,15 +16,44 @@ function echoIndex()
 	$templatePath="/templets/".$GLOBALS['cfg_df_style']."/".$GLOBALS['cfg_df_html']."/newsindex.html";
 	if($GLOBALS['cfg_mskin']!=0 AND $GLOBALS['cfg_mskin']!=3 AND $GLOBALS['cfg_mskin']!=4  AND $GLOBALS['isMobile']==1)
 	{$templatePath="/templets/".$GLOBALS['cfg_df_mstyle']."/".$GLOBALS['cfg_df_html']."/newsindex.html";}
-	if($cfg_iscache){
-		if(chkFileCache($cacheName)){
-			$indexStr = getFileCache($cacheName);
-		}else{
-			$indexStr = parseIndexPart($templatePath);
-			setFileCache($cacheName,$indexStr);
+	$newsListChannelAllowed = function_exists('meili_cache_channel_allowed') ? meili_cache_channel_allowed('news_list') : true;
+	$redisListActive = $newsListChannelAllowed && function_exists('redis_opt_active') && redis_opt_active('list_cache_enabled');
+	$indexStr = '';
+	$redisCacheHit = false;
+	if ($redisListActive) {
+		$newsVersion = function_exists('redis_opt_version') ? redis_opt_version('news') : '1';
+		$tplMtime = @filemtime(sea_ROOT.$templatePath);
+		$sig = serialize(array(
+			'mskin' => isset($GLOBALS['cfg_mskin']) ? $GLOBALS['cfg_mskin'] : '',
+			'mobile' => isset($GLOBALS['isMobile']) ? $GLOBALS['isMobile'] : '',
+			'style' => isset($GLOBALS['cfg_df_style']) ? $GLOBALS['cfg_df_style'] : '',
+			'html' => isset($GLOBALS['cfg_df_html']) ? $GLOBALS['cfg_df_html'] : '',
+			'tpl' => (string)$templatePath,
+			'tplmtime' => $tplMtime === false ? 0 : intval($tplMtime),
+			'ver' => (string)$newsVersion,
+		));
+		$redisKey = 'news:index:v' . $newsVersion . ':' . md5($sig);
+		$cached = redis_opt_cache_get($redisKey, $redisCacheFound);
+		if ($redisCacheFound && is_string($cached) && $cached !== '') {
+			$indexStr = $cached;
+			$redisCacheHit = true;
 		}
-	}else{
-			$indexStr = parseIndexPart($templatePath);
+	}
+	if (!$redisCacheHit) {
+		if($cfg_iscache){
+			if(chkFileCache($cacheName)){
+				$indexStr = getFileCache($cacheName);
+			}else{
+				$indexStr = parseIndexPart($templatePath);
+				setFileCache($cacheName,$indexStr);
+			}
+		}else{
+				$indexStr = parseIndexPart($templatePath);
+		}
+		if ($redisListActive && strlen($indexStr) <= 524288) {
+			$ttl = function_exists('redis_opt_list_ttl') ? redis_opt_list_ttl() : 300;
+			redis_opt_cache_set($redisKey, $indexStr, $ttl);
+		}
 	}
 	$indexStr=str_replace("{seacms:member}",front_member(),$indexStr);
 	echo str_replace("{seacms:runinfo}",getRunTime($t1),$indexStr) ;

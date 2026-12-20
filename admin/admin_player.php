@@ -1,13 +1,14 @@
 <?php 
 require_once(dirname(__FILE__)."/config.php");
+require_once(sea_INC."/meili_search.php");
 require_once(sea_INC."/charset.func.php");
 require_once(sea_INC."/danmaku.php");
 require_once(sea_INC."/player_ads.php");
+require_once(sea_INC."/player_badge.php");
+require_once(sea_INC."/player_parse.php");
 
 
 CheckPurview();
-dm_ensure_schema();
-ads_ensure_schema();
 if(empty($action))
 {
 	$action = '';
@@ -15,53 +16,49 @@ if(empty($action))
 global $cfg_ismakeplay,$cfg_alertwinw,$cfg_alertwinh;
 $m_file = sea_ROOT."/js/play.js";
 $playerKindsfile = sea_DATA."/admin/playerKinds.xml";
-if ($action === 'save_danmaku') {
-    $allowedGids = isset($_POST['allowed_gids']) && is_array($_POST['allowed_gids']) ? array_map('intval', $_POST['allowed_gids']) : array();
-    $config = array(
-        'enabled' => isset($_POST['enabled']) && $_POST['enabled'] === 'on' ? 'on' : 'off',
-        'terminals' => array(
-            'web' => !empty($_POST['terminal_web']) ? 1 : 0,
-            'mobile' => !empty($_POST['terminal_mobile']) ? 1 : 0,
-            'tv' => !empty($_POST['terminal_tv']) ? 1 : 0
-        ),
-        'guest_send' => !empty($_POST['guest_send']) ? 1 : 0,
-        'allowed_gids' => $allowedGids,
-        'interval' => intval($_POST['interval'] ?? 5),
-        'rate_limit' => intval($_POST['rate_limit'] ?? 20),
-        'rate_window' => intval($_POST['rate_window'] ?? 60),
-        'max_length' => intval($_POST['max_length'] ?? 50),
-        'banned_words' => trim((string)($_POST['banned_words'] ?? '')),
-        'banned_users' => trim((string)($_POST['banned_users'] ?? '')),
-        'audit_mode' => (string)($_POST['audit_mode'] ?? 'open'),
-        'report_auto_hide' => intval($_POST['report_auto_hide'] ?? 5),
-        'quick_phrases' => array_values(array_filter(array_map('trim', preg_split('/[\r\n]+/', (string)($_POST['quick_phrases'] ?? ''))), 'strlen')),
-        'sync_interval' => intval($_POST['sync_interval'] ?? 15),
-        'window_seconds' => intval($_POST['window_seconds'] ?? 180)
-    );
-    if (!dm_save_config($config)) {
-        ShowMsg('保存失败，请检查 data/admin 目录写入权限', '-1');
+if ($action === 'save_parse') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') { ShowMsg('请通过后台表单提交海洋解析配置', '-1'); exit; }
+    $interfaces = isset($_POST['interfaces']) && is_array($_POST['interfaces']) ? $_POST['interfaces'] : array();
+    // 公共初始化会对 POST 统一 addslashes；写入独立 PHP 配置前还原本次输入。
+    foreach ($interfaces as $parseIndex => $parseRow) {
+        if (is_array($parseRow)) {
+            foreach ($parseRow as $parseKey => $parseValue) {
+                if (is_string($parseValue)) $interfaces[$parseIndex][$parseKey] = stripslashes($parseValue);
+            }
+        } elseif (is_string($parseRow)) {
+            $interfaces[$parseIndex] = stripslashes($parseRow);
+        }
     }
-    ShowMsg('弹幕设置已保存', 'admin_player.php?tab=danmaku');
+    foreach ($interfaces as $parseRow) {
+        $checkUrl = is_array($parseRow) ? trim((string)($parseRow['url'] ?? ($parseRow['api'] ?? ''))) : trim((string)$parseRow);
+        if ($checkUrl !== '' && !parse_valid_http_url($checkUrl)) {
+            ShowMsg('解析接口地址必须是完整的 http:// 或 https:// 地址', '-1');
+            exit;
+        }
+    }
+    if (!parse_save_config($interfaces)) {
+        ShowMsg('海洋·解析配置保存失败，请检查 data/admin 目录写入权限', '-1');
+    }
+    ShowMsg('海洋·解析配置已保存', 'admin_player.php?tab=parse');
     exit;
 }
-if ($action === 'ad_stats') {
-    $adId = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($_GET['id'] ?? ''));
-    $stats = array();
-    if ($adId !== '') {
-        $safeAd = dm_escape($adId);
-        $dsql->SetQuery("SELECT * FROM sea_player_ad_stat_daily WHERE ad_id='$safeAd' ORDER BY stat_date DESC LIMIT 30");
-        $dsql->Execute('admin_ad_stats');
-        while ($row = $dsql->GetArray('admin_ad_stats')) { $stats[] = $row; }
+if ($action === 'save_badge') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') { ShowMsg('请通过后台表单提交播放器角标设置', '-1'); exit; }
+    if (!badge_save_config($_POST)) {
+        ShowMsg('角标配置保存失败，请检查 data/admin 目录写入权限', '-1');
     }
-    header('Content-Type: application/json; charset=utf-8');
-    echo json_encode($stats, JSON_UNESCAPED_UNICODE);
+    ShowMsg('海洋·角标配置已保存', 'admin_player.php?tab=badge');
     exit;
 }
 if ($action === 'save_ads') {
     $adsConfig = ads_load_config(true);
-    $adsConfig['enabled'] = !empty($_POST['ads_enabled']) ? 1 : 0;
     $ads = isset($_POST['ads']) && is_array($_POST['ads']) ? $_POST['ads'] : array();
-    $normalized = array();
+    // 未随本次表单提交的既有广告保持不变；删除只通过独立的 ad_delete 动作执行。
+    $normalized = array_values($adsConfig['ads']);
+    $indexById = array();
+    foreach ($normalized as $index => $oldAd) {
+        if (isset($oldAd['id'])) $indexById[$oldAd['id']] = $index;
+    }
     foreach ($ads as $id => $input) {
         if (!is_array($input)) continue;
         $input['id'] = preg_match('/^[A-Za-z0-9_\-]{3,40}$/', (string)$id) ? (string)$id : '';
@@ -69,28 +66,27 @@ if ($action === 'save_ads') {
         foreach ($adsConfig['ads'] as $oldAd) {
             if ($oldAd['id'] === $id) { $current = $oldAd; break; }
         }
-        $input['enabled'] = !empty($input['enabled']) ? 1 : 0;
+        if (array_key_exists('enabled', $input)) $input['enabled'] = !empty($input['enabled']) ? 1 : 0;
+        if (array_key_exists('skip_enabled', $input)) $input['skip_enabled'] = !empty($input['skip_enabled']) ? 1 : 0;
+        if (array_key_exists('closable', $input)) $input['closable'] = !empty($input['closable']) ? 1 : 0;
         foreach (array('web', 'mobile', 'tv') as $terminal) {
-            $input['terminals'][$terminal] = !empty($input['terminals'][$terminal]) ? 1 : 0;
+            if (isset($input['terminals'][$terminal])) $input['terminals'][$terminal] = !empty($input['terminals'][$terminal]) ? 1 : 0;
         }
         $ad = ads_normalize_ad($input, $current);
         if ($input['id'] === '') continue;
         $ad['id'] = $input['id'];
-        $normalized[] = $ad;
+        if (isset($indexById[$ad['id']])) {
+            $normalized[$indexById[$ad['id']]] = $ad;
+        } else {
+            $indexById[$ad['id']] = count($normalized);
+            $normalized[] = $ad;
+        }
     }
     $adsConfig['ads'] = $normalized;
     if (!ads_save_config($adsConfig)) {
         ShowMsg('广告配置保存失败，请检查 data/admin 目录写入权限', '-1');
     }
-    ShowMsg('广告设置已保存', 'admin_player.php?tab=ads');
-    exit;
-}
-if ($action === 'ad_migrate_app') {
-    if (ads_migrate_app_pre()) {
-        ShowMsg('旧 App 播放前广告已导入，默认关闭，请确认素材后手动启用', 'admin_player.php?tab=ads');
-    } else {
-        ShowMsg('没有可迁移的 App 播放前视频，或已经迁移', 'admin_player.php?tab=ads');
-    }
+    ShowMsg('海洋·广告配置已保存', 'admin_player.php?tab=ads');
     exit;
 }
 if ($action === 'ad_delete') {
@@ -114,6 +110,7 @@ if ($action === 'ad_add') {
 
 if($action=="edit")
 {
+	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { ShowMsg('请通过后台表单提交播放器设置', '-1'); exit; }
 	$forcejx = (string)($forcejx ?? 'dm');
 	if (in_array($forcejx, array('ck', 'dp'), true)) { $forcejx = 'dm'; $_POST['forcejx'] = 'dm'; }
 	$fp = fopen($m_file,'r');
@@ -130,26 +127,18 @@ if($action=="edit")
 	$player=preg_replace("/jxCname=(.*?)\";/is","jxCname=\"".$jxCname."\";",$player);
 	$player=preg_replace("/jxDname=(.*?)\";/is","jxDname=\"".$jxDname."\";",$player);
 	$player=preg_replace("/jxEname=(.*?)\";/is","jxEname=\"".$jxEname."\";",$player);
-	$player=preg_replace("/jxFname=(.*?)\";/is","jxFname=\"".$jxFname."\";",$player);
-	$player=preg_replace("/jxGname=(.*?)\";/is","jxGname=\"".$jxGname."\";",$player);
-	$player=preg_replace("/jxHname=(.*?)\";/is","jxHname=\"".$jxHname."\";",$player);
-	$player=preg_replace("/jxIname=(.*?)\";/is","jxIname=\"".$jxIname."\";",$player);
 	$player=preg_replace("/jxAapi=(.*?)\";/is","jxAapi=\"".$jxAapi."\";",$player);
 	$player=preg_replace("/jxBapi=(.*?)\";/is","jxBapi=\"".$jxBapi."\";",$player);
 	$player=preg_replace("/jxCapi=(.*?)\";/is","jxCapi=\"".$jxCapi."\";",$player);
 	$player=preg_replace("/jxDapi=(.*?)\";/is","jxDapi=\"".$jxDapi."\";",$player);
 	$player=preg_replace("/jxEapi=(.*?)\";/is","jxEapi=\"".$jxEapi."\";",$player);
-	$player=preg_replace("/jxFapi=(.*?)\";/is","jxFapi=\"".$jxFapi."\";",$player);
-	$player=preg_replace("/jxGapi=(.*?)\";/is","jxGapi=\"".$jxGapi."\";",$player);
-	$player=preg_replace("/jxHapi=(.*?)\";/is","jxHapi=\"".$jxHapi."\";",$player);
-	$player=preg_replace("/jxIapi=(.*?)\";/is","jxIapi=\"".$jxIapi."\";",$player);
 	$player=preg_replace("/forcejx=(.*?)\";/is","forcejx=\"".$forcejx."\";",$player);
 	$player=preg_replace("/unforcejx=(.*?)\";/is","unforcejx=\"".$unforcejx."\";",$player);
 	$fp = fopen($m_file,'w');
 	flock($fp,3);
 	fwrite($fp,$player);
 	fclose($fp);
-	ShowMsg("成功保存设置!","admin_player.php");
+	ShowMsg("基础设置已保存!","admin_player.php?tab=player");
 	exit;
 }
 elseif($action=="save")
@@ -181,8 +170,8 @@ elseif($action=="save")
 			$player['sort']=intval(${'sort'.$i});
 			$player['postfix']=$postfix;
 			$player['flag']=gb2utf8(stripslashes(${'flag'.$i}));
-			if ($postfix === 'dm') { $player['flag'] = 'Video.js 弹幕播放'; }
-			if ($postfix === 'jplayer') { $player['flag'] = 'Video.js 音频播放'; }
+			if ($postfix === 'dm') { $player['flag'] = 'ArtPlayer 弹幕播放'; }
+			if ($postfix === 'jplayer') { $player['flag'] = 'ArtPlayer 音频播放'; }
 			$player->intro=gb2utf8(stripslashes(${'info'.$i}));
 			$found++;
 			}
@@ -203,6 +192,7 @@ elseif($action=="boardsource")
 }
 elseif($action=="modifysourceban")
 {
+	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { ShowMsg('请通过后台表单操作播放来源', '-1'); exit; }
 	$id = intval($id);
 	$xml = simplexml_load_file($playerKindsfile);
 	if(!$xml){$xml = simplexml_load_string(file_get_contents($playerKindsfile));}
@@ -243,10 +233,14 @@ elseif($action=="modifysource")
 				ShowMsg("后缀含有非法字符，请返回检查！","-1");
 				exit();
 			}
+			$oldPostfix = isset($player['postfix']) ? (string)$player['postfix'] : '';
 			$player['sort']=intval($sort);
 			$player['postfix']=$postfix;
 			$player->intro=gb2utf8(stripslashes($info));
 			$found=true;
+			if ($oldPostfix !== $postfix && function_exists('meili_enqueue_all_videos')) {
+				meili_enqueue_all_videos();
+			}
 			}
 	}
 	if(!$found)
@@ -338,6 +332,7 @@ elseif($action=="addnew")
 }
 elseif($action=="delete")
 {
+	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { ShowMsg('请通过后台表单删除播放来源', '-1'); exit; }
 	$id = intval($id);
 	$xml = simplexml_load_file($playerKindsfile);
 	if(!$xml){$xml = simplexml_load_string(file_get_contents($playerKindsfile));}
@@ -385,20 +380,12 @@ else
 	$jxCname=getrulevalue($player,"jxCname=\"","\";");
 	$jxDname=getrulevalue($player,"jxDname=\"","\";");
 	$jxEname=getrulevalue($player,"jxEname=\"","\";");
-	$jxFname=getrulevalue($player,"jxFname=\"","\";");
-	$jxGname=getrulevalue($player,"jxGname=\"","\";");
-	$jxHname=getrulevalue($player,"jxHname=\"","\";");
-	$jxIname=getrulevalue($player,"jxIname=\"","\";");
 	
 	$jxAapi=getrulevalue($player,"jxAapi=\"","\";");
 	$jxBapi=getrulevalue($player,"jxBapi=\"","\";");
 	$jxCapi=getrulevalue($player,"jxCapi=\"","\";");
 	$jxDapi=getrulevalue($player,"jxDapi=\"","\";");
 	$jxEapi=getrulevalue($player,"jxEapi=\"","\";");
-	$jxFapi=getrulevalue($player,"jxFapi=\"","\";");
-	$jxGapi=getrulevalue($player,"jxGapi=\"","\";");
-	$jxHapi=getrulevalue($player,"jxHapi=\"","\";");
-	$jxIapi=getrulevalue($player,"jxIapi=\"","\";");
 	
 	$forcejx=getrulevalue($player,"forcejx=\"","\";");
 	$unforcejx=getrulevalue($player,"unforcejx=\"","\";");
@@ -407,17 +394,11 @@ else
 		$player = preg_replace('/forcejx="(ck|dp)";/', 'forcejx="dm";', $player);
 		@file_put_contents($m_file, $player, LOCK_EX);
 	}
-	$dmConfig = dm_load_config(true);
 	$playerAdsConfig = ads_load_config(true);
-	$adStats = array();
-	$dsql->SetQuery('SELECT ad_id,SUM(impressions) AS impressions,SUM(completes) AS completes,SUM(skips) AS skips,SUM(clicks) AS clicks FROM sea_player_ad_stat_daily GROUP BY ad_id');
-	$dsql->Execute('admin_ad_totals');
-	while ($stat = $dsql->GetArray('admin_ad_totals')) { $adStats[$stat['ad_id']] = $stat; }
-	$memberGroups = array();
-	$dsql->SetQuery('SELECT gid,gname FROM sea_member_group ORDER BY gid ASC');
-	$dsql->Execute('admin_player_groups');
-	while ($group = $dsql->GetArray('admin_player_groups')) { $memberGroups[] = $group; }
+	$playerBadgeConfig = badge_load_config(true);
+	$playerParseConfig = parse_load_config(true);
 	$activeTab = preg_replace('/[^a-z]/', '', (string)($_GET['tab'] ?? 'player')) ?: 'player';
+	if (!in_array($activeTab, array('ads', 'badge', 'parse'), true)) $activeTab = 'player';
 	$editAdId = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($_GET['edit'] ?? ''));
 	
 	include(sea_ADMIN.'/templets/admin_player.htm');

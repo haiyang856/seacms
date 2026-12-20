@@ -15,6 +15,12 @@ data/admin/isapi.txt
 data/admin/adminvcode.txt
 data/admin/lock.txt
 
+# 站点本地配置（后台可编辑，默认不随本地同步到仓库，除非特别注明）
+data/admin/playerKinds.xml
+
+# 一次性数据库升级脚本（使用后自动删除）
+/update.php
+
 # 安装产物
 install/install_lock.txt
 install/index.phpbak
@@ -41,7 +47,8 @@ app/tv/data/remote/*.php
 # 后台入口生成的路径文件
 data/admin_*.php
 
-# 本地后台目录（生产环境使用 zzz，仓库统一为 admin）
+# 本地后台目录（生产环境使用 woshidawang，仓库统一为 admin）
+/woshidawang/
 /zzz/
 
 # 本地帮助文档，不上传仓库

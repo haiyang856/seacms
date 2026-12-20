@@ -3,8 +3,6 @@ if(!defined('sea_INC'))
 {
 	exit("Request Error!");
 }
-//包含函数库
-require_once(  dirname(__FILE__).'/inc/mysql.php' );
 $DBUpdate = new DBManager;
 class DBManager
 {
@@ -87,6 +85,11 @@ class DBManager
     private function saveByQuery($sqlArray)
     {
         $conn = mysqli_connect($this->dbHost, $this->dbUser, $this->dbPassword, $this->dbSchema);
+        if ($conn) {
+            mysqli_set_charset($conn, !empty($GLOBALS['cfg_db_language']) ? $GLOBALS['cfg_db_language'] : 'utf8mb4');
+            // 保留非严格模式兼容旧版空字符串写入数值列；启用 ONLY_FULL_GROUP_BY 暴露非法分组查询
+            mysqli_query($conn, "SET sql_mode='ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION'");
+        }
 
         foreach ($sqlArray as $sql) {
             $sql = str_replace('sea_', $this->prefix, $sql);

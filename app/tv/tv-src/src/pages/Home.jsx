@@ -7,7 +7,6 @@ import Icon from '../components/Icon'
 import VideoImage from '../components/VideoImage'
 import Section from '../components/Section'
 import { ErrorState } from '../components/States'
-import { focusByKey } from '../utils/focus'
 
 function formatCredit(value) {
   return String(value || '').replace(/\s*[\/\\／,，、﹐﹑;；|｜]+\s*/g, ' ').replace(/\s+/g, ' ').trim()
@@ -75,7 +74,7 @@ function Hero({ videos, loading = false }) {
     </div>
     {videos.length > 1 ? <div className="hero-pagination">
       <div className="hero-count"><strong>{String(index + 1).padStart(2, '0')}</strong><span>/ {String(videos.length).padStart(2, '0')}</span></div>
-      <div className="hero-dots" role="tablist" aria-label="切换精选影片">{videos.map((item, i) => <button type="button" key={item.id} className={`hero-dot focusable${i === index ? ' is-active' : ''}`} onClick={() => { setIndex(i); focusByKey(`hero-dot-${i}`) }} data-focus-key={`hero-dot-${i}`} role="tab" aria-selected={i === index} aria-label={`第${i + 1}部：${item.title}`} />)}</div>
+      <div className="hero-dots" aria-hidden="true">{videos.map((item, i) => <span key={item.id} className={`hero-dot${i === index ? ' is-active' : ''}`} />)}</div>
     </div> : null}
     <div className="hero-bottom-line" aria-hidden="true"><span style={{ width: `${(index + 1) / Math.max(1, videos.length) * 100}%` }} /></div>
   </section>
@@ -135,7 +134,6 @@ export default function Home() {
             </Link>
           </div>
         </section>
-        <Section title="高分推荐" subtitle="值得细细品味" videos={topVideos.slice(10)} context="editors" grid moreTo="/rank?tab=rating" />
       </>}
     </div>
   </>

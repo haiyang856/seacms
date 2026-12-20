@@ -1,6 +1,31 @@
 let stack = []
 let currentRoute = ''
 
+const LIBRARY_RETURN_PREFIX = 'sea-library-return:'
+const LIBRARY_RETURN_LEGACY = 'sea-library-return'
+
+export function readLibraryReturn(path, entryKey) {
+  try {
+    const raw = entryKey
+      ? sessionStorage.getItem(LIBRARY_RETURN_PREFIX + entryKey)
+      : sessionStorage.getItem(LIBRARY_RETURN_LEGACY)
+    const saved = JSON.parse(raw || 'null')
+    if (!saved || saved.path !== path) return null
+    return saved
+  } catch (error) {
+    return null
+  }
+}
+
+export function saveLibraryReturn(payload, entryKey) {
+  try {
+    const value = JSON.stringify(payload)
+    if (entryKey) sessionStorage.setItem(LIBRARY_RETURN_PREFIX + entryKey, value)
+    // 兼容没有 history key 的入口，也便于外部调试读取最近一次位置。
+    sessionStorage.setItem(LIBRARY_RETURN_LEGACY, value)
+  } catch (error) { /* 隐私模式或存储已满时仅丢失恢复位置 */ }
+}
+
 function isPlayerRoute(route) {
   return String(route || '').startsWith('/play/')
 }

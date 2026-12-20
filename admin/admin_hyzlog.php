@@ -132,8 +132,8 @@ while($row=$dsql->GetObject('key_list'))
         <tr>
           <td height="30" colspan="11" class="td_border">
             <div class="cuspages">
-              <div class="pages">页次：<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">上一页</a> <?php
-              $pgLen = min(10, intval($TotalPage));
+              <div class="pages">页<?php echo $page;?>/<?php echo $TotalPage;?> 数<?php echo $numPerPage;?>/<?php echo $TotalResult;?> <a href="?page=1&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&vname=<?php echo $vname;?>&uname=<?php echo $uname;?>">上一页</a> <?php
+              $pgLen = min(3, intval($TotalPage));
               $pgBefore = intval(ceil($pgLen / 2) - 1);
               if (intval($page) - $pgBefore < 1) { $pgBegin = 1; $pgEnd = $pgLen; }
               elseif (intval($page) - $pgBefore + $pgLen > intval($TotalPage)) { $pgBegin = intval($TotalPage) - $pgLen + 1; $pgEnd = intval($TotalPage); }

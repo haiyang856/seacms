@@ -3,8 +3,6 @@ if(!defined('sea_INC'))
 {
 	exit("Request Error!");
 }
-//包含函数库
-require_once( dirname(__FILE__).'/inc/mysql.php' );
 //调用这个类前,请先设定这些外部变量
 /*----------------------------
 $GLOBALS['cfg_dbhost'];
@@ -116,11 +114,61 @@ class DB_MySQL
 		{
 			//标准字符集API：同步服务器与客户端库状态，替代遗留的 character_set_client=binary 直通写法
 			mysqli_set_charset($this->linkID, $GLOBALS['cfg_db_language']);
-			@mysqli_query($this->linkID,"SET sql_mode='' ;");
+			// 保留非严格模式兼容旧版空字符串写入数值列；启用 ONLY_FULL_GROUP_BY 暴露非法分组查询
+			@mysqli_query($this->linkID,"SET sql_mode='ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION' ;");
 		}
 		return true;
 	}
 	
+	/**
+	 * Controlled connection-level advisory lock. The statement is fixed and the
+	 * generated lock name is bound, so no arbitrary SQL bypass is exposed.
+	 */
+	function acquireNamedLock($name, $timeout = 5)
+	{
+		$name = 'seacms_' . substr(hash('sha256', (string)$name), 0, 48);
+		$timeout = max(0, min(60, intval($timeout)));
+		$stmt = mysqli_prepare($this->linkID, 'SELECT GET_LOCK(?, ?) AS lock_result');
+		if (!$stmt) {
+			throw new RuntimeException('Unable to prepare named lock');
+		}
+		mysqli_stmt_bind_param($stmt, 'si', $name, $timeout);
+		$ok = mysqli_stmt_execute($stmt);
+		if (!$ok) {
+			$error = mysqli_stmt_error($stmt);
+			mysqli_stmt_close($stmt);
+			throw new RuntimeException('Unable to acquire named lock: ' . $error);
+		}
+		$result = mysqli_stmt_get_result($stmt);
+		if (!$result) {
+			$error = mysqli_stmt_error($stmt);
+			mysqli_stmt_close($stmt);
+			throw new RuntimeException('Unable to read named lock result: ' . $error);
+		}
+		$row = mysqli_fetch_assoc($result);
+		mysqli_free_result($result);
+		mysqli_stmt_close($stmt);
+		return is_array($row) && intval($row['lock_result']) === 1;
+	}
+
+	function releaseNamedLock($name)
+	{
+		$name = 'seacms_' . substr(hash('sha256', (string)$name), 0, 48);
+		$stmt = mysqli_prepare($this->linkID, 'SELECT RELEASE_LOCK(?) AS lock_result');
+		if (!$stmt) return false;
+		mysqli_stmt_bind_param($stmt, 's', $name);
+		$ok = mysqli_stmt_execute($stmt);
+		if (!$ok) {
+			mysqli_stmt_close($stmt);
+			return false;
+		}
+		$result = mysqli_stmt_get_result($stmt);
+		$row = $result ? mysqli_fetch_assoc($result) : null;
+		if ($result) mysqli_free_result($result);
+		mysqli_stmt_close($stmt);
+		return is_array($row) && intval($row['lock_result']) === 1;
+	}
+
 	//为了防止采集等需要较长运行时间的程序超时，在运行这类程序时设置系统等待和交互时间
 	function SetLongLink()
 	{
@@ -208,6 +256,7 @@ class DB_MySQL
 				$this->queryString = str_replace("@".$key,"'$value'",$this->queryString);
 			}
 		}
+		if($this->safeCheck) CheckSql($this->queryString,'update');
 		mysqli_query($this->linkID,$this->queryString);
 		return mysqli_affected_rows($this->linkID);
 	}
@@ -273,8 +322,7 @@ class DB_MySQL
 			$this->Open(false);
 			$dsql->isClose = false;
 		}
-		//SQL语句安全检查
-		$sql=CheckSql($sql);
+		// Execute() performs the check once, honouring the instance switch.
 		if(!empty($sql))
 		{
 			if(!m_eregi("limit",$sql)) $this->SetQuery(m_eregi_replace("[,;]$",'',trim($sql))." limit 0,1;");
@@ -397,9 +445,27 @@ class DB_MySQL
 	}
 
 	//获取字段详细信息
+	//SHOW COLUMNS 的结果集列是 Field/Type/Null/Key/Default/Extra，mysqli_fetch_field 取到的是这些元列
+	//而非表字段名，需从结果行的 Field 列取真实字段名
 	function GetFieldObject($id="me")
 	{
-		return mysqli_fetch_field($this->result[$id]);
+		if(!isset($this->result[$id]) || !is_object($this->result[$id]))
+		{
+			return false;
+		}
+		$row = mysqli_fetch_assoc($this->result[$id]);
+		if(!is_array($row) || !isset($row['Field']))
+		{
+			return false;
+		}
+		return (object)array(
+			'name' => $row['Field'],
+			'type' => isset($row['Type']) ? $row['Type'] : '',
+			'not_null' => isset($row['Null']) ? $row['Null'] : '',
+			'key' => isset($row['Key']) ? $row['Key'] : '',
+			'def' => isset($row['Default']) ? $row['Default'] : null,
+			'extra' => isset($row['Extra']) ? $row['Extra'] : ''
+		);
 	}
 
 	//获得查询的总记录数
@@ -466,7 +532,7 @@ class DB_MySQL
 	}
 	function DisplayError2($msg)
 	{
-		$errorTrackFile = dirname(__FILE__).'/../data/'.$dbPwd.'mysqli_error_trace.inc';
+		$errorTrackFile = dirname(__FILE__).'/../data/'.$this->dbPwd.'mysqli_error_trace.inc';
 		//if( file_exists(dirname(__FILE__).'/../data/mysqli_error_trace.php') )
 		//{
 		//	@unlink(dirname(__FILE__).'/../data/mysqli_error_trace.php');
@@ -518,7 +584,18 @@ function CopySQLPoint(&$ndsql)
 	$GLOBALS['dsql'] = $ndsql;
 }
 
-//SQL语句过滤程序，由80sec提供，这里作了适当的修改
+class SeaSqlSecurityException extends RuntimeException
+{
+    public $rule;
+
+    public function __construct($rule = 'unknown', $message = 'SQL request rejected')
+    {
+        $this->rule = $rule;
+        parent::__construct($message, 403);
+    }
+}
+
+//SQL语句过滤程序，由80sec提供。保留兼容签名，失败不再直接终止整个进程。
 function CheckSql($db_string,$querytype='select')
 {
 	$clean = '';
@@ -533,7 +610,7 @@ function CheckSql($db_string,$querytype='select')
 	{
 		$notallow1 = "[^0-9a-z@\._-]{1,}(union|sleep|benchmark|load_file|outfile)[^0-9a-z@\.-]{1,}";
 		//$notallow2 = "--|/\*";
-		if(m_eregi($notallow1,$db_string)){exit('SQL check');}
+		if(m_eregi($notallow1,$db_string)){throw new SeaSqlSecurityException('select_syntax');}
 	}
 
 	//完整的SQL检查
@@ -577,6 +654,16 @@ function CheckSql($db_string,$querytype='select')
 	{
 		$fail = true;
 		$error="union detect";
+	}
+	elseif (strpos($clean, '&&') !== false || strpos($clean, '||') !== false)
+	{
+		$fail = true;
+		$error="logic operator detect";
+	}
+	elseif (stripos($clean, 'into dumpfile') !== false || stripos($clean, 'load data') !== false)
+	{
+		$fail = true;
+		$error="file fun detect";
 	}
 
 	//发布版本的程序可能比较少包括--,#这样的注释，但是黑客经常使用它们
@@ -626,14 +713,15 @@ function CheckSql($db_string,$querytype='select')
 	}
 	if (!empty($fail))
 	{
-		error_log("[SQL SAFE] $userIP||$getUrl||$error||$db_string");
-		exit("<font size='5' color='red'>Safe Alert: Request Error step 2!</font>");
+		// Do not persist complete SQL/URL: either can contain tokens, card keys or personal data.
+		$fingerprint = substr(hash('sha256', (string)$db_string), 0, 16);
+		error_log('[SQL SAFE] ip=' . substr((string)$userIP, 0, 64)
+			. ' script=' . basename((string)($_SERVER['SCRIPT_NAME'] ?? ''))
+			. ' rule=' . $error . ' sql_hash=' . $fingerprint);
+		throw new SeaSqlSecurityException($error ?: 'unknown');
 	}
-	else
-	{
 
-		return $db_string;
-	}
+	return $db_string;
 }
 
 ?>

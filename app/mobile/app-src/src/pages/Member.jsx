@@ -13,6 +13,7 @@ import {
   FilmIcon,
   FireIcon,
   HeartIcon,
+  LogoutIcon,
   MicIcon,
   PlayIcon,
   SendIcon,
@@ -153,9 +154,9 @@ export default function Member() {
                   <strong>{counts.buy || 0}</strong>
                   <span>已购</span>
                 </Link>
-                <Link to="/member/vip">
-                  <strong>{counts.vipbuy || 0}</strong>
-                  <span>会员记录</span>
+                <Link to="/member/danmaku">
+                  <strong>{counts.danmaku || 0}</strong>
+                  <span>弹幕</span>
                 </Link>
                 <Link to="/member/profile">
                   <strong>{me.logincount || 0}</strong>
@@ -212,7 +213,7 @@ export default function Member() {
               ))}
               <button type="button" className="menu-row menu-row--danger" onClick={logout}>
                 <span className="menu-row__icon">
-                  <HeartIcon size={16} />
+                  <LogoutIcon size={16} />
                 </span>
                 退出登录
               </button>

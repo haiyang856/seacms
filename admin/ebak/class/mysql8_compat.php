@@ -77,6 +77,11 @@ if (!defined('EBAK_MYSQL_COMPAT')) {
         return mysqli_query(_ebak_link($link), $sql);
     }
 
+    function mysql_unbuffered_query($sql, $link = null)
+    {
+        return mysqli_query(_ebak_link($link), $sql, MYSQLI_USE_RESULT);
+    }
+
     function mysql_real_escape_string($str, $link = null)
     {
         return mysqli_real_escape_string(_ebak_link($link), $str);

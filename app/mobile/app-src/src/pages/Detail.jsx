@@ -9,7 +9,7 @@ import LoadState from '../components/LoadState'
 import { EpisodeGateBadge } from '../components/PlaybackGate'
 import { addHistory, getHistory } from '../utils/storage'
 import { parsePlaySources, firstPlayable } from '../utils/play'
-import { useVideoAccess } from '../utils/access'
+import { episodeHasBadge, useVideoAccess } from '../utils/access'
 import { hitText, scoreText, stripHtml } from '../utils/format'
 
 function normalize(data, id) {
@@ -82,23 +82,26 @@ export default function Detail() {
   const resumeEi = hasHistoryEpisode ? historyEi : 0
   const nearEnded = Boolean(history && hasHistoryEpisode && historyPosition > 5 && !validResume)
   const hasResumableHistory = validResume || nearEnded
-  const mainPlaySi = hasResumableHistory ? resumeSi : sourceIndex
-  const mainPlayEi = hasResumableHistory ? resumeEi : 0
-  const mainPlayRestart = nearEnded
-  const mainPlayLabel = validResume
-    ? `继续观看·${historyEpisodeName}`
-    : nearEnded
-      ? `重新观看·${historyEpisodeName}`
-      : playable && episodes[0] && episodes[0].name
-        ? `播放${episodes[0].name}`
-        : '播放'
+  const webHistory = Boolean(history && (history.progressMode === 'web' || history.resumeSupported === false))
+  const mainPlaySi = (hasResumableHistory || webHistory) && hasHistoryEpisode ? resumeSi : sourceIndex
+  const mainPlayEi = (hasResumableHistory || webHistory) && hasHistoryEpisode ? resumeEi : 0
+  const mainPlayRestart = nearEnded && !webHistory
+  const mainPlayLabel = webHistory && hasHistoryEpisode
+    ? `继续播放·${historyEpisodeName}`
+    : validResume
+      ? `继续观看·${historyEpisodeName}`
+      : nearEnded
+        ? `重新观看·${historyEpisodeName}`
+        : playable && episodes[0] && episodes[0].name
+          ? `播放${episodes[0].name}`
+          : '播放'
 
   const episodeList = useMemo(() => {
     const list = episodes.map((episode, index) => ({ episode, index }))
     return episodeAsc ? list : list.reverse()
   }, [episodes, episodeAsc])
 
-  const relatedFeed = useVideoFeed({ type: video ? video.typeId : 0, order: 'hit' }, 12)
+  const relatedFeed = useVideoFeed({ type: video ? video.typeId : 0, order: 'hit' }, 12, 10)
   const relatedSentinel = useInfiniteScroll(relatedFeed.loadMore, relatedFeed.hasMore && !relatedFeed.loading)
 
   useEffect(() => {
@@ -303,7 +306,7 @@ export default function Detail() {
                     <button
                       key={`${episode.url}-${index}`}
                       type="button"
-                      className="episode"
+                      className={`episode${episodeHasBadge(access, sourceIndex, episode.index ?? index) ? ' has-badge' : ''}`}
                       onClick={() => goPlay(sourceIndex, index)}
                     >
                       <span className="episode__name">{episode.name || `第${index + 1}集`}</span>
@@ -333,7 +336,7 @@ export default function Detail() {
                 </div>
                 <div className="related-grid">
                   {relatedItems.map((item) => (
-                    <PosterCard key={item.id} video={item} />
+                    <PosterCard key={item.id} video={item} returnToken={`detail-related-${item.id}`} />
                   ))}
                 </div>
                 <div ref={relatedSentinel} className="feed-sentinel">

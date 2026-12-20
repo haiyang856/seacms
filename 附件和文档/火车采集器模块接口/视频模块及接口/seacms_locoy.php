@@ -2,7 +2,6 @@
 define('sea_ADMIN', preg_replace("|[/\\\]{1,}|",'/',dirname(__FILE__) ) );
 require_once(sea_ADMIN."/../include/common.php");
 //require_once(sea_INC."/check.admin.php");
-require_once(sea_ADMIN."/coplugins/Snoopy.class.php");
 header("Cache-Control:private");
 error_reporting(0);
 $dsql->safeCheck = false;
@@ -234,7 +233,7 @@ function makeTopicSelect($selectName,$strSelect,$topicId)
 	return $str;
 }
 
-function makeTypeOptionSelected($topId,$separateStr,$span="",$compareValue,$tptype=0)
+function makeTypeOptionSelected($topId,$separateStr,$span="",$compareValue="",$tptype=0)
 {
 	$tlist=getTypeListsOnCache($tptype);
 	if ($topId!=0){$span.=$separateStr;}else{$span="";}
@@ -253,7 +252,7 @@ function makeTypeOptionSelected($topId,$separateStr,$span="",$compareValue,$tpty
 	}
 	if (!empty($span)){$span=substr($span,(strlen($span)-strlen($separateStr)));}
 }
-function makeTypeOptionSelected_Multiple($topId,$separateStr,$span="",$compareValue,$tptype=0)
+function makeTypeOptionSelected_Multiple($topId,$separateStr,$span="",$compareValue="",$tptype=0)
 {
 	$tlist=getTypeListsOnCache($tptype);
 	if ($topId!=0){$span.=$separateStr;}else{$span="";}

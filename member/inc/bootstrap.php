@@ -185,6 +185,7 @@ $memberRoutes = array(
     'del_gb' => 'guestbook.php',
     'VNc' => 'comment.php',
     'danmaku' => 'danmaku.php',
+    'del_dm' => 'danmaku.php',
     'del_pl' => 'comment.php',
     'Rc' => 'reply.php',
     'savereply' => 'reply.php',

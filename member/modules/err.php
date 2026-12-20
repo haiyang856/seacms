@@ -18,7 +18,7 @@ if ($member_action == 'del_err') {
     exit();
 }
 
-$uname = $_SESSION['sea_user_name'];
+$uname = $dsql->realescape((string)($_SESSION['sea_user_name'] ?? ''));
 $row = $dsql->GetOne("select count(id) as dd from sea_erradd where author='$uname'");
 $total = is_array($row) ? intval($row['dd']) : 0;
 $pageInfo = member_pagination($total, 20);
@@ -41,7 +41,7 @@ while ($item = $dsql->GetArray('member_err')) {
         'msg' => $item['errtxt'],
         'time' => MyDate('', $item['sendtime']),
         'replytext' => intval($item['ischeck']) == 1 ? '管理员回复：已处理，感谢您的支持！' : '',
-        'delurl' => member_url('del_err', 'id=' . intval($item['id']))
+        'delurl' => member_url('del_err', 'id=' . intval($item['id']) . '&csrf_token=' . urlencode(member_csrf_token()))
     );
 }
 $memberTpl->setLoop('err', $rows);

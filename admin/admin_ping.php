@@ -82,8 +82,8 @@ elseif($action=="resetn"){
 <td width="90%" align="left" height="30" class="td_border">
 <a href="?action=v_all"><input type=button value="批量推送新视频" onclick="window.location.href('?action=v_all')"></a> &nbsp;&nbsp;
 <a href="?action=n_all"><input type=button value="批量推送新文章" onclick="window.location.href('?action=n_all')"></a> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-<a href="javascript:if(confirm('确定重置所有视频为未推送吗?该操作不可恢复！'))location='?action=reset'"><input type=button value="重置所有视频为未推送"/></a> &nbsp;&nbsp;
-<a href="javascript:if(confirm('确定重置所有新闻为未推送吗?该操作不可恢复！'))location='?action=resetn'"><input type=button value="重置所有新闻为未推送" /></a> 
+<a href="javascript:if(confirm('确定重置所有视频为未推送吗?该操作不可恢复！'))location='?action=reset&csrf_token=<?php echo urlencode(admin_csrf_token());?>'"><input type=button value="重置所有视频为未推送"/></a> &nbsp;&nbsp;
+<a href="javascript:if(confirm('确定重置所有新闻为未推送吗?该操作不可恢复！'))location='?action=resetn&csrf_token=<?php echo urlencode(admin_csrf_token());?>'"><input type=button value="重置所有新闻为未推送" /></a> 
 </td>
 </tr>
 
@@ -166,7 +166,7 @@ if(isset($result_json["remain"]))
       echo '<br />';
     }
     $remaincount = $result_json["remain"];
-    echo "<br>[文章]暂停3秒后继续推送<script language=\"javascript\">setTimeout(\"baiduPush();\",3000);function baiduPush(){location.href='?action=n_all&remain=".$remaincount."';}</script><br /><br /></div>";viewFoot();
+    echo "<br>[文章]暂停3秒后继续推送<script language=\"javascript\">setTimeout(\"baiduPush();\",3000);function baiduPush(){location.href='?action=n_all&remain=".$remaincount."&csrf_token=".urlencode(admin_csrf_token())."';}</script><br /><br /></div>";viewFoot();
 }
 else
 {
@@ -253,7 +253,7 @@ if(isset($result_json["remain"]))
       echo '<br />';
     }
     $remaincount = $result_json["remain"];
-    echo "<br>[视频]暂停3秒后继续推送<script language=\"javascript\">setTimeout(\"baiduPush();\",3000);function baiduPush(){location.href='?action=v_all&remain=".$remaincount."';}</script><br /><br /></div>";viewFoot();
+    echo "<br>[视频]暂停3秒后继续推送<script language=\"javascript\">setTimeout(\"baiduPush();\",3000);function baiduPush(){location.href='?action=v_all&remain=".$remaincount."&csrf_token=".urlencode(admin_csrf_token())."';}</script><br /><br /></div>";viewFoot();
 }
 else
 {

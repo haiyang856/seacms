@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { originalAsset, proxyImageUrl } from '../api/client'
 import Icon from './Icon'
-import { cacheImageAfterLoad, deleteImage, getCachedImage } from '../utils/imageCache'
+import { cacheImageAfterLoad, deleteImage, forgetMemoryImage, getCachedImage, imageUrlFor, imageUrlFromBlob } from '../utils/imageCache'
 
 function VideoImage({ video, className = '', fetchPriority, alt = '', showFallbackTitle = true }) {
   const initial = video?.pic || originalAsset(video?.raw?.v_pic || video?.raw?.pic || video?.raw?.v_spic || video?.raw?.spic)
@@ -20,33 +20,36 @@ function VideoImage({ video, className = '', fetchPriority, alt = '', showFallba
     return list
   }, [initial])
   const [stage, setStage] = useState(0)
-  const [loaded, setLoaded] = useState(false)
   const [nearViewport, setNearViewport] = useState(false)
-  const [cachedUrl, setCachedUrl] = useState('')
   const imageRef = useRef(null)
-  const objectUrlRef = useRef('')
+  const initialRef = useRef(initial)
   const cacheKey = initial || ''
+  // 上次浏览已下载过的海报直接复用本地地址，返回列表页时首帧即可显示。
+  const [cachedUrl, setCachedUrl] = useState(() => imageUrlFor(cacheKey))
+  const [loaded, setLoaded] = useState(() => Boolean(imageUrlFor(cacheKey)))
+  const cachedUrlRef = useRef(cachedUrl)
+  cachedUrlRef.current = cachedUrl
   const src = cachedUrl || sources[Math.min(stage, Math.max(0, sources.length - 1))]
 
   useEffect(() => {
+    if (initialRef.current === initial) return
+    initialRef.current = initial
     setStage(0)
     setLoaded(false)
-    setCachedUrl('')
-    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
-    objectUrlRef.current = ''
-    let alive = true
+    setCachedUrl(imageUrlFor(initial))
+  }, [initial])
+
+  useEffect(() => {
     if (!initial || !nearViewport) return undefined
+    // 已有本地副本时不重复读 IndexedDB。
+    if (cachedUrlRef.current) return undefined
+    let alive = true
     getCachedImage(initial).then((blob) => {
       if (!alive || !blob) return
-      const objectUrl = URL.createObjectURL(blob)
-      objectUrlRef.current = objectUrl
-      setCachedUrl(objectUrl)
+      const objectUrl = imageUrlFromBlob(initial, blob)
+      if (objectUrl) setCachedUrl(objectUrl)
     }).catch(() => {})
-    return () => {
-      alive = false
-      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
-      objectUrlRef.current = ''
-    }
+    return () => { alive = false }
   }, [initial, nearViewport])
 
   useEffect(() => {
@@ -105,8 +108,7 @@ function VideoImage({ video, className = '', fetchPriority, alt = '', showFallba
         setLoaded(false)
         if (cachedUrl) {
           deleteImage(cacheKey).catch(() => {})
-          if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
-          objectUrlRef.current = ''
+          forgetMemoryImage(cacheKey)
           setCachedUrl('')
           setStage(0)
           return

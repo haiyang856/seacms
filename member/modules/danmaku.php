@@ -8,11 +8,22 @@ if (!defined('sea_INC')) {
 require_once sea_INC . '/danmaku.php';
 
 $uid = intval($uid ?? 0);
+
+// 删除本人弹幕
+if ($member_action === 'del_dm') {
+    member_csrf_check(true);
+    $cid = intval($_POST['cid'] ?? $_GET['cid'] ?? 0);
+    if ($cid > 0) {
+        dm_delete_mine($uid, $cid);
+    }
+    ShowMsg('恭喜，成功删除一条弹幕！', 'index.php?action=danmaku');
+    exit();
+}
+
 $page = max(1, intval($_GET['page'] ?? 1));
 $data = dm_mine($uid, $page, 20, -1);
 $pageInfo = member_pagination($data['total'], 20);
 $data = dm_mine($uid, $pageInfo['page'], 20, -1);
-$statusLabels = array(0 => '待审核', 1 => '已通过', 2 => '已驳回', 3 => '举报隐藏');
 $rows = array();
 foreach ($data['items'] as $item) {
     $linkHtml = '';
@@ -31,8 +42,7 @@ foreach ($data['items'] as $item) {
         'msg' => member_e($item['text']),
         'time' => date('Y-m-d H:i', intval($item['send_time'])),
         'playtime' => gmdate('i:s', max(0, intval($item['time']))),
-        'status' => $statusLabels[$item['status']] ?? '未知',
-        'reason' => member_e($item['reason'])
+        'delurl' => member_url('del_dm', 'cid=' . intval($item['cid']) . '&csrf_token=' . urlencode(member_csrf_token()))
     );
 }
 $memberTpl->setLoop('danmaku', $rows);

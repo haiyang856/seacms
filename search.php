@@ -1,6 +1,5 @@
 <?php
 error_reporting(0);
-session_start();
 require_once(__DIR__.'/include/gpc.filter.php');
   
 require_once("include/common.php");
@@ -12,6 +11,7 @@ if($GLOBALS['cfg_mskin']==3 AND $GLOBALS['isMobile']==1){header("location:$cfg_m
 if($GLOBALS['cfg_mskin']==4 AND $GLOBALS['isMobile']==1){header("location:$cfg_mhost");}
 //前置跳转end
 require_once(sea_INC."/main.class.php");
+require_once(sea_INC."/meili_search.php");
 
 if($cfg_search_type =='0')
 {
@@ -25,14 +25,33 @@ if($cfg_search_type =='2')
 }
 
 $schwhere = '';
-foreach($_GET as $k=>$v)
+$__searchAllowedKeys = array('searchword','searchtype','tid','page','jq','area','year','yuyan','letter','state','ver','money','order','action');
+$__searchGet = array();
+foreach($__searchAllowedKeys as $__key)
 {
-	if(!is_string($v)) continue;
-	$tmpv = RemoveXSS($v);
-	$$k=_RunMagicQuotes($tmpv);
-	$schwhere.= "&$k=".urlencode($$k);
+	if(isset($_GET[$__key]) && is_string($_GET[$__key]))
+	{
+		$__raw = RemoveXSS($_GET[$__key]);
+		$__searchGet[$__key] = _RunMagicQuotes($__raw);
+		$schwhere .= '&'.$__key.'='.rawurlencode($__raw);
+	}
 }
 $schwhere = ltrim($schwhere,'&');
+$searchword = isset($__searchGet['searchword']) ? $__searchGet['searchword'] : null;
+$searchtype = isset($__searchGet['searchtype']) ? $__searchGet['searchtype'] : null;
+$tid = isset($__searchGet['tid']) ? $__searchGet['tid'] : null;
+$page = isset($__searchGet['page']) ? $__searchGet['page'] : null;
+$jq = isset($__searchGet['jq']) ? $__searchGet['jq'] : null;
+$area = isset($__searchGet['area']) ? $__searchGet['area'] : null;
+$year = isset($__searchGet['year']) ? $__searchGet['year'] : null;
+$yuyan = isset($__searchGet['yuyan']) ? $__searchGet['yuyan'] : null;
+$letter = isset($__searchGet['letter']) ? $__searchGet['letter'] : null;
+$state = isset($__searchGet['state']) ? $__searchGet['state'] : null;
+$ver = isset($__searchGet['ver']) ? $__searchGet['ver'] : null;
+$money = isset($__searchGet['money']) ? $__searchGet['money'] : null;
+$order = isset($__searchGet['order']) ? $__searchGet['order'] : null;
+$action = isset($__searchGet['action']) ? $__searchGet['action'] : null;
+unset($__searchAllowedKeys, $__searchGet, $__key, $__val);
 $page = (isset($page) && is_numeric($page)) ? max(1, intval($page)) : 1;
 if(!isset($searchtype) || $searchtype != 5){
 	$searchtype = intval($cfg_search_type);
@@ -43,7 +62,6 @@ $tid = (isset($tid) && is_numeric($tid)) ? max(0, intval($tid)) : 0;
 $uptypeid=GetTopid($tid);
 if($uptypeid== 0){$uptypeid=$tid;}
 if(!isset($searchword) || !is_string($searchword)) $searchword = '';
-foreach(array('jq','area','year','yuyan','letter','state','ver','money','order') as $__fk){ if(isset($$__fk) && !is_string($$__fk)) $$__fk=''; }
 $action = $_REQUEST['action'] ?? '';
 if(!is_string($action)) $action = '';
 $searchword = RemoveXSS(stripslashes($searchword));
@@ -150,8 +168,8 @@ if(check_str($page,$key)){ShowMsg('请勿输入危险字符！','index.php','0',
 		$yuyanStr = !empty($yuyan)?PinYin($yuyan).'_':'0_';
 		$stateStr=!empty($state)?$state.'_':'0_';
 		$moneyStr=!empty($money)?$money.'_':'0_';
-		$verStr=!empty($verStr)?PinYin($verStr).'_':'0_';
-		$cacheName="parse_cascade_".$typeStr.$GLOBALS['cfg_mskin'].$GLOBALS['isMobile'];
+		$verStr=!empty($ver)?PinYin($ver).'_':'0_';
+		$cacheName="parse_cascade_".$typeStr.$yearStr.$letterStr.$areaStr.$orderStr.$jqStr.$yuyanStr.$stateStr.$moneyStr.$verStr.$GLOBALS['cfg_mskin'].$GLOBALS['isMobile'];
 		$pSize = getPageSizeOnCache($searchTemplatePath,"cascade","");
 	}else
 	{
@@ -201,17 +219,78 @@ if(check_str($page,$key)){ShowMsg('请勿输入危险字符！','index.php','0',
 			if(!empty($ver)) $whereStr.=" and v_ver='$ver'";
 		break;
 	}
-	$sql="select count(*) as dd from sea_data ".$whereStr;
-	$row = $dsql->GetOne($sql);
-	if(is_array($row))
+	$meiliStart = microtime(true);
+	$meiliKeyword = '';
+	$meiliFilters = array('recycled' => 0);
+	if(intval($searchtype)==5)
 	{
-		$TotalResult = $row['dd'];
+		if(!empty($tid)) $meiliFilters['type_ids'] = intval($tid);
+		if($year=="more")
+		{
+			$publishyeartxt = sea_DATA."/admin/publishyear.txt";
+			$yearNums = array();
+			if(is_file($publishyeartxt) && filesize($publishyeartxt)>0)
+			{
+				foreach(file($publishyeartxt) as $__line)
+				{
+					$__line = intval(trim($__line));
+					if($__line > 0) $yearNums[] = $__line;
+				}
+			}
+			if($yearNums) $meiliFilters['year_not_in'] = array_values(array_unique($yearNums));
+		}
+		elseif(!empty($year))
+		{
+			$meiliFilters['year'] = intval($year);
+		}
+		if($letter=="0-9") $meiliFilters['letter_in'] = array('0','1','2','3','4','5','6','7','8','9');
+		elseif(!empty($letter)) $meiliFilters['letter'] = stripslashes($letter);
+		if($state=='l' || $state=='w') $meiliFilters['state'] = $state;
+		if($money=='s' || $money=='m') $meiliFilters['money'] = $money;
+		if(!empty($area)) $meiliFilters['area'] = stripslashes($area);
+		if(!empty($yuyan)) $meiliFilters['lang'] = stripslashes($yuyan);
+		if(!empty($jq)) $meiliFilters['jq'] = stripslashes($jq);
+		if(!empty($ver)) $meiliFilters['ver'] = stripslashes($ver);
 	}
 	else
 	{
-		$TotalResult = 0;
+		$meiliKeyword = stripslashes($searchword);
 	}
-	$pCount = ceil($TotalResult/$pSize);
+	$meiliFilterList = meili_build_video_filters($meiliFilters);
+	$meiliFilterSummary = implode(' AND ', $meiliFilterList);
+	$meiliCfg = meili_config_read();
+	$meiliChannel = (intval($searchtype) == 5) ? 'filter' : 'video_search';
+	$meiliOptions = array('channel' => $meiliChannel, 'filter_summary' => $meiliFilterSummary);
+	if (intval($searchtype) === 1) {
+		$meiliOptions['attributes_to_search_on'] = array('v_name');
+	}
+	$meiliRes = meili_video_search_ids($meiliCfg, $meiliKeyword, $meiliFilterList, $order, $page, $pSize, $meiliOptions);
+	$GLOBALS['meili_web_active'] = false;
+	if($meiliRes['ok'])
+	{
+		$TotalResult = intval($meiliRes['total']);
+		$pCount = ceil($TotalResult/$pSize);
+		$GLOBALS['meili_web_result'] = array('type' => (intval($searchtype)==5 ? 'cascade' : 'search'), 'ids' => $meiliRes['ids'], 'total' => $TotalResult, 'page' => $page);
+		$GLOBALS['meili_web_active'] = true;
+	}
+	else
+	{
+		$sql="select count(*) as dd from sea_data ".$whereStr;
+		$row = $dsql->GetOne($sql);
+		if(is_array($row))
+		{
+			$TotalResult = $row['dd'];
+		}
+		else
+		{
+			$TotalResult = 0;
+		}
+		$pCount = ceil($TotalResult/$pSize);
+		if(!empty($meiliRes['attempted']))
+		{
+			meili_slowlog_pending_set($meiliChannel, $meiliKeyword, $meiliFilterSummary, 'mysql_fallback', intval($meiliRes['elapsed_ms']), intval($TotalResult), true, !empty($meiliRes['circuit_open']), $meiliStart);
+		}
+	}
 
 	/* ================ AI 搜索关键词纠正（仅当搜索结果为空时触发） ================ */
 	if($TotalResult == 0 && intval($searchtype) != 5 && trim($searchword) != '')
@@ -253,14 +332,29 @@ if(check_str($page,$key)){ShowMsg('请勿输入危险字符！','index.php','0',
 					// 只有纠正后确实能搜到结果，才采用纠正词
 					if($newWhereStr !== '')
 					{
-						$row2 = $dsql->GetOne("select count(*) as dd from sea_data ".$newWhereStr);
-						$newTotal = is_array($row2) ? intval($row2['dd']) : 0;
+						$newTotal = 0;
+						$correctedRes = null;
+						if(!empty($GLOBALS['meili_web_active']))
+						{
+							$correctedPlain = stripslashes($corrected);
+							$correctedRes = meili_video_search_ids($meiliCfg, $correctedPlain, $meiliFilterList, $order, $page, $pSize, $meiliOptions);
+							if($correctedRes['ok']) $newTotal = intval($correctedRes['total']);
+						}
+						else
+						{
+							$row2 = $dsql->GetOne("select count(*) as dd from sea_data ".$newWhereStr);
+							$newTotal = is_array($row2) ? intval($row2['dd']) : 0;
+						}
 						if($newTotal > 0)
 						{
 							$searchword = $corrected;
 							$whereStr = $newWhereStr;
 							$TotalResult = $newTotal;
 							$pCount = ceil($TotalResult/$pSize);
+							if(!empty($GLOBALS['meili_web_active']) && is_array($correctedRes))
+							{
+								$GLOBALS['meili_web_result'] = array('type' => 'search', 'ids' => $correctedRes['ids'], 'total' => $TotalResult, 'page' => $page);
+							}
 							$GLOBALS['ai_search_tip_html'] = '<div style="max-width:900px;margin:10px auto;padding:10px 16px;background:#e0f2fe;border:1px solid #7dd3fc;border-radius:6px;color:#075985;font-size:13px;line-height:1.6;">✅ 您搜索的 <b>'.htmlspecialchars($aiOriginal).'</b> 可能输入有误，已自动纠正为 <b>'.htmlspecialchars(stripslashes($corrected)).'</b> 为您搜索。</div>';
 						}
 					}

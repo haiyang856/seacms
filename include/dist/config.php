@@ -147,15 +147,11 @@ function dist_rate_text($bp)
 
 function dist_client_ip()
 {
-    if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-        $ips = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
-        $ip = trim($ips[0]);
-    } elseif (!empty($_SERVER['REMOTE_ADDR'])) {
-        $ip = (string)$_SERVER['REMOTE_ADDR'];
-    } else {
-        $ip = '';
+    $ip = function_exists('GetIP') ? GetIP() : (isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '');
+    if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+        $ip = '0.0.0.0';
     }
-    return substr(preg_replace('/[^0-9a-fA-F\.:]/', '', $ip), 0, 45);
+    return substr($ip, 0, 45);
 }
 
 function dist_user_agent()

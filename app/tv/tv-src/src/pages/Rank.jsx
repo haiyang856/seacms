@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import useVideoFeed from '../hooks/useVideoFeed'
@@ -6,7 +6,7 @@ import VideoImage from '../components/VideoImage'
 import Icon from '../components/Icon'
 import { EmptyState, ErrorState } from '../components/States'
 import { formatHeat } from '../api/client'
-import { setPendingFocus } from '../utils/focus'
+import { revealFocusedElement, setPendingFocus } from '../utils/focus'
 
 function RankMetric({ movie, tab, compact = false }) {
   return <span className={`rank-metric${compact ? ' is-compact' : ''}`}>
@@ -30,6 +30,24 @@ export default function Rank() {
   const champion = list[0]
   const runners = list.slice(1, 3)
   const rest = list.slice(3)
+  const loadMoreFocusRef = useRef(false)
+  const prevHasMoreRef = useRef(null)
+
+  // 最后一页加载完成后按钮被移除：焦点若仍在按钮上（或随卸载落到 body），交接给最后一张卡片。
+  useEffect(() => {
+    const had = prevHasMoreRef.current
+    prevHasMoreRef.current = feed.hasMore
+    if (had !== true || feed.hasMore) return
+    const active = document.activeElement
+    if (!loadMoreFocusRef.current && active !== document.body) return
+    loadMoreFocusRef.current = false
+    const cards = document.querySelectorAll('.rank-page a.focusable')
+    const last = cards[cards.length - 1]
+    if (last) {
+      last.focus({ preventScroll: true })
+      revealFocusedElement(last)
+    }
+  }, [feed.hasMore])
 
   return <div className="page-container rank-page">
     <header className="rank-page-head">
@@ -100,6 +118,7 @@ export default function Rank() {
     </section> : null}
 
     {!feed.loading && !list.length && !feed.error ? <EmptyState title="榜单暂无内容" description="当前还没有可展示的影片，请稍后再来看看。" /> : null}
-    {feed.hasMore ? <div className="load-more-wrap"><button className="btn btn-quiet focusable" type="button" onClick={feed.loadMore} disabled={feed.loadingMore} data-focus-key="rank-load-more">{feed.loadingMore ? '加载中…' : '加载更多'}</button></div> : null}
+    {/* 加载期间不禁用按钮：disabled 会让浏览器移除焦点，loadMore 内部已防重入。 */}
+    {feed.hasMore ? <div className="load-more-wrap"><button className="btn btn-quiet focusable" type="button" onClick={feed.loadMore} onFocus={() => { loadMoreFocusRef.current = true }} onBlur={() => { loadMoreFocusRef.current = false }} aria-busy={feed.loadingMore} data-focus-key="rank-load-more">{feed.loadingMore ? '加载中…' : '加载更多'}</button></div> : null}
   </div>
 }

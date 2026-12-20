@@ -14,12 +14,11 @@ if (!function_exists('msg_http_post')) {
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
             curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
             curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
             $res = curl_exec($ch);
             $err = curl_error($ch);
-            curl_close($ch);
             if ($res === false) {
                 return array('ok' => false, 'body' => '', 'msg' => $err ? $err : 'curl error');
             }
@@ -33,7 +32,7 @@ if (!function_exists('msg_http_post')) {
                 'timeout' => 5,
                 'ignore_errors' => true,
             ),
-            'ssl' => array('verify_peer' => false, 'verify_peer_name' => false),
+            'ssl' => array('verify_peer' => true, 'verify_peer_name' => true),
         ));
         $res = @file_get_contents($url, false, $ctx);
         if ($res === false) {

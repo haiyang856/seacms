@@ -61,7 +61,8 @@ export default function SafeImage({
     setCachedUrl('')
     releaseObjectUrl()
     let alive = true
-    if (initial && /^https?:/i.test(initial)) {
+    // 离屏不读缓存/建 objectURL，避免长列表上百张 blob 常驻内存
+    if (inView && initial && /^https?:/i.test(initial)) {
       getCachedImage(initial)
         .then((blob) => {
           if (!alive || !blob) return
@@ -75,7 +76,7 @@ export default function SafeImage({
       alive = false
       releaseObjectUrl()
     }
-  }, [initial, releaseObjectUrl])
+  }, [initial, inView, releaseObjectUrl])
 
   useEffect(() => {
     const node = imageRef.current
@@ -123,7 +124,7 @@ export default function SafeImage({
   useEffect(() => {
     if (!inView || loaded || exhausted || !current) return undefined
     // 代理冷启动可能需要回源及公共图片兜底，给予更长等待时间。
-    const timer = window.setTimeout(advance, cachedUrl ? 8000 : usingProxy ? 45000 : 3000)
+    const timer = window.setTimeout(advance, usingProxy ? 45000 : 8000)
     return () => window.clearTimeout(timer)
   }, [current, inView, loaded, exhausted, usingProxy, cachedUrl, advance])
 

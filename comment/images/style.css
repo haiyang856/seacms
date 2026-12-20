@@ -27,6 +27,17 @@ textarea{
 #comment .row #aface img{cursor:pointer;border-radius:50%; width:40px; height:40px;float: left;}
 #comment .row h3{height:30px;margin-bottom:0px;padding:0 6px;overflow:hidden;font-size:12px;color:#8D8D8D}
 #comment .row h3 span{float:left;height:30px;line-height:30px}
+#comment .row h3 .cm-user-name{max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-report-mask{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+.cm-report-dialog{position:relative;width:min(360px,100%);padding:20px;border-radius:12px;background:#fff;color:#333;text-align:left;box-shadow:0 18px 50px rgba(0,0,0,.22);font-size:13px}
+.cm-report-dialog>strong{display:block;font-size:16px;margin-bottom:14px}
+.cm-report-close{position:absolute;right:12px;top:8px;width:30px;height:30px;border:0;background:none;font-size:24px;color:#999;cursor:pointer}
+.cm-report-dialog select,.cm-report-dialog textarea{display:block;width:100%;box-sizing:border-box;margin-bottom:12px;border:1px solid #ddd;border-radius:6px;padding:8px;font:inherit}
+.cm-report-dialog textarea{height:86px;resize:vertical}
+.cm-report-actions{display:flex;justify-content:flex-end;gap:8px}
+.cm-report-actions button{height:34px;padding:0 15px;border:1px solid #ddd;border-radius:6px;background:#fff;color:#555;cursor:pointer}
+.cm-report-actions button.primary{background:#ff6b35;border-color:#ff6b35;color:#fff}
+@media(max-width:480px){#comment .row h3 label{max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 #comment .row h3 span.star{float:left;height:16px;padding:6px 0 0 15px}
 #comment .row h3 span.star img{float:left;margin-right:2px}
 #comment .row h3 label{float:right;height:30px;line-height:30px;font-weight:normal}
@@ -35,6 +46,9 @@ textarea{
 #comment .row .con .mycon span{color:#ab1010;}
 #comment .row .con .mycon img{width: 22px;display: inline-block; vertical-align: middle;}
 #comment .row .con .mycon span.flower{background:url(bg.gif) 3px -142px no-repeat;padding-left:20px;color:#1349f9;cursor:pointer}
+#comment .row .con .mycon .admin-reply{clear:both;margin:6px 0 2px;padding:6px 8px;border-left:2px solid #ab1010;border-radius:0 4px 4px 0;background:#faf6f6;line-height:20px}
+#comment .row .con .mycon .admin-reply strong{display:block;color:#ab1010;font-size:12px;font-weight:bold}
+#comment .row .con .mycon .admin-reply p{margin:2px 0 0;color:#555;word-break:break-word}
 .reply{  
     width: fit-content;
     padding: 2px 2px;
@@ -53,6 +67,10 @@ font-weight: 400;
 #comment .row .menu a.item1{background:url(r.png) no-repeat;background-size: 15px 15px;background-position: 0;}
 #comment .row .menu a.item2{background:url(d.png) no-repeat;background-size: 14px 14px;background-position: 0;}
 #comment .row .menu a.item3{background:url(c.png) no-repeat;background-size: 14px 14px;background-position: 0;}
+#comment .row .menu button.cm-report-btn{float:right;display:inline-flex;align-items:center;justify-content:center;width:18px;height:25px;margin-right:8px;padding:0;border:0;background:transparent;color:#b8b2ac;cursor:pointer}
+#comment .row .menu button.cm-report-btn svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#comment .row .menu button.cm-report-btn:hover,#comment .row .menu button.cm-report-btn:focus{color:#e85d3f;outline:none}
+#comment .row .menu button.cm-report-btn:focus-visible{outline:2px solid #e85d3f;outline-offset:1px;border-radius:2px}
 /*header*/
 .header {height:40px}
 /*text*/

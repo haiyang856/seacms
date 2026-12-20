@@ -1,6 +1,5 @@
 <?php
 $player_ads_config = array (
-  'enabled' => 0,
   'ads' => 
   array (
   ),

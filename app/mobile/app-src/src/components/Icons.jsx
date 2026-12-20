@@ -122,11 +122,35 @@ export function HeartIcon({ size = 18, filled = false }) {
   )
 }
 
+export function CommentVoteIcon({ size = 14, down = false, filled = false }) {
+  return (
+    <Svg
+      size={size}
+      {...base}
+      fill={filled ? 'currentColor' : 'none'}
+      style={down ? { transform: 'rotate(180deg)' } : undefined}
+    >
+      <path d="M7 10v11" />
+      <path d="M7 10H4.6A1.6 1.6 0 0 0 3 11.6v7.8A1.6 1.6 0 0 0 4.6 21H7m0-11 3.1-6.2a2.7 2.7 0 0 1 4.9 2.3L14 10h4.1a2 2 0 0 1 1.94 2.48l-1.8 7.2A2 2 0 0 1 16.3 21H7" />
+    </Svg>
+  )
+}
+
 export function PlayIcon({ size = 16 }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
       <path d="M8.2 5.6 18.4 12 8.2 18.4V5.6Z" fill="currentColor" />
     </svg>
+  )
+}
+
+export function ReportIcon({ size = 15 }) {
+  return (
+    <Svg size={size} {...base}>
+      <path d="M12 3.8 21 19.6H3L12 3.8Z" />
+      <path d="M12 9.2v4.5" />
+      <path d="M12 16.8h.01" strokeWidth="2.2" />
+    </Svg>
   )
 }
 
@@ -214,6 +238,45 @@ export function AlertIcon({ size = 16 }) {
       <path d="M12 4.2 20.6 19.4H3.4L12 4.2Z" />
       <path d="M12 9.8v3.8" />
       <path d="M12 16.4h.01" strokeWidth="2.2" />
+    </Svg>
+  )
+}
+
+export function InfoIcon({ size = 16 }) {
+  return (
+    <Svg size={size} {...base}>
+      <circle cx="12" cy="12" r="8.6" />
+      <path d="M12 10.8v5.4" />
+      <path d="M12 7.6h.01" strokeWidth="2.2" />
+    </Svg>
+  )
+}
+
+export function PaletteIcon({ size = 17 }) {
+  return (
+    <Svg size={size} {...base}>
+      <path d="M12 3.4a8.6 8.6 0 0 0 0 17.2h1.3a1.8 1.8 0 0 0 1.6-2.6l-.4-.8a1.7 1.7 0 0 1 1.5-2.5h1.4a3.2 3.2 0 0 0 3.2-3.2C20.6 6.9 16.8 3.4 12 3.4Z" />
+      <circle cx="7.4" cy="9.2" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="11.2" cy="7" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="15.4" cy="8" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="6.6" cy="13.2" r="1.1" fill="currentColor" stroke="none" />
+    </Svg>
+  )
+}
+
+export function CheckIcon({ size = 12 }) {
+  return (
+    <Svg size={size} {...base} strokeWidth={2.4}>
+      <path d="m5 12.4 4.2 4.1L19 6.8" />
+    </Svg>
+  )
+}
+
+export function LogoutIcon({ size = 16 }) {
+  return (
+    <Svg size={size} {...base}>
+      <path d="M10 4.5H5.4A1.4 1.4 0 0 0 4 5.9v12.2a1.4 1.4 0 0 0 1.4 1.4H10" />
+      <path d="M14.5 8.2 18.3 12l-3.8 3.8M18.3 12H9.5" />
     </Svg>
   )
 }

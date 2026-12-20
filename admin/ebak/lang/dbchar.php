@@ -1,7 +1,7 @@
 <?php 
 //MYSQL Char
 $dbcharr=Array(
-	'0'=>'utf8'
+	'0'=>'utf8mb4'
 	);
 
 //Language

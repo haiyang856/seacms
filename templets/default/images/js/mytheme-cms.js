@@ -13,13 +13,16 @@ function mtScorePaint(v){
 	});
 	$r.find('#ratewords').text(mtScoreWords(v));
 }
+function mtScoreText(r){
+	return typeof r === 'string' ? r : ((r && typeof r.responseText === 'string') ? r.responseText : '');
+}
 function mtSyncScore(){
 	var $r = $('#rating');
 	if (!$r.length) { return; }
 	var id = $r.attr('data-id');
 	MyTheme.Ajax("/include/ajax.php?id=" + id + "&action=videoscore&timestamp=" + new Date().getTime(), 'get', 'text', '', function (r) {
 		var arr;
-		try { arr = JSON.parse(('' + r.responseText).replace(/^\s+|\s+$/g, '')); } catch (e) { return; }
+		try { arr = JSON.parse(mtScoreText(r).replace(/^\s+|\s+$/g, '')); } catch (e) { return; }
 		if (!arr || arr.length < 4) { return; }
 		var v = arr[3] > 0 ? Math.round(arr[2] / arr[3] * 10) / 10 : 0;
 		window.mtScoreAvg = v;
@@ -37,7 +40,7 @@ var Myui = {
 			var n = num + 1;
 			$(this).click(function () {
 					if (hadpingfen > 0) {
-						layer.msg('已经评分,请务重复评分');
+						layer.msg("您已经评过分啦");
 					}
 					else {
 						$lis.removeClass("active");
@@ -45,18 +48,25 @@ var Myui = {
 						$("#ratewords").html($title);
 						var score = $(this).attr("val");
 						var nocache =  new Date().getTime();
-						MyTheme.Ajax("/include/ajax.php?id="+$('#rating').attr('data-id')+"&action=score&score="+score+"&timestamp="+nocache,'get','text','',function(r){
-							
-							if((''+r.responseText).indexOf("havescore")!=-1){
+						var csrfToken = $('meta[name="sea-csrf-token"]').attr('content') || '';
+						MyTheme.Ajax("/include/ajax.php?id="+$('#rating').attr('data-id')+"&action=score&score="+score+"&timestamp="+nocache,'post','text',{csrf_token:csrfToken},function(r){
+							var txt = mtScoreText(r);
+							if(txt.indexOf("havescore")!=-1){
 								layer.msg("您已经评过分啦");
 								hadpingfen = 1;
 								mtSyncScore();
 							}
-							else {
+							else if($.trim(txt)===''){
 								hadpingfen = 1;
 								layer.msg("感谢参与！");
 								mtSyncScore();
 							}
+							else {
+								layer.msg("评分失败，请稍后重试");
+								mtSyncScore();
+							}
+						},function(){
+							layer.msg("评分失败，请稍后重试");
 						});
 					}
 				}

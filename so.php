@@ -1,6 +1,6 @@
 <?php
 error_reporting(0);
-session_start();
+require_once __DIR__.'/include/session_runtime.php';
 require_once(__DIR__.'/include/gpc.filter.php');
   
 require_once("include/common.php");
@@ -76,15 +76,42 @@ function echoSearchPage()
 		break;
 
 	}
-	$sql="select count(*) as dd from sea_news ".$whereStr;
-	$row = $dsql->GetOne($sql);
-	if(is_array($row))
-	{
-		$TotalResult = $row['dd'];
+	$GLOBALS['meili_news_result'] = null;
+	$GLOBALS['meili_news_result_used'] = false;
+	$TotalResult = null;
+	$meiliStart = microtime(true);
+	$meiliAttempt = null;
+	if (function_exists('meili_news_search_ids')) {
+		$mCfg = meili_config_read();
+		$mFilters = meili_build_news_filters(array('recycled' => 0));
+		$mOpts = array('channel' => 'news_search', 'cache_channel' => 'news_search', 'filter_summary' => 'newssearch:' . intval($searchtype));
+		if (intval($searchtype) === 1) {
+			$mOpts['attributes_to_search_on'] = array('n_title');
+		} else {
+			$mOpts['attributes_to_search_on'] = array('n_title', 'n_keyword', 'n_author', 'n_from');
+		}
+		$mRes = meili_news_search_ids($mCfg, stripslashes($searchword), $mFilters, 'time', $page, $pSize, $mOpts);
+		if ($mRes['ok']) {
+			$TotalResult = intval($mRes['total']);
+			$GLOBALS['meili_news_result'] = array('type' => 'newssearch', 'ids' => $mRes['ids'], 'total' => $TotalResult, 'page' => intval($page));
+		} elseif (!empty($mRes['attempted'])) {
+			$meiliAttempt = $mRes;
+		}
 	}
-	else
-	{
-		$TotalResult = 0;
+	if ($TotalResult === null) {
+		$sql="select count(*) as dd from sea_news ".$whereStr;
+		$row = $dsql->GetOne($sql);
+		if(is_array($row))
+		{
+			$TotalResult = $row['dd'];
+		}
+		else
+		{
+			$TotalResult = 0;
+		}
+		if (is_array($meiliAttempt)) {
+			meili_record_fallback('news_search', stripslashes($searchword), 'newssearch:' . intval($searchtype), $meiliAttempt, intval($TotalResult), $meiliStart);
+		}
 	}
 	$pCount = ceil($TotalResult/$pSize);
 	$cacheName="parse_searchnews_".$GLOBALS['cfg_mskin'].$GLOBALS['isMobile'];

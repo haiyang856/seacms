@@ -132,6 +132,7 @@
                 <option value=""<?php echo $channel === '' ? ' selected' : ''; ?>>全部</option>
                 <option value="card"<?php echo $channel === 'card' ? ' selected' : ''; ?>>充值卡</option>
                 <option value="alipay"<?php echo $channel === 'alipay' ? ' selected' : ''; ?>>支付宝</option>
+                <option value="alipay_face"<?php echo $channel === 'alipay_face' ? ' selected' : ''; ?>>支付宝当面付</option>
                 <option value="wechat"<?php echo $channel === 'wechat' ? ' selected' : ''; ?>>微信支付</option>
                 <option value="mazfu"<?php echo $channel === 'mazfu' ? ' selected' : ''; ?>>码支付</option>
                 <option value="usdt"<?php echo $channel === 'usdt' ? ' selected' : ''; ?>>USDT</option>
@@ -197,11 +198,11 @@
         <tr>
           <td height="30" colspan="11" class="td_border">
             <div class="cuspages">
-              <div class="pages">页次：<?php echo $page; ?>/<?php echo $TotalPage; ?> 每页<?php echo $numPerPage; ?> 总记录<?php echo $TotalResult; ?>条
+              <div class="pages">页<?php echo $page; ?>/<?php echo $TotalPage; ?> 数<?php echo $numPerPage; ?>/<?php echo $TotalResult; ?>
                 <a href="<?php echo netpay_html($pageBase . 'page=1'); ?>">首页</a>
                 <a href="<?php echo netpay_html($pageBase . 'page=' . max(1, $page - 1)); ?>">上一页</a>
                 <?php
-                $pgLen = min(10, intval($TotalPage));
+                $pgLen = min(3, intval($TotalPage));
                 $pgBefore = intval(ceil($pgLen / 2) - 1);
                 if (intval($page) - $pgBefore < 1) { $pgBegin = 1; $pgEnd = $pgLen; }
                 elseif (intval($page) - $pgBefore + $pgLen > intval($TotalPage)) { $pgBegin = intval($TotalPage) - $pgLen + 1; $pgEnd = intval($TotalPage); }

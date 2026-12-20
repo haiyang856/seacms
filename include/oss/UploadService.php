@@ -45,7 +45,11 @@ class SeaUploadService
             return false;
         }
         if (SeaStorageManager::isLocalPath($value)) {
-            $abs = sea_ROOT . '/' . ltrim($value, '/');
+            $rel = ltrim(str_replace('\\', '/', $value), '/');
+            if (strpos($rel, '..') !== false || strpos($rel, "\0") !== false || !preg_match('#^uploads/#', $rel)) {
+                return false;
+            }
+            $abs = sea_ROOT . '/' . $rel;
             return is_file($abs) ? @unlink($abs) : false;
         }
         return SeaStorageManager::deleteByUrl($value);

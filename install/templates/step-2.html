@@ -1,134 +1,98 @@
-<html>
-<head>
-<title>安装向导 - 海洋CMS</title>
-<meta http-equiv="content-type" content="text/html;charset=utf-8" />
-<link href="images/style.css"rel="stylesheet" type="text/css"  />
-</head>
+<?php
+$activeStep = 3;
 
-<body scroll="no">
-<div class="b">
-	<div class="main">
-		<div class="head">
-			<div class="h_right"><a href="//www.seacms.net" target="_blank">官方网站</a><span>|</span><a href="//www.seacms.net" target="_blank">交流论坛</a></div>
-			<img src="images/logo.png" />
-		</div>
-		<div class="cont">
-			<div class="c_top"></div>
-			<div class="c_c">
-				<div class="c_c_left">
-					<ul>
-						<li class="">1、欢迎界面</li>
-						<li class="">2、阅读协议</li>
-						<li class="on">3、环境检测</li>
-						<li class="">4、参数配置</li>
-						<li class="">5、安装完成</li>
-					</ul>
-				</div>
-				<div class="c_c_right">
+$nondirect = 0;
+$phpOk = !version_compare($phpv, '8.0', '<');
+if (!$phpOk) { $nondirect = 1; }
+$mysqlOk = empty($sp_mysqli_err);
+if (!$mysqlOk) { $nondirect = 1; }
+$isOn = function ($s) { return strpos((string)$s, '[√]') !== false; };
 
-<div class="content">
-	<h2>检测服务器运行环境和文件权限</h2>
-		<table class="tb">
-			<tr>
-				<th width="170"><strong>需开启的配置</strong></th>
-				<th width="80" ><strong>要求</strong></th>
-				<th width="400"><strong>实际状态及建议</strong></th>
-			</tr>
-			<tr>
-					<td>PHP</td>
-					<td>On</td>
-					<td><?php if(version_compare($phpv, '8.0', '<')){$nondirect=1;echo'<font color=red>[×]Off</font>';}else{echo'<font color=green>[√]On</font>';} ?> <small> (本程序要求 PHP 8X 版本,当前版本为<?php echo $phpv ?>)</small></td>
-			</tr>
-			<tr>
-					<td>MySQLi</td>
-					<td >On</td>
-					<td><?php echo $sp_mysql; if($sp_mysql=='<font color=red>[×]Off</font>'){$nondirect=1;} ?> <small>(必须开启MySQLi扩展)</small></td>
-			</tr>
-			<tr>
-					<td>fsockopen</td>
-					<td >On </td>
-					<td><?php echo $sp_fsockopen;?> <small>(不符合要求将导致采集、远程资料本地化等功能无法应用)</small></td>
-			</tr>
-			<tr>
-					<td>iconv</td>
-					<td >On </td>
-					<td><?php echo $sp_iconv; ?> <small>(不符合要求将导致部分编码问题)</small></td>
-			</tr>
-			<tr>
-					<td>allow_url_fopen</td>
-					<td >On </td>
-					<td><?php echo $sp_allow_url_fopen;?> <small>(不符合要求将导致采集、远程资料本地化等功能无法应用)</small></td>
-			</tr>
-			<tr style="display:none;">
-					<td>safe_mode</td>
-					<td >Off</td>
-					<td><?php echo $sp_safe_mode; ?> <small>(本系统不支持在<span class="STYLE2">非win主机的安全模式</span>下运行)</small></td>
-			</tr>
-			
-			<tr>
-					<td>GD </td>
-					<td >On</td>
-					<td><?php echo $sp_gd;?> <small>(不支持将导致与图片相关的大多数功能无法使用或引发警告)</small></td>
-			</tr>
+$envRows = array(
+	array('name' => 'PHP 版本', 'ok' => $phpOk, 'required' => true, 'detail' => '本程序要求 PHP 8.X 版本，当前版本为 ' . $phpv),
+	array('name' => 'MySQLi 扩展', 'ok' => $mysqlOk, 'required' => true, 'detail' => '必须开启 MySQLi 扩展'),
+	array('name' => 'fsockopen', 'ok' => $isOn($sp_fsockopen), 'required' => false, 'detail' => '不符合要求将导致采集、远程资料本地化等功能无法应用'),
+	array('name' => 'iconv', 'ok' => $isOn($sp_iconv), 'required' => false, 'detail' => '不符合要求将导致部分编码问题'),
+	array('name' => 'allow_url_fopen', 'ok' => $isOn($sp_allow_url_fopen), 'required' => false, 'detail' => '不符合要求将导致采集、远程资料本地化等功能无法应用'),
+	array('name' => 'GD', 'ok' => $isOn($sp_gd), 'required' => false, 'detail' => '不支持将导致与图片相关的大多数功能无法使用或引发警告'),
+	array('name' => 'Curl', 'ok' => $isOn($sp_curl), 'required' => false, 'detail' => '不支持将无法进行百度推送和图片同步等操作'),
+	array('name' => 'SSL', 'ok' => function_exists('openssl_open'), 'required' => false, 'detail' => '邮件SMTP发信服务要求开启 SSL 支持'),
+);
 
-			<tr>
-					<td>Curl </td>
-					<td >On</td>
-					<td><?php echo $sp_curl;?> <small>(不支持将无法进行百度推送和图片同步等操作)</small></td>
-			</tr>
+$dirRows = array();
+foreach ($sp_testdirs as $d) {
+	$fulld = sea_ROOT . str_replace('/*', '', $d);
+	$readable = is_readable($fulld);
+	$writable = TestWrite($fulld);
+	if (!$readable || !$writable) { $nondirect = 1; }
+	$dirRows[] = array('name' => $d, 'readable' => $readable, 'writable' => $writable);
+}
+include __DIR__.'/header.html';
+?>
+    <div class="steps-area">
 
-			
+      <!-- Step 3 环境检测 -->
+      <section class="step-panel active no-anim" data-step="3">
+        <div class="eyebrow">ENVIRONMENT CHECK</div>
+        <h1>服务器环境检测</h1>
+        <p class="lead">正在校验您的服务器环境是否满足海洋 CMS 的运行要求。<?php echo $nondirect == 0 ? '以下项目均已通过检测。' : '请检查未通过的项目并修复后刷新本页。'; ?></p>
 
-			<tr>
-					<td>SSL</td>
-					<td >On</td>
-					<td>
-					<?php 
-					if (!function_exists('openssl_open')) {echo '<font color=#B8860B>[×]Off</font>';}else{echo '<font color=green>[√]On</font>';}
-					?> <small>(邮件SMTP发信服务要求开启SSL支持)</small></td>
-			</tr>
-		</table>
-		
-	<table class="tb">
-			<tr>
-				<th width="300" ><strong>目录名</strong></th>
-				<th width="212"><strong>读取权限</strong></th>
-				<th width="212"><strong>写入权限</strong></th>
-			</tr>
-			<?php
-			foreach($sp_testdirs as $d)
-			{
-			?>
-			<tr>
-					<td><?php echo $d; ?></td>
-					<?php
-      		$fulld = sea_ROOT.str_replace('/*','',$d);
-      		$rsta = (is_readable($fulld) ? '<font color=green>[√]读</font>' : '<font color=red>[×]读</font>');
-	    		$wsta = (TestWrite($fulld) ? '<font color=green>[√]写</font>' : '<font color=red>[×]写</font>');
-	    		echo "<td>$rsta</td><td>$wsta</td>\r\n";
-                if(!TestWrite($fulld)||!is_readable($fulld)) $nondirect=1;
-      ?>
-			</tr>
-			<?php
-			}
-			?>
-		</table>
-		
+        <h3 class="check-heading"><span class="sec-bar"></span>PHP 环境与扩展</h3>
+        <div class="check-list">
+<?php foreach ($envRows as $row) {
+	$state = $row['ok'] ? 'pass' : ($row['required'] ? 'fail' : 'warn');
+	$badgeText = $row['ok'] ? '通过' : ($row['required'] ? '未通过' : '未开启');
+?>
+          <div class="check-row">
+            <div class="check-icon<?php echo $state === 'pass' ? '' : ' '.$state; ?>">
+<?php if ($state === 'pass') { ?>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="m5 12 5 5L20 7" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<?php } elseif ($state === 'fail') { ?>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round"/></svg>
+<?php } else { ?>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 7v6M12 17h.01" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/></svg>
+<?php } ?>
+            </div>
+            <div class="check-name"><?php echo htmlspecialchars($row['name'], ENT_QUOTES, 'UTF-8'); ?></div>
+            <div class="check-info"><span class="check-detail"><?php echo htmlspecialchars($row['detail'], ENT_QUOTES, 'UTF-8'); ?></span><span class="check-badge<?php echo $state === 'pass' ? '' : ' '.$state; ?>"><?php echo $badgeText; ?></span></div>
+          </div>
+<?php } ?>
+        </div>
 
-</div>
-<div class="button"><?php if($nondirect==1) echo '<font color=red>&nbsp;&nbsp;&nbsp;错误：请先修复红色 [×] 错误后刷新本页继续！</font>'; ?>
-<a class="<?php if($nondirect==1) echo 'but grey'; ?>" href="<?php if($nondirect==1){echo '#';}else{echo 'index.php?step=3';} ?>">下一步</a> 
-<a href="index.php?step=1">上一步</a></div>
-				</div>
-			</div>
-			<div class="c_btm"></div>
-		</div>
-	</div>
-</div>
+        <h3 class="check-heading"><span class="sec-bar"></span>目录读写权限</h3>
+        <div class="check-list">
+<?php foreach ($dirRows as $row) {
+	$dirOk = $row['readable'] && $row['writable'];
+?>
+          <div class="check-row">
+            <div class="check-icon<?php echo $dirOk ? '' : ' fail'; ?>">
+<?php if ($dirOk) { ?>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="m5 12 5 5L20 7" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<?php } else { ?>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round"/></svg>
+<?php } ?>
+            </div>
+            <div class="check-name"><code><?php echo htmlspecialchars($row['name'], ENT_QUOTES, 'UTF-8'); ?></code></div>
+            <div class="check-info"><span class="check-detail">读取：<span class="<?php echo $row['readable'] ? 'perm-ok' : 'perm-bad'; ?>"><?php echo $row['readable'] ? '可读' : '不可读'; ?></span> · 写入：<span class="<?php echo $row['writable'] ? 'perm-ok' : 'perm-bad'; ?>"><?php echo $row['writable'] ? '可写' : '不可写'; ?></span></span><span class="check-badge<?php echo $dirOk ? '' : ' fail'; ?>"><?php echo $dirOk ? '通过' : '未通过'; ?></span></div>
+          </div>
+<?php } ?>
+        </div>
 
+<?php if ($nondirect == 0) { ?>
+        <div class="env-summary"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#10b981" stroke-width="1.8"/><path d="m8 12 3 3 5-6" stroke="#10b981" stroke-width="1.8" stroke-linecap="round"/></svg>环境检测全部通过，可以继续安装。</div>
+<?php } else { ?>
+        <div class="env-summary fail"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#dc2626" stroke-width="1.8"/><path d="m9 9 6 6M15 9l-6 6" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"/></svg>错误：请先修复未通过的项目后刷新本页继续！</div>
+<?php } ?>
+      </section>
 
-<div style="display:none;">
-<script language="JavaScript" type="text/javascript" charset="utf-8" src="//www.seacms.net/api/install.js"></script>
-</div>	
-</body>
-</html>
+    </div>
+
+    <div class="actions">
+      <a class="btn" href="index.php?step=1">上一步</a>
+<?php if ($nondirect == 1) { ?>
+      <a class="btn primary" href="index.php?step=2"><span>刷新重试</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+<?php } else { ?>
+      <a class="btn primary" href="index.php?step=3"><span>下一步</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="m9 6 6 6-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+<?php } ?>
+    </div>
+<?php include __DIR__.'/footer.html'; ?>

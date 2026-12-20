@@ -8,7 +8,6 @@ if (!defined('sea_INC')) {
 }
 
 require_once(dirname(__FILE__) . '/config.php');
-require_once(dirname(__FILE__) . '/schema.php');
 require_once(dirname(__FILE__) . '/log.php');
 require_once(dirname(__FILE__) . '/user.php');
 require_once(dirname(__FILE__) . '/relation.php');
@@ -18,8 +17,6 @@ require_once(dirname(__FILE__) . '/risk.php');
 require_once(dirname(__FILE__) . '/commission.php');
 require_once(dirname(__FILE__) . '/withdraw.php');
 require_once(dirname(__FILE__) . '/stats.php');
-
-dist_ensure_schema();
 
 /**
  * 定时任务：达标自动开通分销身份

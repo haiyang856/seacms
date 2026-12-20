@@ -1,12 +1,13 @@
 <?php
-session_start();
+require_once __DIR__.'/include/session_runtime.php';
 require_once("include/common.php");
 require_once(sea_INC.'/main.class.php');
  
 AjaxHead();
 header('Content-Type:text/html;charset=UTF-8');
 if($cfg_gbookstart=='0'){
-echo '对不起，评论暂时关闭';
+http_response_code(403);
+header('Cache-Control: no-store');
 exit();
 }
 $itype=isset($type) ? $type : 0;

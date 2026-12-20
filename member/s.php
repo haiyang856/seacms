@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__.'/../include/session_runtime.php';
+sea_front_session_start();
 
 error_reporting(0);
 require_once(dirname(__DIR__).'/include/gpc.filter.php');

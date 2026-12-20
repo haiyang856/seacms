@@ -132,9 +132,34 @@ var x=document.getElementById("jx"+num);x.style.backgroundColor=oncolor;x.innerH
 jxnum=num;localStorage.setItem("jxnum", num);
  }
 
+// App / TV 外层通过该函数切换 A-E；普通 Web 不调用，保持原有行为。
+function seaAppSelectParser(slot)
+{
+    var num='ABCDE'.indexOf(String(slot||'').toUpperCase());
+    if(num<0 || num>=5 || !jxapi[num]) return false;
+    col(num);
+    var frame=document.getElementById('zzapi');
+    if(frame) frame.src=jxapi[num]+parent.now;
+    return true;
+}
+var seaAppEmbedded=false;
+try{seaAppEmbedded=Boolean(window.parent&&window.parent!==window&&window.parent.__SEA_APP_PLAYER_HOST__);}catch(e){}
+if(seaAppEmbedded && (jxnum<0 || jxnum>4 || !jxapi[jxnum]))
+{
+    jxnum=0;
+    while(jxnum<5 && !jxapi[jxnum]) jxnum++;
+    if(jxnum>=5) jxnum=0;
+}
+
 var playerh=parent.playerh;
 document.getElementById('player').innerHTML  = '<div class="top"><a  id="jx0"  target="zzapi"  href="'+parent.jxAapi+parent.now+'" onclick="col(0);">'+parent.jxAname+'</a> <a id="jx1" target="zzapi"  href="'+parent.jxBapi+parent.now+'" onclick="col(1);" >'+parent.jxBname+'</a><a id="jx2" target="zzapi"  href="'+parent.jxCapi+parent.now+'" onclick="col(2);" >'+parent.jxCname+'</a> <a id="jx3" target="zzapi"  href="'+parent.jxDapi+parent.now+'" onclick="col(3);">'+parent.jxDname+'</a> <a id="jx4" target="zzapi"  href="'+parent.jxEapi+parent.now+'" onclick="col(4);" >'+parent.jxEname+'</a> <a id="jx5" target="zzapi"  href="'+parent.jxFapi+parent.now+'" onclick="col(5);" >'+parent.jxFname+'</a> <a id="jx6" target="zzapi"  href="'+parent.jxGapi+parent.now+'" onclick="col(6);" >'+parent.jxGname+'</a> <a id="jx7" target="zzapi"  href="'+parent.jxHapi+parent.now+'" onclick="col(7);" >'+parent.jxHname+'</a> <a id="jx8" target="zzapi"  href="'+parent.jxIapi+parent.now+'" onclick="col(8);" >'+parent.jxIname+'</a> </div><div><iframe name="zzapi" id="zzapi" src="'+jxapi[jxnum]+parent.now+'" scrolling="0" frameborder="0" width="100%" height="100%" allowfullscreen="allowfullscreen" mozallowfullscreen="mozallowfullscreen" msallowfullscreen="msallowfullscreen" oallowfullscreen="oallowfullscreen" webkitallowfullscreen="webkitallowfullscreen"></iframe></div>';
+if(seaAppEmbedded)
+{
+    var seaAppTop=document.querySelector('#player > .top');
+    if(seaAppTop) seaAppTop.style.display='none';
+}
 var x=document.getElementById("jx"+jxnum);x.innerHTML=jxname[jxnum]+ontext;x.style.backgroundColor=oncolor;
+try{if(seaAppEmbedded&&window.parent&&window.parent!==window)window.parent.postMessage({source:'sea-template',type:'parser-ready',slot:'ABCDE'.charAt(jxnum)},'*');}catch(e){}
 </script>   
 </body>
 </html>

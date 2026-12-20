@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__.'/include/session_runtime.php'; sea_front_session_start();
 require_once("include/common.php");
 require_once(sea_INC."/filter.inc.php");
 require_once(sea_INC.'/main.class.php');
@@ -18,39 +18,41 @@ $row1 = $dsql->GetOne("SELECT v_name FROM `sea_data` WHERE `v_id` = '$id' ORDER 
 			exit();
 		}
 $errtxt2=$_GET['errtxt'] ?? '';
-$id2=$_GET['id'] ?? 0;
+$id2 = intval($_GET['id'] ?? 0);
 if(empty($action)) $action = '';
 if($action=='add')
 {
 	$ip = GetIP();
 	$sendtime = time();
-	
-	//检查验证码是否正确
+	if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST' || !sea_form_csrf_check('err')) {
+		http_response_code(403);
+		exit('报错表单已过期或来源无效，请返回刷新后重试');
+	}
+	//检查验证码是否正确；无论成败均一次性销毁。
 if($cfg_feedback_ck=='1')
 {
 	$validate = empty($validate) ? '' : strtolower(trim($validate));
-	$svali = $_SESSION['sea_ckstr'];
-	if($validate=='' || $validate != $svali)
+	$svali = $_SESSION['sea_ckstr'] ?? '';
+	$vdOk = is_scalar($svali) && (string)$svali !== '' && is_string($validate) && hash_equals(strtolower((string)$svali), $validate);
+	ResetVdValue();
+	if(!$vdOk)
 	{
-		ResetVdValue();
 		ShowMsg('验证码不正确!','-1');
 		exit();
 	}
 }
-	//检查报错间隔时间；
-	if(!empty($cfg_feedback_times))
-	{
-		$row = $dsql->GetOne("SELECT sendtime FROM `sea_erradd` WHERE `ip` = '$ip' ORDER BY `id` DESC ");
-		$row=is_array($row)?$row:array(); if($sendtime - $row['sendtime'] < $cfg_feedback_times)
-		{
-			ShowMsg("提交过快，歇会再来报错吧","-1");
-			exit();
-		}
-	}
-	
 	$id=$_POST['vid'];
 $id = !empty($id) && is_numeric($id) ? $id : 0;
 $ip = GetIP();
+$sessionUid = intval($_SESSION['sea_user_id'] ?? 0);
+if ($sessionUid > 0) {
+	$memberRow = sea_db_get_one('SELECT username FROM sea_member WHERE id=? LIMIT 1', 'i', [$sessionUid]);
+	if (!is_array($memberRow)) {
+		showMsg('会员状态异常，请重新登录','-1');
+		exit();
+	}
+	$author = $memberRow['username'];
+}
 $author = HtmlReplace($author);
 $errtxt = trimMsg(cn_substr($errtxt,2000),1);
 $time = time();
@@ -71,6 +73,12 @@ if($author=='' || $errtxt=='') {
 		exit();
 	}
 
+	//检查报错间隔时间（原子计数，避免先查后插并发穿透）；
+	if(!empty($cfg_feedback_times) && !sea_server_limit_hit('erradd:ip:' . $ip, 1, max(1, intval($cfg_feedback_times))))
+	{
+		ShowMsg("提交过快，歇会再来报错吧","-1");
+		exit();
+	}
 	$query = "INSERT INTO `sea_erradd`(vid,author,ip,errtxt,sendtime,ischeck)
                   VALUES ('$id','$author','$ip','$errtxt','$time',0); ";
 	$dsql->ExecuteNoneQuery($query);
@@ -123,12 +131,13 @@ li{ list-style:none;}
     </head>
     <body  style="font-size:12px;background-color:#D7EDFA;height:22px;line-height:22px;">
         <form id="reporterr" action="?id=<?php  echo $id ?>&action=add" method="post" onSubmit="return checkReportErr()">
+        <?php echo sea_form_csrf_field('err'); ?>
 		<input type="hidden" id="vid" name="vid"  value="<?php  echo $id2 ?>">
             <div class="err">
 			<h2>失效影片，我们会在第一时间内修正</h2>
                <p style="padding-bottom:5px;">昵称：<input type="text" readonly id="author" name="author"  value="<?php if($_SESSION['sea_user_name'] !=""){echo $_SESSION['sea_user_name'];}else{echo '匿名';} ?>"  size="15"></p>
 			
-                <p>详情：<textarea id="errtxt"  name="errtxt" style="width:270px;height:88px" rows=5 cols=30><?php  echo $errtxt2 ?></textarea></p> 
+                <p>详情：<textarea id="errtxt"  name="errtxt" style="width:270px;height:88px" rows=5 cols=30><?php echo htmlspecialchars($errtxt2, ENT_QUOTES, 'UTF-8') ?></textarea></p> 
 				
 				<input type="submit" value="影片报错" style="margin-top:5px;margin-left: 10px;cursor:pointer;color: #fff;width: 80px;cursor:pointer;background-color: #5682b2;height: 28px;border:0; border-radius:2px;float:left;">
 				<?php

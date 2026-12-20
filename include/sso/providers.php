@@ -468,9 +468,6 @@ function sso_apple_client_secret($config)
     $input = $header . '.' . $payload;
     $signature = '';
     $ok = @openssl_sign($input, $signature, $res, OPENSSL_ALGO_SHA256);
-    if (PHP_VERSION_ID < 80000 && is_resource($res)) {
-        @openssl_free_key($res);
-    }
     if (!$ok) {
         return '';
     }

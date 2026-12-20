@@ -66,7 +66,7 @@ function netpay_admin_copy($value)
 
 $configFile = netpay_config_file();
 $configWritable = (is_file($configFile) && is_writable($configFile)) || (!is_file($configFile) && is_writable(dirname($configFile)));
-$channelKeys = array('alipay', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal');
+$channelKeys = array('alipay', 'alipay_face', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal');
 $enabledCount = 0;
 foreach ($channelKeys as $channelKey) {
     if (isset($config[$channelKey . '_enable']) && $config[$channelKey . '_enable'] === 'on') {
@@ -191,6 +191,7 @@ $baseUrl = netpay_base_url();
     <nav class="np-tabs">
         <a href="#np-pricing" class="active">积分定价</a>
         <a href="#np-alipay">支付宝</a>
+        <a href="#np-alipay-face">支付宝当面付</a>
         <a href="#np-wechat">微信支付</a>
         <a href="#np-mazfu">码支付</a>
         <a href="#np-usdt">USDT</a>
@@ -296,6 +297,31 @@ $baseUrl = netpay_base_url();
                 <div class="np-control">
                     <?php echo netpay_admin_copy(netpay_notify_url('alipay')); ?>
                     <div class="np-note">需在支付宝开放平台配置为公网可访问的 HTTPS 地址。</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="np-card" id="np-alipay-face">
+        <div class="np-card-head">
+            <div class="np-card-title">
+                <span class="np-ico np-ico-alipay">面</span>
+                <div><h2>支付宝当面付</h2><p>当面付扫码（alipay.trade.precreate）</p></div>
+            </div>
+            <?php echo netpay_admin_switch('alipay_face_enable', $config['alipay_face_enable']); ?>
+        </div>
+        <div class="np-card-body">
+            <div class="np-field">
+                <label>接口配置</label>
+                <div class="np-control">
+                    <div class="np-note" style="margin-top:8px;">复用上方「标准支付宝」的 APPID、应用私钥、支付宝公钥与网关地址，无需重复填写；需在支付宝开放平台为应用签约「当面付」产品。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>异步通知地址</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_copy(netpay_notify_url('alipay_face')); ?>
+                    <div class="np-note">需在支付宝开放平台配置为公网可访问的 HTTPS 地址，支付成功后自动入账。</div>
                 </div>
             </div>
         </div>

@@ -73,7 +73,7 @@ elseif($action=="edit")
 	}
 	$vtype = $vrow['tid'];
 	$v_playdata=$vrow['v_playdata'];
-	$v_downdata=$vrow['v_downdata'];
+	$v_downdata='';
 	$v_content=$vrow['v_des'];
 	$makePlayerSelectStr=str_replace("'","\'",makePlayerSelect(""));
 	$makeDownSelectStr = str_replace("'","\'",makedownSelect(""));
@@ -188,7 +188,7 @@ function getYearSelect($selectName,$strSelect,$yearId)
 function makeRankSelect($selectName,$strSelect,$rankId)
 {
 	global $dsql,$cfg_iscache;
-	$sql="select rank,membername from sea_arcrank order by id asc";
+	$sql="select `rank`,membername from sea_arcrank order by id asc";
 	if($cfg_iscache){
 	$mycachefile=md5('array_Rank_Lists_all');
 	setCache($mycachefile,$sql);
@@ -301,8 +301,9 @@ return rtrim($rstr, ", ");
 
 function repairStr($vstr,$playfrom)
 {
-	$vstr = str_replace(chr(10),"",$vstr);
-	$vstr = explode(chr(13),$vstr);
+	$vstr = str_replace(array("\r\n","\r"), "\n", (string)$vstr);
+	$vstr = explode("\n", $vstr);
+	$vstr = array_values(array_filter($vstr, function($line){ return trim($line) !== ''; }));
 	$stru="";
 	foreach($vstr as $j=>$playurl)
 	{
@@ -322,7 +323,9 @@ return $stru;
 
 function transferUrl($fromStr,$playStr)
 {
-	$playStr=str_replace(chr(13),"#",str_replace(chr(10),"",str_replace("$$","",str_replace("#","",$playStr))));
+	$playStr=str_replace(array("$$","#"),"",(string)$playStr);
+	$playStr=str_replace(array("\r\n","\r"),"\n",$playStr);
+	$playStr=str_replace("\n","#",$playStr);
 	$playStr=rtrim(rtrim($playStr, ","),"#");
 	$fromArray=$fromStr;
 	$playArray=explode(", ",$playStr);

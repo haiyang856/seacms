@@ -1,9 +1,12 @@
-<?php                    
-require_once('../../include/common.php');
-require_once('../../include/main.class.php');
-require_once('../../include/link.func.php');
-require_once('../../data/admin/weixin.php');
-require_once('../../data/common.inc.php');
+<?php
+require_once dirname(__DIR__) . '/php-bootstrap.php';
+
+$seaRoot = dirname(__DIR__, 2);
+require_once $seaRoot . '/include/common.php';
+require_once $seaRoot . '/include/main.class.php';
+require_once $seaRoot . '/include/link.func.php';
+require_once $seaRoot . '/data/admin/weixin.php';
+require_once $seaRoot . '/data/common.inc.php';
 //////////////////////////////////
 define('SINA_APPKEY', 'dwztoken'); // PHP8: 裸常量按字符串字面量处理
 function curlQuery($url) {
@@ -17,7 +20,6 @@ function curlQuery($url) {
     curl_setopt($curl_obj, CURLOPT_RETURNTRANSFER, 1);
     curl_setopt($curl_obj, CURLOPT_TIMEOUT, 15);
     $result = curl_exec($curl_obj);
-    curl_close($curl_obj);
     return $result;
 }
 function sinaShortenUrl($long_url) {
@@ -33,10 +35,11 @@ function sinaShortenUrl($long_url) {
 
 ////////////////////////////////
 
-if(isopen=="n"){die('微信接口已关闭，请联系管理员开启！');}
-define("TOKEN", "weixin");	 
-$wechatObj = new wechatCallbackapiTest();
-$wechatObj->valid();
+if (defined('isopen') && isopen === 'n') {
+    header('Content-Type: text/plain; charset=utf-8');
+    die('微信接口已关闭，请联系管理员开启！');
+}
+define('TOKEN', 'weixin');
 class wechatCallbackapiTest
 {
 	public $dsql;
@@ -48,12 +51,17 @@ class wechatCallbackapiTest
 	public function valid()
     {
         $echoStr = isset($_GET["echostr"]) ? $_GET["echostr"] : '';
-		if($echoStr==""){		
-			$this->responseMsg();
-		 }elseif($this->checkSignature()){
-        	echo $echoStr;
-        	exit;
-           }
+        // 所有请求（含普通消息与事件）统一先校验微信签名
+        if (!$this->checkSignature()) {
+            http_response_code(403);
+            exit('Forbidden');
+        }
+        if ($echoStr == "") {
+            $this->responseMsg();
+        } else {
+            echo $echoStr;
+            exit;
+        }
     }
 	
    
@@ -61,15 +69,18 @@ class wechatCallbackapiTest
     {
 		global $dsql;
 		$this->dsql = $dsql;
-		$postStr = addslashes(file_get_contents('php://input'));
-		if (!empty($postStr)){
-                libxml_disable_entity_loader(true);
-              	$postObj = simplexml_load_string($postStr, 'SimpleXMLElement', LIBXML_NOCDATA);
-                $fromUsername = $postObj->FromUserName;
-                $toUsername = $postObj->ToUserName;
-                $keyword = trim($postObj->Content);
+		$postStr = (string)file_get_contents('php://input');
+		if ($postStr !== ''){
+				$previousUseErrors = libxml_use_internal_errors(true);
+              	$postObj = simplexml_load_string($postStr, 'SimpleXMLElement', LIBXML_NOCDATA | LIBXML_NONET);
+              	libxml_clear_errors();
+              	libxml_use_internal_errors($previousUseErrors);
+              	if ($postObj === false) { echo 'success'; exit; }
+                $fromUsername = (string)($postObj->FromUserName ?? '');
+                $toUsername = (string)($postObj->ToUserName ?? '');
+                $keyword = trim((string)($postObj->Content ?? ''));
 
-				$event = $postObj->Event;			
+				$event = (string)($postObj->Event ?? '');
                 $time = time();
                 $textTpl = "<xml>
 							<ToUserName><![CDATA[%s]]></ToUserName>
@@ -111,7 +122,9 @@ class wechatCallbackapiTest
 							</xml>";
 									
 
-									$sql = "SELECT * FROM `sea_data` WHERE `v_name` like '%".$keyword."%'  LIMIT 0 ,".sql_num."";
+									$txt = '';
+									$safeKeyword = mysqli_real_escape_string($this->dsql->linkID, $keyword);
+									$sql = "SELECT * FROM `sea_data` WHERE `v_name` like '%".$safeKeyword."%' LIMIT 0,".max(1, (int)sql_num);
 							        $this->dsql->SetQuery($sql);
 						            $this->dsql->Execute('zz');
 									//$itemCount = 0;
@@ -127,7 +140,7 @@ class wechatCallbackapiTest
 									{$url =url.getContentLink($row['tid'],$row['v_id'],'',$rq,$row['v_enname']);}
 									else
                                     {
-										require_once('../../data/config.cache.inc.php');
+										require_once dirname(__DIR__, 2) . '/data/config.cache.inc.php';
 										$url =url."/video/?".$row['v_id']."-0-0".$GLOBALS['cfg_filesuffix2'];}
 									
 									 // 检测图片是否本地									
@@ -208,15 +221,15 @@ class wechatCallbackapiTest
 							</Articles>
 							</xml>";	
 							
-							$row=$this->dsql->GetOne("SELECT * FROM `sea_data` WHERE `v_id` =$keyword");
-							$psd=$row['v_psd'];
-							$vname=$row['v_name'];
+							$videoId = (int)$keyword;
+							$row=$this->dsql->GetOne("SELECT `v_name`,`v_psd` FROM `sea_data` WHERE `v_id` =$videoId");
+							$vname=$row['v_name'] ?? '';
 							if(empty($vname) OR $vname==NULL)
 							{$txt="该视频ID不存在。";}
-							elseif(empty($psd) OR $psd==NUlL)
+							elseif(($row['v_psd'] ?? '') === '')
 							{$txt="视频《".$vname."》不需要密码。";}
 							else
-							{$txt="视频《".$vname."》的观看密码是：".$psd;}
+							{$txt="视频《".$vname."》已设置观看密码，请登录站点后在视频详情页按提示验证观看。";}
 						
 							$contentStr = "$txt";
 
@@ -351,23 +364,27 @@ class wechatCallbackapiTest
             throw new Exception('TOKEN is not defined!');
         }
         
-        $signature = isset($_GET["signature"]) ? $_GET["signature"] : '';
-        $timestamp = isset($_GET["timestamp"]) ? $_GET["timestamp"] : '';
-        $nonce = isset($_GET["nonce"]) ? $_GET["nonce"] : '';
-        		
+        $signature = isset($_GET["signature"]) && is_string($_GET["signature"]) ? $_GET["signature"] : '';
+        $timestamp = isset($_GET["timestamp"]) && is_string($_GET["timestamp"]) ? $_GET["timestamp"] : '';
+        $nonce = isset($_GET["nonce"]) && is_string($_GET["nonce"]) ? $_GET["nonce"] : '';
+        if($signature === '' || $timestamp === '' || $nonce === '' || !ctype_digit($timestamp)){
+            return false;
+        }
+        // 校验时间戳有效期，降低重放风险
+        if(abs(time() - intval($timestamp)) > 600){
+            return false;
+        }
 		$token = TOKEN;
 		$tmpArr = array($token, $timestamp, $nonce);
         // use SORT_STRING rule
 		sort($tmpArr, SORT_STRING);
-		$tmpStr = implode( $tmpArr );
-		$tmpStr = sha1( $tmpStr );
+		$tmpStr = sha1( implode( $tmpArr ) );
 		
-		if( $tmpStr == $signature ){
-			return true;
-		}else{
-			return false;
-		}
+		return hash_equals($tmpStr, $signature);
 	}
 }
+
+$wechatObj = new wechatCallbackapiTest();
+$wechatObj->valid();
 
 ?>

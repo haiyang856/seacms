@@ -11,7 +11,8 @@ if (!defined('sea_INC')) {
  */
 function member_e($str)
 {
-    return htmlspecialchars((string)$str, ENT_QUOTES, 'UTF-8');
+    $str = htmlspecialchars((string)$str, ENT_QUOTES, 'UTF-8');
+    return str_replace(array('{', '}'), array('&#123;', '&#125;'), $str);
 }
 
 /**
@@ -21,6 +22,9 @@ function member_csrf_token()
 {
     if (empty($_SESSION['member_csrf_token']) || !is_string($_SESSION['member_csrf_token'])) {
         $_SESSION['member_csrf_token'] = bin2hex(random_bytes(16));
+    }
+    if (function_exists('sea_member_csrf_persist')) {
+        return sea_member_csrf_persist('member_csrf_token', 'sea_member_csrf');
     }
     return $_SESSION['member_csrf_token'];
 }

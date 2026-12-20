@@ -123,14 +123,82 @@ select {
 	if (!empty($downfrom)) $whereStr.=" and p.body1 like '%".$downfrom."$$%' ";
     if (!empty($etype)) $whereStr.=" or FIND_IN_SET('".getTypeId($etype)."',d.v_extratype)<>0";
     $whereorder = str_replace("where order","order",str_replace("where and","and",$whereStr.$orderStr));
+
+    $meiliStart = microtime(true);
+    $meiliUsed = false;
+    $meiliRes = null;
+    $meiliKeyword = '';
+    $meiliFilterSummary = '';
+    $meiliOrderWhitelist = array('v_addtime','v_id','v_hit','v_commend','v_score','v_dayhit','v_weekhit','v_monthhit','v_douban','v_mtime','v_imdb','v_publishyear');
+    $meiliEligible = ($repeat !== 'ok') && in_array($order, $meiliOrderWhitelist, true) && ($year === '' || preg_match('/^[0-9]+$/', (string)$year))
+        && ($keyword !== '' || $order !== 'v_addtime'
+            || $v_state === 'ok' || $v_commend === 'ok' || $v_isunion === 'ok' || $v_ispsd === 'ok' || $v_ismoney === 'ok'
+            || $jqtype !== '' || $area !== '' || $year !== '' || $yuyan !== '' || $letter !== '' || $commend !== '' || $ver !== '' || $reweek !== ''
+            || $type !== '' || $etype !== '' || $topic !== '' || $playfrom !== '' || $downfrom !== '' || $empty !== ''
+            || $action === 'nullpic' || $action === 'errpic');
+    if ($meiliEligible) {
+        $meiliFilters = array('recycled' => ($v_recycled === 'ok' ? 1 : 0));
+        if ($action === 'nullpic') $meiliFilters['has_pic'] = 0;
+        if ($action === 'errpic') $meiliFilters['pic_err'] = 1;
+        if ($v_state === 'ok') $meiliFilters['is_finished'] = 1;
+        if ($v_commend === 'ok') $meiliFilters['commend_gt'] = 0;
+        if ($v_isunion === 'ok') $meiliFilters['isunion'] = 1;
+        if ($v_ispsd === 'ok') $meiliFilters['has_psd'] = 1;
+        if ($v_ismoney === 'ok') $meiliFilters['is_paid'] = 1;
+        if (!empty($jqtype)) $meiliFilters['jq'] = stripslashes((string)$jqtype);
+        if (!empty($area)) $meiliFilters['area'] = stripslashes((string)$area);
+        if ($year !== '') $meiliFilters['year'] = intval($year);
+        if (!empty($yuyan)) $meiliFilters['lang'] = stripslashes((string)$yuyan);
+        if (!empty($letter)) $meiliFilters['letter'] = stripslashes((string)$letter);
+        if (!empty($commend)) $meiliFilters['commend'] = intval($commend);
+        if (!empty($ver)) $meiliFilters['ver'] = stripslashes((string)$ver);
+        if (!empty($reweek)) $meiliFilters['reweek'] = stripslashes((string)$reweek);
+        if ($empty === 'p') $meiliFilters['has_play'] = 0;
+        if ($empty === 'd') $meiliFilters['has_down'] = 0;
+        if ($empty === 'pd') { $meiliFilters['has_play'] = 0; $meiliFilters['has_down'] = 0; }
+        if ($empty === 'from') $meiliFilters['playfrom_empty'] = 1;
+        if (!empty($type)) $meiliFilters['type_ids'] = intval($type);
+        if (!empty($etype)) $meiliFilters['type_ids'] = intval($etype);
+        if (!empty($topic)) $meiliFilters['topic'] = intval($topic);
+        if (!empty($playfrom)) $meiliFilters['playfrom'] = stripslashes((string)$playfrom);
+        if (!empty($downfrom)) $meiliFilters['downfrom'] = stripslashes((string)$downfrom);
+        $meiliKeyword = stripslashes((string)$keyword);
+        if ($meiliKeyword !== '' && preg_match('/^[0-9]+$/', trim($meiliKeyword))) {
+            $meiliFilters['v_id'] = intval(trim($meiliKeyword));
+            $meiliKeyword = '';
+        }
+        $meiliFilterList = meili_build_video_filters($meiliFilters);
+        $meiliFilterSummary = implode(' AND ', $meiliFilterList);
+        $meiliCfg = meili_config_read();
+        $meiliRes = meili_video_search_ids($meiliCfg, $meiliKeyword, $meiliFilterList, $order, $page, $numPerPage, array('channel' => 'admin_video', 'filter_summary' => $meiliFilterSummary));
+        if ($meiliRes['ok']) {
+            $TotalResult = intval($meiliRes['total']);
+            $TotalPage = ceil($TotalResult / $numPerPage);
+            if ($TotalPage > 0 && $page > $TotalPage) {
+                $page = $TotalPage;
+                $meiliRes = meili_video_search_ids($meiliCfg, $meiliKeyword, $meiliFilterList, $order, $page, $numPerPage, array('channel' => 'admin_video', 'filter_summary' => $meiliFilterSummary));
+                if ($meiliRes['ok']) {
+                    $TotalResult = intval($meiliRes['total']);
+                    $TotalPage = ceil($TotalResult / $numPerPage);
+                }
+            }
+            $meiliUsed = !empty($meiliRes['ok']);
+        }
+    }
+
 	//计算有多少条数据
-    $csqlStr="select count(*) as dd from `sea_data` d left join `sea_playdata` p on p.v_id=d.v_id where d.v_recycled=0 ".$whereorder;
-    if ($v_recycled=="ok")$csqlStr="select count(*) as dd from `sea_data` d left join `sea_playdata` p on p.v_id=d.v_id where d.v_recycled=1 ".$whereorder;
-    $row = $dsql->GetOne($csqlStr);
-    if(is_array($row)){
-        $TotalResult = $row['dd'];
-    }else{
-        $TotalResult = 0;
+    if (!$meiliUsed) {
+        $csqlStr="select count(*) as dd from `sea_data` d left join `sea_playdata` p on p.v_id=d.v_id where d.v_recycled=0 ".$whereorder;
+        if ($v_recycled=="ok")$csqlStr="select count(*) as dd from `sea_data` d left join `sea_playdata` p on p.v_id=d.v_id where d.v_recycled=1 ".$whereorder;
+        $row = $dsql->GetOne($csqlStr);
+        if(is_array($row)){
+            $TotalResult = $row['dd'];
+        }else{
+            $TotalResult = 0;
+        }
+        if (is_array($meiliRes) && !empty($meiliRes['attempted'])) {
+            meili_record_fallback('admin_video', $meiliKeyword, $meiliFilterSummary, $meiliRes, $TotalResult, $meiliStart);
+        }
     }
     $TotalPage = ceil($TotalResult/$numPerPage);
     if ($page>$TotalPage) $page=$TotalPage;
@@ -140,6 +208,15 @@ select {
     $sqlStr="select  d.v_pic,d.v_isunion,d.v_id,d.v_name,d.v_hit,0,d.v_state,d.tid,d.v_topic,d.v_addtime,d.v_jq,d.v_enname,d.v_commend,p.body as v_playdata,p.body1 as v_playdata1,t.tname from sea_data d left join `sea_type` t on t.tid=d.tid left join `sea_playdata` p on p.v_id=d.v_id where d.v_recycled=0 ".$whereorder." limit $limitstart,$numPerPage";
     
     if ($v_recycled=="ok") $sqlStr="select d.v_pic,d.v_isunion,d.v_id,d.v_name,d.v_enname,d.v_hit,0,d.v_state,d.tid,d.v_topic,d.v_addtime,d.v_jq,d.v_commend,p.body as v_playdata,p.body1 as v_playdata1,t.tname from sea_data d left join `sea_type` t on t.tid=d.tid left join `sea_playdata` p on p.v_id=d.v_id where 1=1 ".$whereorder." limit $limitstart,$numPerPage";
+    if ($meiliUsed) {
+        $meiliIds = array_values(array_filter(array_map('intval', isset($meiliRes['ids']) && is_array($meiliRes['ids']) ? $meiliRes['ids'] : array())));
+        if ($meiliIds) {
+            $meiliIn = implode(',', $meiliIds);
+            $sqlStr = "select d.v_pic,d.v_isunion,d.v_id,d.v_name,d.v_hit,0,d.v_state,d.tid,d.v_topic,d.v_addtime,d.v_jq,d.v_enname,d.v_commend,p.body as v_playdata,p.body1 as v_playdata1,t.tname from sea_data d left join `sea_type` t on t.tid=d.tid left join `sea_playdata` p on p.v_id=d.v_id where d.v_id in ($meiliIn) order by FIELD(d.v_id,$meiliIn)";
+        } else {
+            $sqlStr = "select d.v_pic,d.v_isunion,d.v_id,d.v_name,d.v_hit,0,d.v_state,d.tid,d.v_topic,d.v_addtime,d.v_jq,d.v_enname,d.v_commend,p.body as v_playdata,p.body1 as v_playdata1,t.tname from sea_data d left join `sea_type` t on t.tid=d.tid left join `sea_playdata` p on p.v_id=d.v_id where 1=0";
+        }
+    }
 	$jumpurl = "&action=$action&v_recycled=$v_recycled&v_isunion=$v_isunion&v_ismoney=$v_ismoney&v_ispsd=$v_ispsd&order=$order&type=$type&etype=$etype&keyword=$keyword&v_state=$v_state&v_commend=$v_commend&repeat=$repeat&allrepeat=$allrepeat&topic=$topic&playfrom=$playfrom&downfrom=$downfrom&empty=$empty&rlen=$rlen&jqtype=$jqtype&area=$area&year=$year&yuyan=$yuyan&letter=$letter&commend=$commend&ver=$ver";
 
 ?>
@@ -295,7 +372,7 @@ $fromstr=getFromStr($row->v_playdata)." ".getFromStr($row->v_playdata1);
         <tr>
           <td height="30" colspan="11" class="td_border">
             <div class="cuspages">
-              <div class="pages">页次：<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1<?php echo $jumpurl ?>">首页</a> <a href="?page=<?php echo ($page-1);?><?php echo $jumpurl ?>">上一页</a> <?php echo makePageNumber($page, 10, $TotalPage, "videolist");?> <a href="?page=<?php echo ($page+1);?><?php echo $jumpurl ?>">下一页</a> <a href="?page=<?php echo $TotalPage;?><?php echo $jumpurl ?>">尾页</a>&nbsp;&nbsp;跳转
+              <div class="pages">页<?php echo $page;?>/<?php echo $TotalPage;?> 数<?php echo $numPerPage;?>/<?php echo $TotalResult;?> <a href="?page=1<?php echo $jumpurl ?>">首页</a> <a href="?page=<?php echo ($page-1);?><?php echo $jumpurl ?>">上一页</a> <?php echo makePageNumber($page,3,$TotalPage, "videolist");?> <a href="?page=<?php echo ($page+1);?><?php echo $jumpurl ?>">下一页</a> <a href="?page=<?php echo $TotalPage;?><?php echo $jumpurl ?>">尾页</a>&nbsp;&nbsp;跳转
                 <input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>
                 &nbsp;&nbsp;
                 <input type="button" value="确 定" class="btn" onclick="location.href='?page='+ document.getElementById('skip').value +'&action=<?php echo $action ?>&v_recycled=<?php echo $v_recycled ?>&v_isunion=<?php echo $v_isunion ?>&v_ismoney=<?php echo $v_ismoney ?>&v_ispsd=<?php echo $v_ispsd ?>&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&v_state=<?php echo $v_state;?>&v_commend=<?php echo $v_commend;?>&repeat=<?php echo $repeat;?>&topic=<?php echo $topic;?>&playfrom=<?php echo $playfrom;?>&downfrom=<?php echo $downfrom;?>&empty=<?php echo $empty;?>&rlen=<?php echo $rlen;?>&jqtype=<?php echo $jqtype;  ?>&area=<?php echo $area;  ?>&year=<?php echo $year;  ?>&yuyan=<?php echo $yuyan;  ?>&letter=<?php echo $letter;  ?>&commend=<?php echo $commend;  ?>&ver=<?php echo $ver;  ?>&reweek=<?php echo $reweek;  ?>';"/>

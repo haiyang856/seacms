@@ -38,7 +38,7 @@ function netpay_create_order($uid, $uname, $amount, $currency, $channel, $extra 
     if (!in_array($currency, array('CNY', 'USDT'), true)) {
         return array('ok' => false, 'error' => '不支持的币种');
     }
-    if (!in_array($channel, array('alipay', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal'), true)) {
+    if (!in_array($channel, array('alipay', 'alipay_face', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal'), true)) {
         return array('ok' => false, 'error' => '不支持的支付方式');
     }
     // 金额小数位校验：最多两位，避免静默四舍五入造成展示与记账不一致
@@ -112,6 +112,9 @@ function netpay_create_order($uid, $uname, $amount, $currency, $channel, $extra 
     if (empty($order)) {
         return array('ok' => false, 'error' => '订单创建后读取失败');
     }
+    if (function_exists('meili_sync_paylog')) {
+        meili_sync_paylog(intval($order['id']), 'upsert');
+    }
     return array('ok' => true, 'error' => '', 'order' => $order);
 }
 
@@ -154,6 +157,10 @@ function netpay_log_points($uid, $rtype, $channel, $points, $remark = '', $uname
         ('" . addslashes($orderno) . "',{$uid},'{$unameEsc}',{$rtype},'{$channelEsc}',0,'POINTS',{$points},0,1,'',0,'',0,0,0,'{$remarkEsc}','{$ip}','{$ua}','',{$now},{$now})";
     if (!$dsql->ExecuteNoneQuery($sql)) {
         return false;
+    }
+    $newId = intval($dsql->GetLastID());
+    if ($newId > 0 && function_exists('meili_sync_paylog')) {
+        meili_sync_paylog($newId, 'upsert');
     }
     return true;
 }
@@ -207,6 +214,9 @@ function netpay_set_order_status($id, $newStatus, $operator = '')
         }
     }
     mysqli_commit($dsql->linkID);
+    if (function_exists('meili_sync_paylog')) {
+        meili_sync_paylog($id, 'upsert');
+    }
     return array('ok' => true, 'message' => '状态已更新为「' . netpay_status_name($newStatus) . '」' . ($delta !== 0 ? '，积分已同步调整' : ''));
 }
 
@@ -252,6 +262,10 @@ function netpay_start_payment($order)
     if ($channel === 'alipay') {
         require_once(dirname(__FILE__) . '/alipay.php');
         return netpay_alipay_create($order);
+    }
+    if ($channel === 'alipay_face') {
+        require_once(dirname(__FILE__) . '/alipay.php');
+        return netpay_alipay_face_create($order);
     }
     if ($channel === 'wechat') {
         require_once(dirname(__FILE__) . '/wechat.php');
@@ -308,33 +322,32 @@ function netpay_credit_order($orderno, $tradeNo = '', $paidAmount = null, $payCh
     $now = time();
     $tradeEsc = addslashes(substr((string)$tradeNo, 0, 80));
 
-    $inTransaction = false;
-    if (function_exists('mysqli_begin_transaction') && is_object($dsql) && !empty($dsql->linkID)) {
-        @mysqli_begin_transaction($dsql->linkID);
-        $inTransaction = true;
-    }
-    $affected = $dsql->ExecuteNoneQuery2("UPDATE sea_paylog SET status=1,paytime={$now},trade_no='{$tradeEsc}' WHERE id={$id} AND status=0");
-    if (intval($affected) !== 1) {
-        if ($inTransaction) {
-            @mysqli_rollback($dsql->linkID);
+    try {
+        sea_db_tx_begin();
+        $affected = sea_db_execute(
+            "UPDATE sea_paylog SET status=1,paytime=?,trade_no=? WHERE id=? AND status=0",
+            'isi', [$now, substr((string)$tradeNo, 0, 80), $id]
+        );
+        if ($affected['affected_rows'] !== 1) {
+            throw new RuntimeException('order_state_changed');
         }
-        $fresh = netpay_get_order($orderno);
-        if (!empty($fresh) && intval($fresh['status']) === 1) {
-            return array('ok' => true, 'already' => true, 'message' => '订单已处理', 'order' => $fresh);
-        }
-        return array('ok' => false, 'already' => false, 'message' => '订单状态更新失败');
-    }
-    if ($uid > 0 && $points > 0) {
-        $ok = $dsql->ExecuteNoneQuery("UPDATE sea_member SET points=points+{$points} WHERE id={$uid}");
-        if (!$ok) {
-            if ($inTransaction) {
-                @mysqli_rollback($dsql->linkID);
+        if ($uid > 0 && $points > 0) {
+            $credited = sea_db_execute('UPDATE sea_member SET points=points+? WHERE id=?', 'ii', [$points, $uid]);
+            if ($credited['affected_rows'] !== 1) {
+                throw new RuntimeException('points_credit_failed');
             }
-            return array('ok' => false, 'already' => false, 'message' => '积分入账失败');
         }
-    }
-    if ($inTransaction) {
-        @mysqli_commit($dsql->linkID);
+        sea_db_tx_commit();
+    } catch (Throwable $e) {
+        sea_db_tx_rollback();
+        if ($e->getMessage() === 'order_state_changed') {
+            $fresh = netpay_get_order($orderno);
+            if (!empty($fresh) && intval($fresh['status']) === 1) {
+                return array('ok' => true, 'already' => true, 'message' => '订单已处理', 'order' => $fresh);
+            }
+        }
+        error_log('[NETPAY CREDIT] order=' . substr($orderno, 0, 64) . ' err=' . intval($e->getCode()) . ' type=' . $e->getMessage());
+        return array('ok' => false, 'already' => false, 'message' => '积分入账失败，等待系统重试或对账');
     }
     $order['status'] = 1;
     $order['paytime'] = $now;

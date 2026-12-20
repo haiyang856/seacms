@@ -13,12 +13,14 @@ if (!defined('sea_INC')) {
 function netpay_default_config()
 {
     return array(
-        // 支付宝（手机网站支付 H5）
+        // 支付宝（手机网站支付 H5 / 电脑网站支付）
         'alipay_enable'       => 'off',
         'alipay_appid'        => '',
         'alipay_private_key'  => '',
         'alipay_public_key'   => '',
         'alipay_gateway'      => 'https://openapi.alipay.com/gateway.do',
+        // 支付宝当面付（扫码支付，复用上方 APPID 与密钥）
+        'alipay_face_enable'  => 'off',
         // 微信支付（微信内 JSAPI，移动端 H5，桌面端 Native 扫码，APIv2）
         'wechat_enable'       => 'off',
         'wechat_appid'        => '',
@@ -151,7 +153,7 @@ function netpay_validate_config($input)
         $config[$key] = $value;
     }
 
-    $onoffKeys = array('alipay_enable', 'wechat_enable', 'mazfu_enable', 'usdt_enable', 'stripe_enable', 'paypal_enable');
+    $onoffKeys = array('alipay_enable', 'alipay_face_enable', 'wechat_enable', 'mazfu_enable', 'usdt_enable', 'stripe_enable', 'paypal_enable');
     foreach (array_keys(netpay_mazfu_type_map()) as $type) {
         $onoffKeys[] = 'mazfu_' . $type;
     }
@@ -235,9 +237,9 @@ function netpay_validate_config($input)
     }
 
     // 启用渠道的必填项校验
-    if ($config['alipay_enable'] === 'on') {
+    if ($config['alipay_enable'] === 'on' || $config['alipay_face_enable'] === 'on') {
         if ($config['alipay_appid'] === '' || $config['alipay_private_key'] === '' || $config['alipay_public_key'] === '') {
-            $errors[] = '启用支付宝时必须填写 APPID、应用私钥和支付宝公钥';
+            $errors[] = '启用支付宝或支付宝当面付时必须填写 APPID、应用私钥和支付宝公钥';
         }
     }
     if ($config['wechat_enable'] === 'on') {
@@ -431,7 +433,7 @@ function netpay_new_order_no()
 
 function netpay_client_ip()
 {
-    $ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '';
+    $ip = function_exists('GetIP') ? GetIP() : (isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '');
     if (!filter_var($ip, FILTER_VALIDATE_IP)) {
         $ip = '0.0.0.0';
     }
@@ -472,7 +474,6 @@ function netpay_http_request($url, $body = null, $headers = array(), $timeout = 
         $errno = curl_errno($ch);
         $error = $errno ? curl_error($ch) : '';
         $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
-        curl_close($ch);
         if ($errno) {
             return array('ok' => false, 'body' => '', 'code' => $code, 'error' => $error);
         }
@@ -545,6 +546,7 @@ function netpay_channel_name($channel)
     $map = array(
         'card' => '充值卡',
         'alipay' => '支付宝',
+        'alipay_face' => '支付宝当面付',
         'wechat' => '微信支付',
         'mazfu' => '码支付',
         'usdt' => 'USDT',
@@ -650,6 +652,9 @@ function netpay_available_channels()
     $mobile = netpay_is_mobile();
     if (netpay_cfg('alipay_enable') === 'on') {
         $list[] = array('channel' => 'alipay', 'name' => '支付宝', 'currency' => 'CNY', 'desc' => '手机网站支付 H5');
+    }
+    if (netpay_cfg('alipay_face_enable') === 'on') {
+        $list[] = array('channel' => 'alipay_face', 'name' => '支付宝当面付', 'currency' => 'CNY', 'desc' => '当面付扫码支付');
     }
     if (netpay_cfg('wechat_enable') === 'on') {
         $list[] = array('channel' => 'wechat', 'name' => '微信支付', 'currency' => 'CNY', 'desc' => $mobile ? 'H5 支付' : '扫码支付');

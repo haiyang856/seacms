@@ -1,0 +1,281 @@
+.sea-player-shell{position:relative;width:100%;height:100%;background:#08090c;overflow:hidden;color:#fff;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+/* 容器进入系统全屏后由浏览器顶层渲染，仍需显式铺满并保留所有弹幕/设置子层。 */
+.sea-player-shell.sea-native-fullscreen,.sea-player-shell:fullscreen,.sea-player-shell:-webkit-full-screen{position:fixed;inset:0;width:100%!important;height:100%!important;margin:0;border-radius:0;background:#08090c}
+.sea-player-shell .sea-art-mount,.sea-player-shell .art-video-player{position:absolute;inset:0;width:100%;height:100%;background:#08090c}
+.sea-player-shell .art-video-player{--art-theme:#ff8a00;--art-progress-color:rgba(255,255,255,.28);--art-loaded-color:rgba(255,255,255,.4);--art-progress-top-gap:24px}
+/* 时间从底部按钮栏移到进度条左上方；增加的顶部留白只承载时间，不改变进度条与按钮的位置。 */
+.sea-player-shell .art-controls .art-control-time.art-control{position:absolute;left:0;bottom:calc(var(--art-control-height,46px) + var(--art-progress-height,6px) + var(--art-bottom-gap,5px) + 4px);display:flex;align-items:center;justify-content:flex-start;height:16px;min-width:0;min-height:0;padding:0!important;color:rgba(255,255,255,.92);font-size:12px!important;line-height:16px;font-variant-numeric:tabular-nums;letter-spacing:.2px;opacity:1;text-shadow:0 1px 3px rgba(0,0,0,.75);cursor:default;pointer-events:none}
+/* 桌面悬停气泡上移；触屏拖动时只保留左上方的当前时间，避免重复时间重叠。 */
+@media (hover:hover) and (pointer:fine){.sea-player-shell .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-tip{top:-44px}}
+@media (hover:none),(pointer:coarse){.sea-player-shell .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-tip{display:none}}
+.sea-player-shell .art-video-player.art-mobile .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-tip{display:none}
+/* 铺满全屏：等比放大并裁切超出部分，不拉伸画面；全屏 resize 后仍保持 cover。 */
+.sea-player-shell .art-video-player[data-sea-fit="cover"] .art-video{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;box-sizing:border-box!important;object-fit:cover!important;object-position:center center!important}
+.sea-player-shell .art-bottom{z-index:30}
+/* 视频层 z-index:10；弹幕必须高于视频/封面，同时低于控制条(30)与弹层(40+) */
+.sea-player-shell .art-danmuku{z-index:15;pointer-events:none}
+/* 插件把 pointer-events:none 写在节点内联 cssText 中，必须显式覆盖，否则无法点击举报/复制 */
+.sea-player-shell .art-danmuku [data-state="emit"]{pointer-events:auto!important;cursor:context-menu}
+.sea-player-shell .art-mask{z-index:6}
+.sea-player-shell .art-state{display:none!important}
+.sea-player-shell .sea-center-play{position:absolute;left:50%;top:50%;z-index:14;display:none;flex-direction:column;align-items:center;justify-content:center;gap:7px;width:88px;height:88px;padding:0;border:0;border-radius:50%;background:rgba(8,10,14,.72);color:#fff;transform:translate(-50%,-50%);cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 8px 30px #0005;font-size:12px;line-height:1}
+.sea-player-shell .sea-center-play.is-visible,.sea-player-shell.sea-media-blocked .sea-center-play{display:flex}
+.sea-player-shell.sea-media-playing .sea-center-play{display:none}
+.sea-player-shell .sea-center-play__icon{width:0;height:0;margin-left:5px;border-top:13px solid transparent;border-bottom:13px solid transparent;border-left:20px solid currentColor}
+/* 静音提示固定在画面右上角，不依赖控制栏显隐，也不遮挡中央播放与加载状态。 */
+.sea-player-shell .sea-sound-hint{position:absolute;right:max(12px,env(safe-area-inset-right,0px));top:max(12px,env(safe-area-inset-top,0px));z-index:38;display:inline-flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;max-width:calc(100% - 24px);min-height:38px;padding:8px 14px 8px 11px;border:1px solid rgba(255,255,255,.24);border-radius:20px;background:rgba(8,10,14,.82);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.36);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:600 13px/1.2 "PingFang SC","Microsoft YaHei",sans-serif;white-space:nowrap;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-5px) scale(.97);transition:opacity .18s ease,transform .18s ease,visibility .18s}
+.sea-player-shell .sea-sound-hint svg{flex:0 0 auto;width:19px;height:19px;color:#ffb454}
+.sea-player-shell .sea-sound-hint.is-visible{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1)}
+.sea-player-shell .sea-sound-hint:hover{background:rgba(20,23,30,.94);border-color:rgba(255,180,84,.55)}
+.sea-player-shell:has(.sea-playback-notice button) .sea-sound-hint{display:none!important}
+@media (max-width:560px){.sea-player-shell .sea-sound-hint{right:max(8px,env(safe-area-inset-right,0px));top:max(8px,env(safe-area-inset-top,0px));min-height:34px;padding:7px 12px 7px 10px;font-size:12px;gap:5px}.sea-player-shell .sea-sound-hint svg{width:17px;height:17px}}
+@media (prefers-reduced-motion:reduce){.sea-player-shell .sea-sound-hint{transition:none}}
+.sea-player-shell .sea-player-panel{position:absolute;right:12px;top:50px;bottom:58px;width:min(360px,calc(100% - 24px));z-index:22;display:none;flex-direction:column;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(16,18,24,.96);box-shadow:0 18px 50px rgba(0,0,0,.45);backdrop-filter:blur(16px);overflow:hidden}
+.sea-player-shell .sea-player-panel.open{display:flex}
+.sea-panel-head{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border-bottom:1px solid rgba(255,255,255,.09);font-size:13px}
+.sea-panel-close{border:0;background:none;color:#fff;font-size:20px;cursor:pointer}
+.sea-panel-body{flex:1;overflow:auto;padding:10px 12px}
+.sea-dm-entry{display:flex;gap:7px;padding:8px 10px;border-top:1px solid rgba(255,255,255,.09)}
+.sea-dm-entry input{flex:1;min-width:0;height:36px;padding:0 11px;border:1px solid rgba(255,255,255,.14);border-radius:18px;background:rgba(255,255,255,.08);color:#fff;outline:none}
+.sea-dm-entry button{height:36px;padding:0 15px;border:0;border-radius:18px;background:#ff8a00;color:#201405;font-weight:600;cursor:pointer}
+.sea-dm-row{padding:9px 4px;border-bottom:1px solid rgba(255,255,255,.07);font-size:12px;line-height:18px}
+.sea-dm-row time{color:#ffb454;margin-right:8px}
+.sea-dm-row small{display:block;color:#8e98a8}
+.sea-dm-row-actions{display:flex;gap:10px;margin-top:5px}
+.sea-dm-row-actions button{border:0;background:none;color:#8fb8ff;padding:0;cursor:pointer;font-size:11px}
+.sea-dm-colors{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.sea-dm-color{width:23px;height:23px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.sea-dm-color.on{border-color:#fff}
+.sea-dm-seg{display:flex;gap:6px;margin:8px 0}
+.sea-dm-seg button{flex:1;height:30px;border:1px solid rgba(255,255,255,.12);border-radius:6px;background:rgba(255,255,255,.06);color:#d5dae2;cursor:pointer}
+.sea-dm-seg button.on{border-color:#ff8a00;color:#ffb454}
+.sea-dm-notice{padding:8px 10px;border-radius:6px;background:rgba(255,138,0,.12);color:#ffc46b;font-size:12px;line-height:18px;margin:8px 0}
+/* 播放器内浮动提示：加大字号与不透明度，保证醒目 */
+.sea-dm-toast{margin:0;padding:12px 22px;border-radius:10px;background:rgba(8,10,14,.94);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:17px;font-weight:600;line-height:1.45;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sea-dm-context{position:absolute;z-index:28;min-width:150px;padding:6px;border-radius:8px;background:rgba(15,17,22,.96);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.sea-dm-context button{display:block;width:100%;padding:8px 10px;border:0;background:none;color:#fff;text-align:left;cursor:pointer;border-radius:5px}
+.sea-dm-context button:hover{background:rgba(255,255,255,.1)}
+/* 点击弹幕文字后在文字旁弹出的“复制/举报”气泡（半透明背景包裹） */
+.sea-dm-pop{position:absolute;z-index:62;display:flex;align-items:center;gap:4px;padding:4px;border-radius:10px;background:rgba(12,14,18,.55);border:1px solid rgba(255,255,255,.16);box-shadow:0 6px 20px rgba(0,0,0,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.sea-dm-pop button{height:26px;padding:0 12px;border:0;border-radius:7px;background:rgba(255,255,255,.14);color:#fff;font-size:12px;line-height:1;cursor:pointer;white-space:nowrap}
+.sea-dm-pop button:hover{background:rgba(255,255,255,.24)}
+.sea-dm-pop button:active{transform:scale(.96)}
+/* 举报原因浮窗 */
+.sea-dm-report-mask{position:absolute;inset:0;z-index:63;display:flex;align-items:center;justify-content:center;padding:10px;background:rgba(4,6,10,.42);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.sea-dm-report{width:min(320px,86%);max-height:88%;overflow:auto;padding:12px;border-radius:14px;background:rgba(16,18,24,.94);border:1px solid rgba(255,255,255,.14);color:#fff;box-shadow:0 18px 44px rgba(0,0,0,.5)}
+.sea-dm-report strong{display:block;margin-bottom:8px;font-size:13px;font-weight:600}
+.sea-dm-report-quote{margin-bottom:8px;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.07);border-left:3px solid rgba(255,138,0,.7);color:#dfe3ea;font-size:12px;line-height:1.45;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sea-dm-report-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sea-dm-report-list button{height:32px;padding:0 8px;border:1px solid rgba(255,255,255,.14);border-radius:8px;background:rgba(255,255,255,.08);color:#fff;font-size:12px;line-height:1;cursor:pointer;white-space:nowrap}
+.sea-dm-report-list button:hover{background:rgba(255,138,0,.22);border-color:rgba(255,138,0,.45)}
+.sea-dm-report-list button.is-on{background:rgba(255,138,0,.3);border-color:#ff8a00;color:#ffe2c2}
+.sea-dm-report-actions{display:flex;gap:8px;margin-top:8px}
+.sea-dm-report-cancel{flex:0 0 96px;height:32px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(255,255,255,.16);color:#e8ecf2;font-size:12px;line-height:1;cursor:pointer}
+.sea-dm-report-submit{flex:1;height:32px;border:0;border-radius:8px;background:#ff8a00;color:#201405;font-size:12px;font-weight:600;line-height:1;cursor:pointer}
+.sea-dm-report-submit:disabled{background:rgba(255,255,255,.12);color:rgba(255,255,255,.45);cursor:not-allowed}
+.sea-player-shell .art-subtitle,.sea-player-shell .art-control-subtitle,.sea-player-shell .art-control-subtitle-offset{display:none!important}
+.sea-player-shell .art-control-fullscreen-web{display:none!important}
+.sea-player-shell .art-controls-left>.art-control-volume{display:inline-flex!important}
+/* 手机浏览器只保留系统全屏入口，避免与应用内/网页全屏重复。 */
+.sea-player-shell.sea-mobile-browser .art-control-seaFullscreenWeb{display:none!important}
+.sea-player-shell .art-control-seaEpisodeNext{min-width:36px;padding:0 2px}
+/* 全屏并覆盖到刘海/Home 指示条区域后，控制栏避让安全区；非全屏不额外留白。 */
+.sea-player-shell.sea-web-fullscreen .art-bottom,
+.sea-player-shell.sea-native-fullscreen .art-bottom,
+.sea-player-shell:fullscreen .art-bottom,
+.sea-player-shell:-webkit-full-screen .art-bottom{padding-bottom:env(safe-area-inset-bottom,0px)}
+.sea-player-shell.sea-web-fullscreen .art-controls,
+.sea-player-shell.sea-native-fullscreen .art-controls,
+.sea-player-shell:fullscreen .art-controls,
+.sea-player-shell:-webkit-full-screen .art-controls{padding-left:calc(env(safe-area-inset-left,0px) + 4px);padding-right:calc(env(safe-area-inset-right,0px) + 4px)}
+/* 全屏隐藏控制栏时不再显示迷你进度条及进度条上方的时间。 */
+.sea-player-shell.sea-web-fullscreen .art-video-player.art-mini-progress-bar .art-bottom .art-progress,
+.sea-player-shell.sea-native-fullscreen .art-video-player.art-mini-progress-bar .art-bottom .art-progress,
+.sea-player-shell:fullscreen .art-video-player.art-mini-progress-bar .art-bottom .art-progress,
+.sea-player-shell:-webkit-full-screen .art-video-player.art-mini-progress-bar .art-bottom .art-progress,
+.sea-player-shell.sea-web-fullscreen .art-video-player.art-mini-progress-bar .art-bottom .art-control-time,
+.sea-player-shell.sea-native-fullscreen .art-video-player.art-mini-progress-bar .art-bottom .art-control-time,
+.sea-player-shell:fullscreen .art-video-player.art-mini-progress-bar .art-bottom .art-control-time,
+.sea-player-shell:-webkit-full-screen .art-video-player.art-mini-progress-bar .art-bottom .art-control-time{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+.sea-player-shell .art-control-seaEpisodeNext .art-icon{display:flex;align-items:center;justify-content:center}
+.sea-player-shell .art-control.is-disabled{opacity:.28;pointer-events:none}
+.sea-player-shell .artplayer-plugin-danmuku .apd-input{maxlength:120px}
+.sea-ad-top{position:absolute;left:12%;right:12%;top:8px;z-index:16;height:28px;display:flex;align-items:center;justify-content:center;gap:12px;padding:0 30px 0 14px;border-radius:14px;background:rgba(8,10,14,.62);color:#fff;font-size:12px;pointer-events:auto;overflow:hidden}
+.sea-ad-top__text{flex:0 0 auto;white-space:nowrap;display:inline-block;padding-left:100%;animation:sea-ad-marquee 14s linear infinite}
+@keyframes sea-ad-marquee{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+.sea-ad-top__close{position:absolute;right:4px;border:0;background:none;color:#fff;font-size:17px;cursor:pointer}
+.sea-ad-sticker{position:absolute;z-index:16;max-width:30%;pointer-events:auto}
+.sea-ad-sticker img,.sea-ad-sticker video{display:block;width:100%;max-height:150px;object-fit:contain;border-radius:6px}
+.sea-ad-sticker__close{position:absolute;right:-8px;top:-8px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.75);color:#fff;cursor:pointer}
+.sea-ad-layer{position:absolute;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(4,5,8,.94)}
+.sea-ad-box{position:relative;max-width:90%;max-height:88%;text-align:center}
+.sea-ad-box img,.sea-ad-box video{max-width:100%;max-height:72vh;object-fit:contain}
+.sea-ad-clickable{cursor:pointer}
+.sea-ad-info{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px;font-size:12px;color:#b8c0cc}
+.sea-ad-skip{height:32px;padding:0 14px;border:0;border-radius:16px;background:#ff8a00;color:#1c1204;cursor:pointer}
+.sea-ad-skip:disabled{background:#3a3f49;color:#9aa3b0;cursor:not-allowed}
+.sea-ad-close{position:absolute;right:16px;top:16px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:23px;cursor:pointer}
+/* 播放前广告：跳过按钮与倒计时固定在右上角 */
+.sea-ad-layer--pre .sea-ad-box{position:static}
+.sea-ad-layer--pre .sea-ad-info{position:absolute;top:12px;right:12px;z-index:3;margin:0;padding:6px 10px;border-radius:16px;background:rgba(0,0,0,.55);gap:10px}
+.sea-ad-layer--pre .sea-ad-title{display:none}
+/* 暂停广告：只展示广告内容，不显示文字提示 */
+.sea-ad-layer--pause .sea-ad-info{display:none!important}
+/* 中插广告：倒计时与关闭按钮固定在右上角 */
+.sea-ad-layer--mid .sea-ad-box{position:static}
+.sea-ad-layer--mid .sea-ad-info{position:absolute;top:12px;right:16px;z-index:3;margin:0;padding:6px 10px;border-radius:16px;background:rgba(0,0,0,.55);gap:10px}
+.sea-ad-layer--mid.sea-ad-layer--closable .sea-ad-info{right:60px}
+@media(max-width:640px){
+  .sea-player-shell .sea-player-panel{right:6px;top:42px;bottom:50px;width:calc(100% - 12px)}
+  .sea-player-shell .sea-center-play{width:66px;height:66px;font-size:11px}
+  .sea-ad-sticker{max-width:42%}
+  .sea-ad-top{left:4%;right:4%;top:4px}
+  .sea-ad-info{gap:7px}.sea-ad-title{display:none}
+}
+/* 后台关闭弹幕功能：隐藏弹幕内容、发送条及弹幕互动弹层，保留视频与其他控制项 */
+.sea-player-shell.sea-danmaku-disabled .sea-danmaku-layer,
+.sea-player-shell.sea-danmaku-disabled .art-danmuku,
+.sea-player-shell.sea-danmaku-disabled .artplayer-plugin-danmuku,
+.sea-player-shell.sea-danmaku-disabled .sea-dm-pop,
+.sea-player-shell.sea-danmaku-disabled .sea-dm-report-mask,
+.sea-player-shell.sea-danmaku-disabled .sea-player-panel{display:none!important}
+/* 弹幕开关、设置、样式、输入框与发送按钮始终位于控制栏中央；输入框吃掉剩余宽度。 */
+.sea-player-shell .art-controls-center{display:flex;flex:1 1 0%;min-width:0;justify-content:center;align-items:center;padding:0 8px}
+.sea-player-shell .art-controls-center>.artplayer-plugin-danmuku{position:static;left:auto;right:auto;bottom:auto;z-index:auto;width:100%;max-width:760px;min-width:0;height:34px;margin:0 auto;padding:0;gap:8px;transform:none;flex:1 1 auto}
+.sea-player-shell .art-controls-center .apd-toggle,
+.sea-player-shell .art-controls-center .apd-config,
+.sea-player-shell .art-controls-center .apd-style{display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px!important;width:26px!important;height:28px!important;min-width:0;padding:0;margin:0;box-sizing:border-box}
+.sea-player-shell .art-controls-center .apd-toggle svg,
+.sea-player-shell .art-controls-center .apd-config svg,
+.sea-player-shell .art-controls-center .apd-style svg{width:22px!important;height:22px!important;min-width:22px;min-height:22px}
+/* 恢复插件按 data-danmuku-visible 切换开/关图标，不能统一设置 display。 */
+.sea-player-shell .art-video-player[data-danmuku-visible=false] .art-controls-center .apd-toggle-on,
+.sea-player-shell .art-video-player[data-danmuku-visible=true] .art-controls-center .apd-toggle-off{display:none}
+.sea-player-shell .art-video-player[data-danmuku-visible=false] .art-controls-center .apd-toggle-off,
+.sea-player-shell .art-video-player[data-danmuku-visible=true] .art-controls-center .apd-toggle-on{display:block}
+.sea-player-shell .art-controls-center .apd-toggle .apd-toggle-on,
+.sea-player-shell .art-controls-center .apd-toggle .apd-toggle-off{width:22px!important;height:22px!important}
+.sea-player-shell .art-controls-center .apd-emitter{flex:1 1 auto;min-width:0;height:30px;margin:0;transition:background-color .2s,box-shadow .2s,border-color .2s}
+.sea-player-shell .art-controls-center .apd-input{flex:1 1 0%;min-width:0;width:auto;padding:0 8px;font-size:12px;text-overflow:ellipsis}
+.sea-player-shell .art-controls-center .apd-send{flex:0 0 auto;min-width:46px;width:auto;padding:0 10px;border:1px solid rgba(255,255,255,.12);border-radius:6px;background:rgba(148,155,166,.24);color:rgba(255,255,255,.88);font-weight:500;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sea-player-shell .art-controls-center .apd-send.apd-lock{background:rgba(148,155,166,.16);color:rgba(255,255,255,.58)}
+.sea-player-shell .art-setting-item-left-icon .art-icon-sea-dm{display:flex;align-items:center;justify-content:center}
+@media(max-width:640px){
+  .sea-player-shell .art-controls-center{padding:0 4px}
+  .sea-player-shell .art-controls-center>.artplayer-plugin-danmuku{gap:5px}
+  .sea-player-shell .art-controls-center .apd-toggle,
+  .sea-player-shell .art-controls-center .apd-config,
+  .sea-player-shell .art-controls-center .apd-style{flex-basis:20px!important;width:20px!important;height:24px!important}
+  .sea-player-shell .art-controls-center .apd-toggle svg,
+  .sea-player-shell .art-controls-center .apd-config svg,
+  .sea-player-shell .art-controls-center .apd-style svg{width:20px!important;height:20px!important}
+  .sea-player-shell .art-controls-center .apd-send{flex:0 0 36px!important;width:36px!important;min-width:36px!important;padding:0 3px;font-size:10px}
+  .sea-player-shell .art-controls-left>.art-control,.sea-player-shell .art-controls-right>.art-control{min-width:34px;padding:0 2px}
+  .sea-player-shell .art-controls-center .apd-input{padding:0 5px;font-size:11px}
+}
+/* 窄屏时插件会把弹幕工具条挂到播放器外层并置于 bottom:-40px，会被容器裁掉；这里上移回播放器内部保证可见 */
+.sea-player-shell .art-video-player>.artplayer-plugin-danmuku{position:absolute;left:0;right:0;bottom:calc(var(--art-control-height,46px) + var(--art-progress-height,6px) + var(--art-progress-top-gap,10px) + var(--art-bottom-gap,5px) + 2px);z-index:61;padding:0 10px;transition:opacity .25s ease}
+.sea-player-shell .art-video-player:has(>.artplayer-plugin-danmuku){margin-bottom:0}
+/* 播放器高度不足时弹幕互动面板上移并撑满可用区域 */
+@media(max-height:460px){
+  .sea-player-shell .sea-player-panel{top:6px;bottom:6px}
+  .sea-player-shell .sea-panel-head{padding:7px 10px;font-size:12px}
+}
+/* 控制栏与弹幕工具条由脚本同步显隐，隐藏时禁用控件点击 */
+.sea-player-shell .art-video-player:not(.art-control-show) .art-controls .art-control{pointer-events:none!important}
+/* 试看倒计时：统一位于视频左下角（进度条上方），灰色半透明底 + 灰色边框。 */
+.sea-player-shell .sea-trial-tip{
+  position:absolute;left:12px;z-index:36;pointer-events:none;
+  bottom:calc(var(--art-control-height,46px) + var(--art-progress-height,6px) + var(--art-progress-top-gap,24px) + var(--art-bottom-gap,5px) + 10px);
+  padding:4px 10px;border:1px solid rgba(255,255,255,.16);border-radius:6px;
+  background:rgba(40,40,44,.72);color:#f0f0f2;font-size:12px;line-height:18px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+/* 横竖屏切换：仅手机/平板全屏时显示，旋转整个 shell（含控制栏与弹幕）。 */
+@media (orientation:portrait){
+  html.sea-rotate-lock,html.sea-rotate-lock body{overflow:hidden!important;width:100%!important;height:100%!important}
+  .sea-player-shell[data-sea-orient="landscape"]{
+    position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;
+    width:var(--sea-screen-h,100vh)!important;height:var(--sea-screen-w,100vw)!important;
+    max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+    transform-origin:0 0;transform:rotate(90deg) translateY(-100%)!important;
+    z-index:100000!important;background:#000;
+  }
+}
+@media (orientation:landscape){
+  .sea-player-shell[data-sea-orient="portrait"]{
+    position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;
+    width:var(--sea-screen-h,100vh)!important;height:var(--sea-screen-w,100vw)!important;
+    max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+    transform-origin:0 0;transform:translateY(var(--sea-screen-h,100vh)) rotate(-90deg)!important;
+    z-index:100000!important;background:#000;
+  }
+}
+/* 控制栏密度与窄屏分级：放大可见图标，减少无效留白；次要入口按实测宽度由脚本折叠。 */
+.sea-player-shell .art-video-player{--art-control-icon-size:28px;--art-control-icon-scale:1}
+.sea-player-shell .art-video-player .art-controls-left>.art-control,
+.sea-player-shell .art-video-player .art-controls-right>.art-control{width:38px;min-width:38px;padding:0 3px!important;margin:0}
+.sea-player-shell .art-video-player .art-controls-left>.art-control-time.art-control{width:auto;min-width:0;padding:0!important}
+.sea-player-shell .art-video-player .art-controls-right>.art-control-seaQuality{width:auto;min-width:38px}
+.sea-player-shell .art-video-player .art-controls .art-control>.art-icon{width:28px!important;height:28px!important;transform:none}
+.sea-player-shell .art-video-player .art-controls .art-control svg{width:26px!important;height:26px!important;min-width:26px;min-height:26px}
+.sea-player-shell .art-video-player .art-controls-center{padding-left:2px!important;padding-right:2px!important}
+.sea-player-shell .art-controls-center>.artplayer-plugin-danmuku{gap:4px!important}
+.sea-player-shell .art-controls-center .apd-toggle,
+.sea-player-shell .art-controls-center .apd-config,
+.sea-player-shell .art-controls-center .apd-style{display:inline-flex!important;flex:0 0 26px!important;width:26px!important;height:32px!important;padding:0!important}
+.sea-player-shell .art-controls-center .apd-toggle svg,
+.sea-player-shell .art-controls-center .apd-config svg,
+.sea-player-shell .art-controls-center .apd-style svg,
+.sea-player-shell .art-controls-center .apd-toggle .apd-toggle-on,
+.sea-player-shell .art-controls-center .apd-toggle .apd-toggle-off{width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important}
+.sea-player-shell .art-controls-center .apd-emitter{gap:4px;height:32px}
+.sea-player-shell .art-controls-center .apd-input{min-width:80px;height:32px;padding:0 8px;font-size:12px}
+.sea-player-shell .art-controls-center .apd-send{display:flex;align-items:center;justify-content:center;box-sizing:border-box;flex:0 0 46px!important;width:46px!important;min-width:46px!important;height:32px;padding:0 4px!important;font-size:12px!important;line-height:1;white-space:nowrap}
+.sea-player-shell [data-sea-next-collapsed="1"] .art-control-seaEpisodeNext,
+.sea-player-shell[data-sea-next-collapsed="1"] .art-control-seaEpisodeNext{display:none!important}
+.sea-player-shell [data-sea-setting-collapsed="1"] .art-controls-right>.art-control-setting,
+.sea-player-shell[data-sea-setting-collapsed="1"] .art-controls-right>.art-control-setting{display:none!important}
+.sea-player-shell [data-sea-extra-collapsed="1"] .art-controls-right>.art-control-seaQuality,
+.sea-player-shell [data-sea-extra-collapsed="1"] .art-controls-right>.art-control-seaRotate,
+.sea-player-shell [data-sea-extra-collapsed="1"] .art-controls-right>.art-control-seaFullscreenWeb,
+.sea-player-shell[data-sea-extra-collapsed="1"] .art-controls-right>.art-control-seaQuality,
+.sea-player-shell[data-sea-extra-collapsed="1"] .art-controls-right>.art-control-seaRotate,
+.sea-player-shell[data-sea-extra-collapsed="1"] .art-controls-right>.art-control-seaFullscreenWeb{display:none!important}
+.sea-player-shell [data-sea-dm-config-collapsed="1"] .art-controls-center .apd-config,
+.sea-player-shell[data-sea-dm-config-collapsed="1"] .art-controls-center .apd-config,
+.sea-player-shell [data-sea-dm-settings-in-menu="1"] .art-controls-center .apd-config,
+.sea-player-shell[data-sea-dm-settings-in-menu="1"] .art-controls-center .apd-config{display:none!important}
+.sea-player-shell .sea-dm-web-config-pop{position:absolute!important;inset:0!important;z-index:70;display:none;width:100%!important;max-width:none!important;height:auto!important;min-height:0;padding:0!important;margin:0!important;pointer-events:none}
+.sea-player-shell .sea-dm-web-config-pop.is-open{display:block}
+.sea-player-shell .sea-dm-web-config-pop .apd-config-panel{position:absolute;display:none;width:320px;padding:0!important;opacity:1;visibility:visible;pointer-events:auto;z-index:80;overflow-y:auto;overscroll-behavior:contain}
+.sea-player-shell .apd-config-slider .apd-slider{min-height:32px;touch-action:none;cursor:pointer}
+.sea-player-shell .apd-config-slider .apd-slider-dot{width:16px;height:16px}
+.sea-player-shell .sea-dm-web-config-pop.is-open .apd-config-panel{display:block}
+.sea-player-shell .sea-dm-web-config-pop .apd-config-panel-inner{box-sizing:border-box;width:100%;padding:18px!important;background:rgba(12,14,20,.96)!important;border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.sea-player-shell .sea-dm-web-config-pop .apd-config-panel-inner>.apd-config-slider:last-child,
+.sea-player-shell .sea-dm-web-config-pop .apd-config-panel-inner>.apd-config-other:last-child,
+.sea-player-shell .sea-dm-web-config-pop .apd-config-panel-inner>.apd-config-mode:last-child{margin-bottom:0}
+.sea-player-shell .apd-style-panel-inner{box-sizing:border-box;padding:18px!important}
+.sea-player-shell [data-sea-dm-input-collapsed="1"] .art-controls-center .apd-input,
+.sea-player-shell [data-sea-dm-input-collapsed="1"] .art-controls-center .apd-send,
+.sea-player-shell[data-sea-dm-input-collapsed="1"] .art-controls-center .apd-input,
+.sea-player-shell[data-sea-dm-input-collapsed="1"] .art-controls-center .apd-send{display:none!important}
+.sea-player-shell [data-sea-dm-input-collapsed="1"] .art-controls-center>.artplayer-plugin-danmuku,
+.sea-player-shell[data-sea-dm-input-collapsed="1"] .art-controls-center>.artplayer-plugin-danmuku{justify-content:center}
+.sea-player-shell [data-sea-dm-input-collapsed="1"] .art-controls-center .apd-emitter,
+.sea-player-shell[data-sea-dm-input-collapsed="1"] .art-controls-center .apd-emitter{flex:0 1 auto!important;width:auto!important}
+.sea-player-shell [data-sea-dm-bar-collapsed="1"] .art-controls-center,
+.sea-player-shell[data-sea-dm-bar-collapsed="1"] .art-controls-center{display:none!important}
+.sea-player-shell.sea-player-shell [data-sea-core-compact="1"] .art-controls-left>.art-control,
+.sea-player-shell.sea-player-shell [data-sea-core-compact="1"] .art-controls-right>.art-control,
+.sea-player-shell.sea-player-shell[data-sea-core-compact="1"] .art-video-player .art-controls-left>.art-control,
+.sea-player-shell.sea-player-shell[data-sea-core-compact="1"] .art-video-player .art-controls-right>.art-control{width:34px;min-width:34px;padding:0 2px!important}
+@media(max-width:640px){
+  .sea-player-shell .art-video-player{--art-control-height:42px}
+  .sea-player-shell .art-video-player .art-controls-left>.art-control,
+  .sea-player-shell .art-video-player .art-controls-right>.art-control{width:38px;min-width:38px}
+}
+@media(max-height:460px){
+  .sea-player-shell .art-video-player{--art-control-height:40px}
+}

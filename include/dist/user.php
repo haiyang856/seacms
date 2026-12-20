@@ -82,6 +82,9 @@ function dist_user_create($uid, $status = 1)
         if ($status === 1) {
             dist_account_ensure($uid);
         }
+        if (function_exists('meili_sync_dist_user')) {
+            meili_sync_dist_user($uid, 'upsert');
+        }
         return true;
     }
     for ($attempt = 0; $attempt < 3; $attempt++) {
@@ -97,6 +100,9 @@ function dist_user_create($uid, $status = 1)
             dist_log($uid, 'audit', 'user', (string)$uid, null, array('status' => $status, 'invite_code' => $code), 3, 0, '自动开通分销身份');
             if ($status === 1) {
                 dist_account_ensure($uid);
+            }
+            if (function_exists('meili_sync_dist_user')) {
+                meili_sync_dist_user($uid, 'upsert');
             }
             return true;
         }

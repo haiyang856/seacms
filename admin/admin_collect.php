@@ -55,7 +55,7 @@ if($action=="addrule")
 			ShowMsg("请填写采集名称！","-1");
 			exit();
 		}
-		$removecode = implode('|',$removecode);
+		$removecode = is_array($removecode ?? null) ? implode('|',$removecode) : '';
 		$listconfig = "{seacms:listrule cid=\"$id\" tname=\"$itemname\" intodatabase=\"$intodatabase\" getherday=\"$getherday\" siteurl=\"$siteurl\" playfrom=\"$playfrom\" downfrom=\"$downfrom\" autocls=\"$autocls\" classid=\"$classid\" removecode=\"$removecode\" inithit=\"$inithit\" pageset=\"$pageset\" pageurl0=\"$pageurl0\" pageurl1=\"$pageurl1\"  pageurl2=\"$pageurl2\" istart=\"$istart\" iend=\"$iend\" reverse=\"$reverse\"}";
 		include(sea_ADMIN.'/templets/admin_collect_ruleadd2.htm');
 		exit();
@@ -140,7 +140,7 @@ elseif($action=="editrulesingle")
 	$loopstr=$ar[2][0];
 	$atd=parseAttr($attrStr);
 	if($step==2){
-		$removecode = implode('|',$removecode);
+		$removecode = is_array($removecode ?? null) ? implode('|',$removecode) : '';
 		$listconfig = "{seacms:listrule cid=\"$id\" tname=\"$itemname\" intodatabase=\"$intodatabase\" getherday=\"$getherday\" siteurl=\"$siteurl\" playfrom=\"$playfrom\" downfrom=\"$downfrom\" autocls=\"$autocls\" classid=\"$classid\" removecode=\"$removecode\" inithit=\"$inithit\" pageset=\"$pageset\" pageurl0=\"$pageurl0\" pageurl1=\"$pageurl1\" pageurl2=\"$pageurl2\" istart=\"$istart\" iend=\"$iend\" reverse=\"$reverse\"}";
 		include(sea_ADMIN.'/templets/admin_collect_ruleedit2.htm');
 		exit();
@@ -270,7 +270,6 @@ elseif ($action=="filtersdelall")
 }
 elseif($action=="delrulesingle")
 {
-	$dsql->ExecuteNoneQuery("delete from sea_co_config where tid=".$id);
 	$dsql->ExecuteNoneQuery("delete from sea_co_type where tid=".$id);
 	$dsql->ExecuteNoneQuery("delete from sea_co_url where tid=".$id);
 	ShowMsg("规则删除成功","admin_collect.php");
@@ -417,7 +416,7 @@ elseif($action=="importok")
 		}
 		$importrules = explode(':',$importrule);
 		$importrule = $importrules[1];
-		$importrule = unserialize(base64_decode($importrule)) OR  die('配置字符串有错误！'); 
+		$importrule = unserialize(base64_decode($importrule), ['allowed_classes' => false]) OR  die('配置字符串有错误！'); 
 	}
 	else
 	{
@@ -825,7 +824,7 @@ function getlistsbyid($id,$cid='',$action2='',$index='')
 				$link = GetHtmlarray($html,$linkrulex);
 				foreach($link as $key=>$s)
 				{
-					$links[$key][url] = FillUrl($listurl,$s);
+					$links[$key]['url'] = FillUrl($listurl,$s);
 				}
 			}
 			if(trim($picmode)==1 && trim($pica) !='' && trim($picb) != '' )
@@ -835,7 +834,7 @@ function getlistsbyid($id,$cid='',$action2='',$index='')
 				foreach($piclink as $key=>$s)
 				{
 					if(!empty($pic_trim)) $s=Gettrimvalue($pic_trim,$s);
-					$links[$key][pic] = FillUrl($listurl,$s);
+					$links[$key]['pic'] = FillUrl($listurl,$s);
 				}
 			}
 			$per_count = !$per_count?count($links):$per_count;
@@ -843,8 +842,8 @@ function getlistsbyid($id,$cid='',$action2='',$index='')
 			{
 				for ($j=0;$j<count($links);$j++)
 				{
-					$url=$links[$j][url];
-					$pic=$links[$j][pic];
+					$url=$links[$j]['url'];
+					$pic=$links[$j]['pic'];
 					$rowt=$dsql->GetOne("Select uid from `sea_co_url` where tid='$id' and url='$url'");
 					if(is_array($rowt)){
 						$dsql->ExecuteNoneQuery("update `sea_co_url` set succ='0',err='0',pic='$pic' where uid=".$rowt['uid']);
@@ -1155,8 +1154,9 @@ function repairUrlForm($playurl,$playfrom)
 
 function repairStr($vstr,$playfrom)
 {
-	$vstr = str_replace(chr(10),"",$vstr);
-	$vstr = explode(chr(13),$vstr);
+	$vstr = str_replace(array("\r\n","\r"), "\n", (string)$vstr);
+	$vstr = explode("\n", $vstr);
+	$vstr = array_values(array_filter($vstr, function($line){ return trim($line) !== ''; }));
 	$stru="";
 	foreach($vstr as $j=>$playurl)
 	{
@@ -1176,7 +1176,9 @@ function repairStr($vstr,$playfrom)
 
 function transferUrl($fromStr,$playStr)
 {
-	$playStr=str_replace(chr(13),"#",str_replace(chr(10),"",str_replace("$$","",str_replace("#","",$playStr))));
+	$playStr=str_replace(array("$$","#"),"",(string)$playStr);
+	$playStr=str_replace(array("\r\n","\r"),"\n",$playStr);
+	$playStr=str_replace("\n","#",$playStr);
 	$playStr=rtrim(rtrim($playStr, ","),"#");
 	$fromArray=$fromStr;
 	$playArray=explode(", ",$playStr);

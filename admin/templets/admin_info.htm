@@ -596,28 +596,24 @@ $row=$dsql->GetOne("select count(*) as dd from sea_erradd");$row=is_array($row)?
 <li>总计<font color='#ff0000'><?php echo $n; ?></font></li>
 </ul></div>
 <?php
-$row=$dsql->GetOne("select count(*) as dd from sea_comment where ischeck=0 AND m_type !=1 ");$row=is_array($row)?$row:array(); $n1=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_comment where TO_DAYS(from_unixtime(dtime)) = TO_DAYS(NOW()) AND m_type !=1 ");$row=is_array($row)?$row:array(); $n2=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_comment where YEARWEEK(DATE_FORMAT(from_unixtime(dtime),'%Y-%m-%d')) = YEARWEEK(NOW()) AND m_type !=1 ");$row=is_array($row)?$row:array(); $n3=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_comment where DATE_FORMAT(from_unixtime(dtime),'%Y%m') = DATE_FORMAT( CURDATE(),'%Y%m') AND m_type !=1");$row=is_array($row)?$row:array(); $n4=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_comment where m_type !=1 ");$row=is_array($row)?$row:array(); $n=$row['dd'];
 ?>
 <div class="v_info mtop" ><ul><li>【视频评论】</li>
-<li>待审<font color='#ff0000'><?php echo $n1; ?></font></li>
 <li>今日<font color='#ff0000'><?php echo $n2; ?></font></li>
 <li>本周<font color='#ff0000'><?php echo $n3; ?></font></li>
 <li>本月<font color='#ff0000'><?php echo $n4; ?></font></li>
 <li>总计<font color='#ff0000'><?php echo $n; ?></font></li>
 </ul></div>
 <?php
-$row=$dsql->GetOne("select count(*) as dd from sea_comment where ischeck=0 AND m_type =1 ");$row=is_array($row)?$row:array(); $n1=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_comment where TO_DAYS(from_unixtime(dtime)) = TO_DAYS(NOW()) AND m_type =1 ");$row=is_array($row)?$row:array(); $n2=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_comment where YEARWEEK(DATE_FORMAT(from_unixtime(dtime),'%Y-%m-%d')) = YEARWEEK(NOW()) AND m_type =1 ");$row=is_array($row)?$row:array(); $n3=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_comment where DATE_FORMAT(from_unixtime(dtime),'%Y%m') = DATE_FORMAT( CURDATE(),'%Y%m') AND m_type =1");$row=is_array($row)?$row:array(); $n4=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_comment where m_type =1 ");$row=is_array($row)?$row:array(); $n=$row['dd'];
 ?>
 <div class="v_info mtop" ><ul><li>【文章评论】</li>
-<li>待审<font color='#ff0000'><?php echo $n1; ?></font></li>
 <li>今日<font color='#ff0000'><?php echo $n2; ?></font></li>
 <li>本周<font color='#ff0000'><?php echo $n3; ?></font></li>
 <li>本月<font color='#ff0000'><?php echo $n4; ?></font></li>

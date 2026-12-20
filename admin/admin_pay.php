@@ -1,5 +1,6 @@
 <?php
 require_once(dirname(__FILE__) . "/config.php");
+require_once(sea_INC . "/meili_search.php");
 require_once(sea_DATA . "/config.user.inc.php");
 CheckPurview();
 
@@ -81,10 +82,18 @@ if ($action === 'add') {
         ShowMsg("充值卡面值不合法", "admin_pay.php");
         exit;
     }
+    $newIds = array();
     for ($i = 0; $i < $num; $i++) {
         $key = $face . "-" . md5(uniqid((string)mt_rand(), true));
         $keyEsc = addslashes($key);
         $dsql->ExecuteNoneQuery("INSERT INTO `sea_cck`(ckey,climit,maketime,usetime,uname,status,rtype) VALUES ('{$keyEsc}',{$face},NOW(),NULL,NULL,'0',1)");
+        $newId = intval($dsql->GetLastID());
+        if ($newId > 0) {
+            $newIds[] = $newId;
+        }
+    }
+    if (!empty($newIds)) {
+        meili_sync_ccks($newIds, 'upsert');
     }
     ShowMsg("执行成功", "admin_pay.php");
     exit;
@@ -97,6 +106,7 @@ if ($action === 'add') {
     $id = isset($id) ? intval($id) : 0;
     if ($id > 0) {
         $dsql->ExecuteNoneQuery("DELETE FROM `sea_cck` WHERE id={$id}");
+        meili_sync_cck($id, 'delete');
     }
     ShowMsg("删除成功", "admin_pay.php");
     exit;
@@ -116,6 +126,7 @@ if ($action === 'add') {
         exit();
     }
     $dsql->ExecuteNoneQuery("DELETE FROM sea_cck WHERE id IN(" . implode(',', $ids) . ")");
+    meili_sync_ccks($ids, 'delete');
     ShowMsg("批量删除成功", "admin_pay.php");
     exit();
 }

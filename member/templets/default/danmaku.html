@@ -9,11 +9,12 @@
         <div class="panel panel-info member-panel">
           <div class="panel-heading">
             [danmaku:title]
-            <span class="panel-time">[danmaku:time] · 播放点 [danmaku:playtime]</span>
+            <span class="panel-time">[danmaku:time] · 播放点 [danmaku:playtime]
+              <a class="text-danger" onclick="return confirm('确定要删除这条弹幕吗？删除后不可恢复。')" href="[danmaku:delurl]"><i class="icon iconfont icon-delete"></i> 删除</a>
+            </span>
           </div>
           <div class="panel-body">
             <p>[danmaku:msg]</p>
-            <p><span class="label label-default">[danmaku:status]</span> [danmaku:reason]</p>
             [danmaku:linkhtml]
           </div>
         </div>

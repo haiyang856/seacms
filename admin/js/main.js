@@ -27,13 +27,76 @@ function getQueryVariable(variable,url)
 }
 
 function openCollectWin(width, height,str,url){
-	openWindow2(101,width,height,50)
-	var msgDiv=document.getElementById("msg")
-	var bgDiv=document.getElementById("bg")
-	var iWidth = document.documentElement.scrollWidth
-	var str="<div style='width:400px;'><div class='divboxtitle'><span onclick=\"closeWin();\" ><img src='../pic/btn_close.gif'/></span>提示</div><div  class='divboxbody'>"+str+"<br><input type='button' value='继续采集' id='openwin' class='btn'/>&nbsp;&nbsp;<input type='button' value='跳过出错页' id='openwinjump' class='btn'/>&nbsp;&nbsp;<input id='clearColHis' type='button' value='删除记录' name='button' class='btn'  />&nbsp;&nbsp;<input id='closewin' type='button' value='关闭提示' name='button' class='btn'  /></div><div class='divboxbottom' style='height:auto;line-height:16px;padding:5px;text-align:left'>如一直无法采集某一页，可选择【跳过出错页】<br>出错地址："+url+"<br>其中&pg=xxx是出错页数</div></div>"
-	msgDiv.style.cssText += "FONT-SIZE: 13px;top:100px;left:"+(iWidth-width)/2+"px;text-align:center;";
-	set(msgDiv,str)
+	var viewportWidth = document.documentElement.clientWidth || window.innerWidth || 1024;
+	var cardWidth = Math.min(Math.max(360, (parseInt(width, 10) || 400) + 32), Math.max(320, viewportWidth - 24));
+	openWindow2(101,cardWidth,height,50);
+	var msgDiv=document.getElementById("msg");
+	if(!msgDiv) return;
+
+	if(!document.getElementById("collectPopStyle")){
+		var styleEl=document.createElement("style");
+		styleEl.id="collectPopStyle";
+		styleEl.type="text/css";
+		styleEl.textContent = [
+			"#msg.collect-pop{font-family:'Microsoft YaHei',微软雅黑,'PingFang SC',sans-serif;color:#1f2937;text-align:left;}",
+			"#msg.collect-pop .cp-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:linear-gradient(135deg,#1b76b7 0%,#2f8bd1 100%);color:#fff;}",
+			"#msg.collect-pop .cp-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:.5px;}",
+			"#msg.collect-pop .cp-badge{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.22);font-size:13px;font-weight:700;line-height:1;}",
+			"#msg.collect-pop .cp-close{width:26px;height:26px;padding:0;border:none;border-radius:6px;background:transparent;color:#fff;font-size:20px;line-height:1;cursor:pointer;opacity:.85;font-family:Arial,sans-serif;box-shadow:none;}",
+			"#msg.collect-pop .cp-close:hover{background:rgba(255,255,255,.18);opacity:1;border:none;box-shadow:none;}",
+			"#msg.collect-pop .cp-body{padding:16px 18px 18px;max-height:calc(100vh - 140px);overflow-y:auto;box-sizing:border-box;}",
+			"#msg.collect-pop .cp-msg{font-size:14px;font-weight:600;color:#1f2937;line-height:1.6;}",
+			"#msg.collect-pop .cp-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 12px;}",
+			"#msg.collect-pop .cp-actions input{width:100%;margin:0;box-sizing:border-box;}",
+			"#msg.collect-pop .cp-note{background:#f7f9fc;border:1px solid #e4eaf2;border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.6;color:#667085;}",
+			"#msg.collect-pop .cp-tip{color:#475467;margin-bottom:7px;}",
+			"#msg.collect-pop .cp-url-label{font-weight:600;color:#344054;margin-bottom:4px;}",
+			"#msg.collect-pop .cp-url{background:#fff;border:1px solid #e1e6ee;border-radius:6px;padding:7px 9px;font-family:Consolas,Monaco,'Courier New',monospace;font-size:12px;line-height:1.55;color:#344054;word-break:break-all;overflow-wrap:anywhere;white-space:normal;max-height:96px;overflow-y:auto;user-select:all;}",
+			"#msg.collect-pop .cp-hint{margin-top:6px;color:#98a2b3;}"
+		].join("\n");
+		document.head.appendChild(styleEl);
+	}
+
+	var esc=function(v){
+		return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+	};
+	var safeUrl=esc(url);
+	var html="<div class='cp-head'><div class='cp-title'><span class='cp-badge'>!</span>提示</div><button type='button' class='cp-close' id='collectPopClose' title='关闭' aria-label='关闭'>×</button></div>"
+		+"<div class='cp-body'>"
+		+"<div class='cp-msg'>"+esc(str)+"</div>"
+		+"<div class='cp-actions'>"
+		+"<input type='button' value='继续采集' id='openwin' class='btn'/>"
+		+"<input type='button' value='跳过出错页' id='openwinjump' class='btn'/>"
+		+"<input type='button' value='删除记录' id='clearColHis' name='button' class='btn'/>"
+		+"<input type='button' value='关闭提示' id='closewin' name='button' class='btn'/>"
+		+"</div>"
+		+"<div class='cp-note'>"
+		+"<div class='cp-tip'>如一直无法采集某一页，可选择【跳过出错页】</div>"
+		+"<div class='cp-url-label'>出错地址</div>"
+		+"<div class='cp-url' title='"+safeUrl+"'>"+safeUrl+"</div>"
+		+"<div class='cp-hint'>其中 &amp;pg=xxx 是出错页数</div>"
+		+"</div></div>";
+
+	msgDiv.className="collect-pop";
+	msgDiv.style.position="fixed";
+	msgDiv.style.left="50%";
+	msgDiv.style.top="50%";
+	msgDiv.style.transform="translate(-50%, -50%)";
+	msgDiv.style.width=cardWidth+"px";
+	msgDiv.style.height="auto";
+	msgDiv.style.maxWidth="calc(100vw - 24px)";
+	msgDiv.style.border="none";
+	msgDiv.style.borderRadius="12px";
+	msgDiv.style.background="#fff";
+	msgDiv.style.boxShadow="0 20px 56px rgba(15,23,42,.28), 0 4px 14px rgba(15,23,42,.12)";
+	msgDiv.style.overflow="hidden";
+	msgDiv.style.textAlign="left";
+	msgDiv.style.zIndex="102";
+	set(msgDiv,html);
+
+	document.getElementById("collectPopClose").onclick = function(){
+		closeWin()
+	}
 	document.getElementById("closewin").onclick = function(){
 		closeWin()
 	}

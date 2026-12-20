@@ -31,15 +31,28 @@ const paths = {
   fullscreen: '<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
   comment: '<path d="M20 15a3 3 0 0 1-3 3H9l-5 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9Z"/><path d="M8 8h8M8 12h5"/>',
-  prev: '<path d="M6 5v14M18 6l-9 6 9 6V6Z" fill="currentColor" stroke="none"/>',
-  next: '<path d="M18 5v14M6 6l9 6-9 6V6Z" fill="currentColor" stroke="none"/>',
+  reply: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/>',
+  up: '<path d="M12 19V5.5"/><path d="m6 11.5 6-6 6 6"/>',
+  down: '<path d="M12 5v13.5"/><path d="m6 12.5 6 6 6-6"/>',
   refresh: '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 8a7 7 0 0 1 11.5-1L20 12M4 12l2.4 5a7 7 0 0 0 11.5-1"/>',
   shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8 7.5 9.5 4.4-1.5 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.5 12 2.3 2.3 4.7-5"/>',
+  thumbUp: '<path d="M7.5 10v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3.5Z"/><path d="M7.5 10 11 3.5a2.2 2.2 0 0 1 2 3.1L12.2 10H19a2 2 0 0 1 2 2.4l-1.2 6A2 2 0 0 1 17.8 20H7.5"/>',
+  thumbDown: '<path d="M16.5 14V4H20a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-3.5Z"/><path d="M16.5 14 13 20.5a2.2 2.2 0 0 1-2-3.1l.8-3.9H5a2 2 0 0 1-2-2.4l1.2-6A2 2 0 0 1 6.2 4h10.3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 3.7 2.4c-.8.4-1.2 1-1.2 2.1M12 17h.1"/>',
   film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
   logout: '<path d="M10 4H4v16h6M14 8l4 4-4 4M8 12h10"/>',
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
-  external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/>'
+  external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/>',
+  more: '<circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+  eye: '<path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.6"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+  font: '<path d="M5 19 11 5h2l6 14M7.5 13h9"/>',
+  gauge: '<path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 14 4-4"/><circle cx="12" cy="14" r="1.5"/>',
+  ratio: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h4v6H7zM14 9h3M14 12h3M14 15h2"/>',
+  eyeOff: '<path d="M3 3l18 18M10.6 6.1A10.7 10.7 0 0 1 12 6c6.1 0 9.5 6 9.5 6a16 16 0 0 1-2.2 2.8M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.4 6 9.5 6c1.4 0 2.7-.3 3.8-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  dmScroll: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h4M7 14h7M14 10h3"/>',
+  dmTop: '<path d="M12 19V6m-5 5 5-5 5 5"/><path d="M4 20h16"/>',
+  dmBottom: '<path d="M12 5v13m-5-5 5 5 5-5"/><path d="M4 4h16"/>'
 }
 
 export default function Icon({ name, size = 24, className = '' }) {

@@ -18,7 +18,7 @@ if(empty($action)){
 	
     $post_timeout=5; 
 
-	session_start();
+	if (session_status() !== PHP_SESSION_ACTIVE) { sea_admin_session_start(); }
 	
 	if(isset($_SESSION['lock_time'])){$time=(int)$_SESSION['lock_time']-(int)time(); if($time>0){ ShowMsg("请勿频繁提交，请".$time."秒后再试！","admin_plus.php?active=".$action);exit;}}
 	

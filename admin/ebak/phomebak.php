@@ -7,7 +7,8 @@ require_once("../../data/config.cache.inc.php");
 	$time51 = $cfg_cli_time * -1;
 	@date_default_timezone_set('Etc/GMT'.$time51);
 	
-session_start();
+require_once dirname(__DIR__, 2) . '/include/session_runtime.php';
+sea_admin_session_start();
 
 
 function CheckPurview()

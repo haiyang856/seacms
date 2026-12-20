@@ -71,6 +71,10 @@ async function call(ac, params = {}, options = {}) {
   const method = options.method || 'GET'
   const ttl = options.cache || 0
   const cacheKey = method === 'GET' ? buildUrl(ac, params) : ''
+
+  if (ac === 'logout') {
+    document.cookie = `sea_member_logout_pending=1; Max-Age=31536000; path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
+  }
   if (ttl && cache.has(cacheKey)) {
     const entry = cache.get(cacheKey)
     if (entry.expire > Date.now()) return entry.data

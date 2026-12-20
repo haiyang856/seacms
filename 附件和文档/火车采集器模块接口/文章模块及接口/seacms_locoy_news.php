@@ -1,7 +1,6 @@
 <?php
 define('sea_ADMIN', preg_replace("|[/\\\]{1,}|",'/',dirname(__FILE__) ) );
 require_once(sea_ADMIN."/../include/common.php");
-require_once(sea_ADMIN."/coplugins/Snoopy.class.php");
 header("Cache-Control:private");
 error_reporting(0);
 
@@ -125,7 +124,7 @@ function addtags($v_tags,$v_id)
 	}
 }
 
-function makeTypeOptionSelected($topId,$separateStr,$span="",$compareValue,$tptype=1)
+function makeTypeOptionSelected($topId,$separateStr,$span="",$compareValue="",$tptype=1)
 {
 	$tlist=getTypeListsOnCache($tptype);
 	if ($topId!=0){$span.=$separateStr;}else{$span="";}

@@ -279,24 +279,35 @@ class SeaStorageManager
         }
         $cfg = self::loadConfig();
         $key = '';
-        $public = self::publicBase($cfg);
-        if ($public !== '' && strpos($url, rtrim($public, '/') . '/') === 0) {
-            $key = substr($url, strlen(rtrim($public, '/') . '/'));
+        $public = rtrim(self::publicBase($cfg), '/');
+        if ($public !== '' && strpos($url, $public . '/') === 0) {
+            $key = substr($url, strlen($public) + 1);
         } else {
+            // 非公开域名前缀的 URL 必须先确认属于当前对象存储自身域名，拒绝外域 URL
+            if (!self::isOwnUrl($url, $cfg)) {
+                return false;
+            }
             $p = parse_url($url);
-            if (!empty($p['path'])) {
-                $key = ltrim($p['path'], '/');
-                $bucket = isset($cfg['bucket']) ? $cfg['bucket'] : '';
-                if ($bucket !== '' && strpos($key, $bucket . '/') === 0) {
-                    $key = substr($key, strlen($bucket) + 1);
-                }
+            if (!is_array($p) || empty($p['path'])) {
+                return false;
+            }
+            $key = rawurldecode((string)$p['path']);
+            $key = ltrim(str_replace('\\', '/', $key), '/');
+            $bucket = isset($cfg['bucket']) ? (string)$cfg['bucket'] : '';
+            if ($bucket !== '' && strpos($key, $bucket . '/') === 0) {
+                $key = substr($key, strlen($bucket) + 1);
             }
         }
+        $key = ltrim(str_replace('\\', '/', $key), '/');
         $prefix = trim(isset($cfg['path_prefix']) ? $cfg['path_prefix'] : '', '/');
         if ($prefix !== '' && strpos($key, $prefix . '/') === 0) {
             $key = substr($key, strlen($prefix) + 1);
         }
-        if ($key === '') {
+        if ($key === '' || strpos($key, '..') !== false || strpos($key, "\0") !== false) {
+            return false;
+        }
+        // 仅允许删除上传目录下的对象，避免按任意 path 反推桶内其他对象
+        if (!preg_match('#^uploads/#', $key)) {
             return false;
         }
         // deleteByUrl 传入的是去掉前缀后的站内相对路径，需要再次补回前缀
@@ -304,10 +315,13 @@ class SeaStorageManager
     }
 
     /** 是否为当前对象存储自身返回的地址（避免采集时重复下载） */
-    public static function isOwnUrl($url)
+    public static function isOwnUrl($url, $cfg = null)
     {
-        $cfg = self::loadConfig();
+        $cfg = $cfg === null ? self::loadConfig() : $cfg;
         if (!self::enabled($cfg)) {
+            return false;
+        }
+        if (!is_string($url) || $url === '') {
             return false;
         }
         $public = self::publicBase($cfg);
@@ -317,6 +331,27 @@ class SeaStorageManager
         $endpoint = trim(isset($cfg['endpoint']) ? $cfg['endpoint'] : '');
         if ($endpoint !== '' && strpos($url, rtrim($endpoint, '/') . '/') === 0) {
             return true;
+        }
+        // 兼容虚拟主机风格（bucket.endpoint）的自身域名
+        $u = parse_url($url);
+        if (is_array($u) && !empty($u['host'])) {
+            $urlHost = strtolower((string)$u['host']);
+            $hosts = array();
+            if ($public !== '') {
+                $p = parse_url($public);
+                if (!empty($p['host'])) $hosts[] = strtolower((string)$p['host']);
+            }
+            if ($endpoint !== '') {
+                $e = parse_url($endpoint);
+                if (!empty($e['host'])) {
+                    $hosts[] = strtolower((string)$e['host']);
+                    $bucket = trim(isset($cfg['bucket']) ? (string)$cfg['bucket'] : '');
+                    if ($bucket !== '') $hosts[] = strtolower($bucket . '.' . $e['host']);
+                }
+            }
+            if (in_array($urlHost, $hosts, true)) {
+                return true;
+            }
         }
         return false;
     }

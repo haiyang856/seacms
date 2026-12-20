@@ -15,63 +15,22 @@ if ($member_action == 'hyz') {
         exit;
     }
     $mon = intval($mon ?? 0);
-    if (empty($mon)) {
+    if (!in_array($mon, array(1, 3, 6, 12), true)) {
         ShowMsg("请选择要购买的时长", "index.php?action=cc");
         exit;
     }
-    $groupInfo = $dsql->GetOne("SELECT * FROM sea_member_group where gid='$gidBuy'");
-    if (!is_array($groupInfo)) {
-        ShowMsg("会员组不存在", "-1");
+    require_once(sea_ROOT . '/include/vip_purchase.php');
+    $result = vip_purchase_create($uid, $gidBuy, $mon, 'web');
+    if (empty($result['ok'])) {
+        ShowMsg($result['msg'], "-1");
         exit;
     }
-    $hyzjf = intval($groupInfo['g_upgrade']) * $mon;
-
-    $uname = $_SESSION['sea_user_name'];
-    $userInfo = $dsql->GetOne("SELECT points,vipendtime FROM sea_member where username='$uname'");
-    if (!is_array($userInfo)) {
-        ShowMsg("会员信息不存在", "-1");
-        exit;
-    }
-    $userjf = intval($userInfo['points']);
-
-    switch ($mon) {
-        case 1:
-            $cfg_vipoff = $cfg_vipoff_1;
-            break;
-        case 3:
-            $cfg_vipoff = $cfg_vipoff_3;
-            break;
-        case 6:
-            $cfg_vipoff = $cfg_vipoff_6;
-            break;
-        case 12:
-            $cfg_vipoff = $cfg_vipoff_12;
-            break;
-        default:
-            $cfg_vipoff = $cfg_vipoff_1;
-    }
-    $hyzjf = $hyzjf * $cfg_vipoff;
-
-    if ($userjf < $hyzjf) {
-        ShowMsg("积分不足", "-1");
-        exit;
-    }
-    $ntime = time();
-    if (intval($_SESSION['sea_user_group']) == $gidBuy) {
-        $ntime = intval($userInfo['vipendtime']);
-    }
-    $vipendtime = $ntime + 2678400 * $mon;
-    $dsql->ExecuteNoneQuery("UPDATE sea_member SET points=points-$hyzjf,gid=$gidBuy,vipendtime=$vipendtime where username='$uname'");
-    $dsql->ExecuteNoneQuery("insert into sea_hyzbuy values('','$uname','$gidBuy','$hyzjf','$mon','" . time() . "')");
-    // 三级分销：会员开通计佣
-    require_once(sea_ROOT . '/include/dist/bootstrap.php');
-    dist_commission_on_consume($uid, intval($hyzjf), 2, intval($gidBuy), dist_new_no('H'));
-    dist_try_activate($uid);
+    $_SESSION['sea_user_group'] = intval($result['data']['gid']);
     ShowMsg("恭喜！购买会员组成功！", "index.php?action=cc");
     exit;
 }
 
-$uname = $_SESSION['sea_user_name'];
+$uname = $dsql->realescape((string)($_SESSION['sea_user_name'] ?? ''));
 $row = $dsql->GetOne("select count(id) as dd from sea_hyzbuy where uname='$uname'");
 $total = is_array($row) ? intval($row['dd']) : 0;
 $pageInfo = member_pagination($total, 20);

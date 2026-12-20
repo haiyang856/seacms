@@ -7,7 +7,8 @@ export const defaultSettings = {
   autoplayNext: true,
   reduceMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false,
   quality: 'auto',
-  imageCacheSize: 500
+  imageCacheSize: 500,
+  aspectRatio: 'default'
 }
 
 function migrateImageCacheSetting(saved, savedSettings) {
@@ -29,13 +30,33 @@ function migrateImageCacheSetting(saved, savedSettings) {
   return savedSettings
 }
 
+function normalizeHistory(savedHistory) {
+  const history = savedHistory && typeof savedHistory === 'object' ? savedHistory : {}
+  const next = {}
+  Object.entries(history).forEach(([key, item]) => {
+    if (!item || typeof item !== 'object') return
+    const position = Number(item.position) || 0
+    let duration = Number(item.duration) || 0
+    // 兼容电视内核把 HLS 窗口时长误写成总时长：播放位置已明显超过时长，说明该时长不可信。
+    if (duration > 0 && position > duration + 5) duration = 0
+    next[key] = {
+      ...item,
+      source: Number(item.source) || 0,
+      episode: Number(item.episode) || 0,
+      position,
+      duration
+    }
+  })
+  return next
+}
+
 export function loadLocal() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}')
     const savedSettings = saved.settings && typeof saved.settings === 'object' ? saved.settings : {}
     return {
       guestFavorites: Array.isArray(saved.guestFavorites) ? saved.guestFavorites.slice(0, 200) : [],
-      history: saved.history && typeof saved.history === 'object' ? saved.history : {},
+      history: normalizeHistory(saved.history),
       searches: Array.isArray(saved.searches) ? saved.searches.slice(0, 8) : [],
       settings: { ...defaultSettings, ...migrateImageCacheSetting(saved, savedSettings) }
     }

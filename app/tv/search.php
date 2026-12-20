@@ -5,6 +5,8 @@
  */
 declare(strict_types=1);
 
+require_once dirname(__DIR__) . '/php-bootstrap.php';
+
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -36,7 +38,11 @@ if (!is_file($configFile)) {
     exit(json_encode(['code' => 500, 'msg' => '搜索服务暂不可用'], JSON_UNESCAPED_UNICODE));
 }
 require $configFile;
-
+require_once $root . '/include/redis.func.php';
+if (!defined('sea_INC')) {
+    define('sea_INC', $root . '/include');
+}
+require_once $root . '/include/common.func.php';
 $host = (string)($cfg_dbhost ?? '127.0.0.1');
 $user = (string)($cfg_dbuser ?? '');
 $pass = (string)($cfg_dbpwd ?? '');
@@ -55,6 +61,13 @@ if (!$conn) {
     exit(json_encode(['code' => 500, 'msg' => '搜索服务暂时不可用'], JSON_UNESCAPED_UNICODE));
 }
 mysqli_set_charset($conn, 'utf8mb4');
+// 保留非严格模式兼容旧版空字符串写入数值列；启用 ONLY_FULL_GROUP_BY 暴露非法分组查询
+mysqli_query($conn, "SET sql_mode='ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION'");
+
+$GLOBALS['cfg_dbprefix'] = $prefix;
+$GLOBALS['meili_mysqli'] = $conn;
+require_once $root . '/include/meiliserach.php';
+require_once $root . '/include/meili_search.php';
 
 $table = '`' . $prefix . 'data`';
 $safeKeyword = mysqli_real_escape_string($conn, $keyword);
@@ -83,6 +96,77 @@ if ($isSingleLetter) {
 
 $fields = 'v_id,tid,v_name,v_nickname,v_actor,v_director,v_pic,v_spic,v_state,v_hit,v_digg,v_tread,'
     . 'v_score,v_scorenum,v_commend,v_addtime,v_publishyear,v_publisharea,v_lang,v_note,v_letter,v_money,v_enname';
+
+$meiliStart = microtime(true);
+$meiliAttempt = null;
+$meiliFilters = ['recycled' => 0];
+if ($isSingleLetter) {
+    $meiliFilters['letter'] = strtoupper($keyword);
+}
+$meiliFilterList = meili_build_video_filters($meiliFilters);
+$meiliFilterSummary = implode(' AND ', $meiliFilterList);
+$meiliOptions = [
+    'filter_summary' => $meiliFilterSummary,
+    'sort' => ['v_hit:desc', 'v_id:desc'],
+];
+if (!$isSingleLetter) {
+    $meiliOptions['attributes_to_search_on'] = ['v_enname', 'pinyin_initials'];
+    $meiliOptions['matching_strategy'] = 'all';
+}
+$meiliRes = meili_video_search_rows('tv', $isSingleLetter ? '' : $keyword, $meiliFilterList, 'hit', $page, $pageSize, $fields, true, $meiliOptions);
+if ($meiliRes['ok']) {
+    $list = [];
+    foreach ($meiliRes['rows'] as $row) {
+        $pinyin = strtolower(preg_replace('/[^a-z0-9]/i', '', (string)$row['v_enname']));
+        if ($isSingleLetter) {
+            $matchType = ($pinyin !== '' && strpos($pinyin, $keyword) !== false) ? 'pinyin' : 'initials';
+        } else {
+            $matchType = ($pinyin !== '' && strpos($pinyin, $keyword) === 0) ? 'pinyin' : 'initials';
+        }
+        $list[] = [
+            'id' => $row['v_id'],
+            'type_id' => $row['tid'],
+            'name' => $row['v_name'],
+            'nickname' => $row['v_nickname'],
+            'actor' => $row['v_actor'],
+            'director' => $row['v_director'],
+            'pic' => $row['v_pic'],
+            'spic' => $row['v_spic'],
+            'state' => $row['v_state'],
+            'hit' => $row['v_hit'],
+            'digg' => $row['v_digg'],
+            'tread' => $row['v_tread'],
+            'score' => $row['v_score'],
+            'scorenum' => $row['v_scorenum'],
+            'commend' => $row['v_commend'],
+            'addtime' => $row['v_addtime'],
+            'year' => $row['v_publishyear'],
+            'area' => $row['v_publisharea'],
+            'lang' => $row['v_lang'],
+            'note' => $row['v_note'],
+            'letter' => $row['v_letter'],
+            'money' => $row['v_money'],
+            'match_type' => $matchType
+        ];
+    }
+    $total = (int)$meiliRes['total'];
+    exit(json_encode([
+        'code' => 200,
+        'msg' => 'success',
+        'data' => [
+            'list' => $list,
+            'total' => $total,
+            'page' => $page,
+            'pagesize' => $pageSize,
+            'totalpage' => (int)ceil($total / $pageSize),
+            'mode' => $isSingleLetter ? 'letter' : 'pinyin',
+            'capped' => false
+        ]
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+}
+if (!empty($meiliRes['attempted'])) {
+    $meiliAttempt = $meiliRes;
+}
 
 // 单字母直接走数据库分页；多字母先取候选，再按完整拼音/首字母排序分页。
 $candidateLimit = $isInitials ? 12000 : 3000;
@@ -138,6 +222,7 @@ while ($row = mysqli_fetch_assoc($result)) {
 }
 mysqli_free_result($result);
 mysqli_close($conn);
+$GLOBALS['meili_mysqli'] = null;
 
 usort($items, static function ($a, $b) {
     if ($a['rank'] !== $b['rank']) return $a['rank'] <=> $b['rank'];
@@ -176,6 +261,10 @@ $list = array_map(static function ($entry) {
     ];
 }, $pageItems);
 
+if (is_array($meiliAttempt)) {
+    meili_record_fallback('tv', $keyword, $meiliFilterSummary, $meiliAttempt, $total, $meiliStart);
+}
+
 exit(json_encode([
     'code' => 200,
     'msg' => 'success',
@@ -200,7 +289,7 @@ function tvSearchInitials(string $title): string
     static $available = false;
     if (!$ready) {
         $ready = true;
-        $functionFile = dirname(__DIR__, 2) . '/include/common.file.func.php';
+        $functionFile = dirname(__DIR__, 2) . '/include/common.func.php';
         if (is_file($functionFile) && !defined('sea_INC')) {
             define('sea_INC', dirname(__DIR__, 2) . '/include');
             require_once $functionFile;

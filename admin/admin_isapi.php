@@ -70,8 +70,18 @@ if($o1=="" OR empty($o1)){$o1=1;}
 </td>
 </tr>
 <tr>
-<td><div style="padding: 10px;border: 0;border-radius: 4px;font-size: 13px;background-color: #eef5f4;">
-* 如果修改无效，请检查/data/admin/isapi.txt文件权限是否可写。资源库API访问地址是：您的域名/zyapi.php。</div>
+<td style="padding-top: 10px;">
+<div style="padding: 12px 16px;border: 1px solid #d6e6e2;border-radius: 6px;background-color: #f5faf9;font-size: 13px;line-height: 24px;color: #4a5a58;">
+  <div style="font-size: 14px;font-weight: bold;color: #2f7d6d;margin-bottom: 8px;">资源接口说明</div>
+  <div style="font-weight: bold;color: #3d4b4a;margin-bottom: 2px;">一、接口用处</div>
+  <div>&nbsp;&nbsp;1、网站资源采集。</div>
+  <div>&nbsp;&nbsp;2、为影视仓、TVbox、OK影视、喵影视等影视壳提供视频源。</div>
+  <div>&nbsp;&nbsp;3、输出的 XML 格式资源可被灵活调用。</div>
+  <div style="border-top: 1px dashed #d6e6e2;margin: 10px 0;"></div>
+  <div style="font-weight: bold;color: #3d4b4a;margin-bottom: 2px;">二、调用信息</div>
+  <div>&nbsp;&nbsp;接口访问地址：<span style="font-family: Consolas, Menlo, monospace;color: #2f7d6d;">您的域名/zyapi.php</span></div>
+  <div>&nbsp;&nbsp;开关文件：<span style="font-family: Consolas, Menlo, monospace;color: #2f7d6d;">/data/admin/isapi.txt</span>（如修改无效，请检查该文件权限是否可写）</div>
+</div>
 </td>
 </tr>
 </tbody></table>

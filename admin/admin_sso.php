@@ -26,8 +26,6 @@ if ($action === 'save') {
     }
 }
 
-sso_ensure_table();
-
 function sso_admin_input($name, $value, $type = 'text', $attrs = '')
 {
     $classAttr = strpos($attrs, 'class=') === false ? ' class="sso-input"' : '';

@@ -57,6 +57,10 @@ export function trialSeconds(access, episode) {
   return Math.max(0, Number(access.try_seconds) || 0)
 }
 
+export function episodeHasBadge(access, sourceIndex, episodeIndex) {
+  return Boolean(episodeBadge(access, episodeAccess(access, sourceIndex, episodeIndex)))
+}
+
 export function episodeBadge(access, episode) {
   if (!episode || !episode.chargeable) return null
   if (episode.purchased) return { type: 'purchased', label: '已购' }

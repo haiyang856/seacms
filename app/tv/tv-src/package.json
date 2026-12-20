@@ -9,14 +9,16 @@
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
+    "artplayer": "^5.4.0",
+    "artplayer-plugin-danmuku": "^5.3.0",
     "dashjs": "4.7.4",
     "flv.js": "1.6.2",
+    "hls.js": "^1.7.5",
     "js-sha256": "^0.11.0",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.1",
-    "video.js": "8.23.9"
+    "react-router-dom": "^6.30.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

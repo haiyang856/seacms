@@ -54,7 +54,7 @@ export default function Topic() {
               {list.length ? (
                 <div className="grid grid--3">
                   {list.map((video) => (
-                    <PosterCard key={video.id} video={video} badge={video.note || ''} />
+                    <PosterCard key={video.id} video={video} badge={video.note || ''} returnToken={`topic-${id}-${video.id}`} />
                   ))}
                 </div>
               ) : topic.content ? (

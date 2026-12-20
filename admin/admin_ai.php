@@ -3,6 +3,19 @@ header('Content-Type:text/html;charset=utf-8');
 require_once(dirname(__FILE__)."/config.php");
 CheckPurview();
 require_once(sea_INC.'/ai.php');
+require_once(sea_INC.'/meili_search.php');
+
+// AI 处理类接口统一校验总开关，避免关闭总开关后仍被直接调用
+function ai_admin_require_open($requireProvider = true)
+{
+	$cfg = deepseek_load_config();
+	if($cfg['open'] !== 'on' || ($requireProvider && empty(deepseek_ai_active_providers($cfg))))
+	{
+		echo json_encode(array('ok'=>false, 'error'=>'AI 功能未开启'), JSON_UNESCAPED_UNICODE);
+		exit;
+	}
+	return $cfg;
+}
 
 // 释放会话锁：AJAX 动作会并发触发多个请求，避免被会话文件锁串行化（页面渲染时不释放，保证 CSRF 令牌可写入会话）
 if($action != '' && function_exists('session_status') && session_status() === PHP_SESSION_ACTIVE) session_write_close();
@@ -52,6 +65,7 @@ function ai_batch_acquire_slot($max = 2, $waitSeconds = 20)
 if($action=="batch_process")
 {
 	header('Content-Type: application/json; charset=utf-8');
+	ai_admin_require_open();
 	@set_time_limit(600);
 
 	// 全局并发限制：拿不到槽位也继续执行（不阻塞），仅起削峰作用
@@ -262,6 +276,7 @@ if($action=="batch_process")
 					{
 						$dsql->ExecuteNoneQuery("INSERT INTO sea_credits(name,uniqname,ename,type,sex,area,birthday,pic,intro,ischeck,addtime) VALUES('{$actorSql}','{$actorSql}','',1,0,'','','','',1,{$now})");
 						$c_id = intval($dsql->GetLastID());
+						if ($c_id > 0) meili_sync_credit($c_id, 'upsert');
 					}
 
 					$role_id = 0;
@@ -334,7 +349,6 @@ if($action=="batch_reset")
 if($action=="credits_ai_stats")
 {
 	header('Content-Type: application/json; charset=utf-8');
-	ai_credits_fill_ensure_schema();
 	$stats = array(
 		'1' => array('total'=>0, 'filled'=>0, 'pending'=>0),
 		'2' => array('total'=>0, 'filled'=>0, 'pending'=>0),
@@ -367,6 +381,7 @@ if($action=="credits_ai_stats")
 	echo json_encode(array(
 		'ok'         => true,
 		'aiReady'    => ($cfg['open'] === 'on' && !empty(deepseek_ai_active_providers($cfg))),
+		'aiOpen'     => ($cfg['open'] === 'on'),
 		'data'       => $stats,
 		'picPending' => intval($__picRow['c']),
 	), JSON_UNESCAPED_UNICODE);
@@ -379,7 +394,6 @@ if($action=="credits_ai_list")
 	header('Content-Type: application/json; charset=utf-8');
 	$type = isset($_GET['type']) ? intval($_GET['type']) : 1;
 	if($type !== 1 && $type !== 2) $type = 1;
-	ai_credits_fill_ensure_schema();
 
 	$dsql->SetQuery("SELECT c.id,c.name FROM sea_credits c "
 		."LEFT JOIN sea_ai_credits_fill f ON f.cid=c.id "
@@ -400,6 +414,7 @@ if($action=="credits_ai_list")
 if($action=="credits_ai_batch")
 {
 	header('Content-Type: application/json; charset=utf-8');
+	ai_admin_require_open();
 	$type = isset($_POST['type']) ? intval($_POST['type']) : 1;
 	if($type !== 1 && $type !== 2) $type = 1;
 	$idsRaw = isset($_POST['ids']) ? $_POST['ids'] : '';
@@ -412,7 +427,6 @@ if($action=="credits_ai_batch")
 		echo json_encode(array('ok'=>false,'error'=>'参数无效'), JSON_UNESCAPED_UNICODE);
 		exit;
 	}
-	ai_credits_fill_ensure_schema();
 
 	$dsql->SetQuery("SELECT id,name FROM sea_credits WHERE type={$type} AND id IN (".implode(',', $ids).")");
 	$dsql->Execute("cb");
@@ -466,6 +480,7 @@ if($action=="credits_ai_batch")
 		if(!empty($sets))
 		{
 			$dsql->ExecuteNoneQuery("UPDATE sea_credits SET ".implode(',', $sets)." WHERE id={$id} AND type={$type}");
+			meili_sync_credit($id, 'upsert');
 		}
 		$now = time();
 		$dsql->ExecuteNoneQuery("INSERT INTO sea_ai_credits_fill (cid,addtime) VALUES ({$id},{$now}) ON DUPLICATE KEY UPDATE addtime={$now}");
@@ -495,7 +510,6 @@ if($action=="credits_ai_batch")
 if($action=="credits_ai_reset")
 {
 	header('Content-Type: application/json; charset=utf-8');
-	ai_credits_fill_ensure_schema();
 	$row = $dsql->GetOne("SELECT COUNT(*) AS c FROM sea_ai_credits_fill");
 	$row = is_array($row) ? $row : array();
 	$cnt = intval($row['c']);
@@ -508,7 +522,6 @@ if($action=="credits_ai_reset")
 if($action=="credits_ai_pic_list")
 {
 	header('Content-Type: application/json; charset=utf-8');
-	ai_credits_fill_ensure_schema();
 	$dsql->SetQuery("SELECT id,name,ename,type FROM sea_credits "
 		."WHERE name<>'' AND pic='' ORDER BY id ASC LIMIT 200");
 	$dsql->Execute("cpl");
@@ -530,6 +543,7 @@ if($action=="credits_ai_pic_list")
 if($action=="credits_ai_pic_batch")
 {
 	header('Content-Type: application/json; charset=utf-8');
+	ai_admin_require_open(false);
 	$idsRaw = isset($_POST['ids']) ? $_POST['ids'] : '';
 	$ids = is_array($idsRaw) ? $idsRaw : json_decode($idsRaw, true);
 	if(!is_array($ids)) $ids = explode(',', (string)$idsRaw);
@@ -540,7 +554,6 @@ if($action=="credits_ai_pic_batch")
 		echo json_encode(array('ok'=>false,'error'=>'参数无效'), JSON_UNESCAPED_UNICODE);
 		exit;
 	}
-	ai_credits_fill_ensure_schema();
 
 	$dsql->SetQuery("SELECT id,name,ename,type,pic FROM sea_credits WHERE id IN (".implode(',', $ids).")");
 	$dsql->Execute("cpb");
@@ -639,16 +652,8 @@ function censor_delete_source($src, $rid)
 	}
 	elseif($src === 'comment')
 	{
-		$r = $dsql->GetOne("SELECT v_id,m_type FROM sea_comment WHERE id={$rid}");
-		if(is_array($r) && defined('sea_DATA'))
-		{
-			$vid = intval($r['v_id']);
-			$mt  = intval($r['m_type']);
-			@unlink(sea_DATA.'/cache/review/'.$mt.'/'.$vid.'.js');
-			@unlink(sea_DATA.'/cache/review/0/'.$vid.'.js');
-			@unlink(sea_DATA.'/cache/review/1/'.$vid.'.js');
-		}
-		$dsql->ExecuteNoneQuery("DELETE FROM sea_comment WHERE id={$rid}");
+		require_once sea_INC . '/interaction.php';
+		ci_delete_comment(intval($rid));
 	}
 	elseif($src === 'danmaku')
 	{
@@ -674,7 +679,6 @@ function censor_delete_source($src, $rid)
 function censor_source_stats()
 {
 	global $dsql, $censorSources;
-	ai_censor_ensure_schema();
 
 	$stats = array();
 	$totalPending = 0;
@@ -718,7 +722,6 @@ if($action=="censor_scan_list")
 		echo json_encode(array('ok'=>false,'error'=>'无效的来源类型'), JSON_UNESCAPED_UNICODE);
 		exit;
 	}
-	ai_censor_ensure_schema();
 
 	$limit = 200;
 	if($src === 'guestbook')
@@ -772,6 +775,7 @@ if($action=="censor_scan_list")
 if($action=="censor_scan_batch")
 {
 	header('Content-Type: application/json; charset=utf-8');
+	ai_admin_require_open();
 	$src = isset($_POST['src']) ? trim($_POST['src']) : '';
 	$ridsRaw = isset($_POST['rids']) ? $_POST['rids'] : '';
 	if(!isset($censorSources[$src]))
@@ -788,7 +792,6 @@ if($action=="censor_scan_batch")
 		echo json_encode(array('ok'=>false,'error'=>'参数无效'), JSON_UNESCAPED_UNICODE);
 		exit;
 	}
-	ai_censor_ensure_schema();
 
 	$items = array();
 	$skipped = array();
@@ -879,6 +882,7 @@ if($action=="censor_scan_batch")
 if($action=="censor_scan_process")
 {
 	header('Content-Type: application/json; charset=utf-8');
+	ai_admin_require_open();
 	$src = isset($_POST['src']) ? trim($_POST['src']) : '';
 	$rid = isset($_POST['rid']) ? intval($_POST['rid']) : 0;
 	if(!isset($censorSources[$src]) || $rid <= 0)
@@ -886,7 +890,6 @@ if($action=="censor_scan_process")
 		echo json_encode(array('ok'=>false,'error'=>'参数无效'), JSON_UNESCAPED_UNICODE);
 		exit;
 	}
-	ai_censor_ensure_schema();
 
 	$item = censor_fetch_item($src, $rid);
 	if(!$item)
@@ -1035,7 +1038,6 @@ if($action=="censor_delete_all")
 if($action=="censor_bad_list")
 {
 	header('Content-Type: application/json; charset=utf-8');
-	ai_censor_ensure_schema();
 
 	$page  = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
 	$fsrc  = isset($_GET['fsrc']) ? trim($_GET['fsrc']) : '';
@@ -1536,9 +1538,10 @@ if(file_exists($__cfg_file))
 	extract($__cfg);
 }
 
-// 当前用量展示（跨天/跨分钟自动视为 0，下次调用时正式重置）
-$__usageDayShow    = ($ai_usage_date === date('Y-m-d')) ? intval($ai_usage_day) : 0;
-$__usageMinuteShow = ($ai_usage_minute_key === date('Y-m-d H:i')) ? intval($ai_usage_minute) : 0;
+// 当前用量展示：读取统一状态存储（sea_ai_usage 表），跨天/跨分钟自动归零
+$__usageNow        = function_exists('sea_state_ai_usage_get') ? sea_state_ai_usage_get() : array('day' => 0, 'minute' => 0);
+$__usageDayShow    = intval($__usageNow['day']);
+$__usageMinuteShow = intval($__usageNow['minute']);
 
 // 提供商预设 → 根据 URL 反查预设键名
 function ai_guess_provider($provider, $url)
@@ -1606,10 +1609,10 @@ $censorStats   = $__censor['src'];
 $censorPending = $__censor['pending'];
 $censorBad     = $__censor['bad'];
 $aiCfg = deepseek_load_config();
-$aiReady = ($aiCfg['open'] === 'on' && !empty(deepseek_ai_active_providers($aiCfg)));
+$aiOpenOn = ($aiCfg['open'] === 'on');
+$aiReady = ($aiOpenOn && !empty(deepseek_ai_active_providers($aiCfg)));
 
 // 演职人员 AI 填充统计
-ai_credits_fill_ensure_schema();
 $creditsStats = array(
 	'1' => array('label'=>'演员', 'total'=>0, 'filled'=>0, 'pending'=>0),
 	'2' => array('label'=>'导演', 'total'=>0, 'filled'=>0, 'pending'=>0),
@@ -1813,7 +1816,7 @@ table.ai-table td b{color:#33413f;}
 		<div class="ai-ctrl">
 			<label class="ai-radio"><input type="radio" name="ai_input_censor" value="off" <?php if($ai_input_censor!='on') echo 'checked';?>> 关闭</label>
 			<label class="ai-radio"><input type="radio" name="ai_input_censor" value="on" <?php if($ai_input_censor=='on') echo 'checked';?>> 开启</label>
-			<span class="ai-hint">评论 / 留言 / 报错内容实时 AI 检测，增加约 0.5~1 秒延迟与 token 费用，超时放行。</span>
+			<span class="ai-hint">视频评论 / 新闻评论 / 弹幕 / 留言 / 报错内容实时 AI 检测，增加约 0.5~1 秒延迟与 token 费用，超时放行。</span>
 		</div>
 	</div>
 </div>
@@ -1958,7 +1961,7 @@ table.ai-table td b{color:#33413f;}
 		<span class="ai-hint">待补全 <b id="creditsPendingTotal" class="ai-count"><?php echo $creditsPending;?></b> 人 / 共 <b id="creditsTotalAll"><?php echo $creditsTotal;?></b> 人</span>
 	</div>
 	<div class="ai-actions">
-		<input type="button" id="creditsPicBtn" value="🖼️ 批量获取头像" class="btn ai-btn ai-btn-teal" <?php if($creditsPicPending<=0) echo 'disabled';?> onclick="startCreditsPic()">
+		<input type="button" id="creditsPicBtn" value="🖼️ 批量获取头像" class="btn ai-btn ai-btn-teal" <?php if($creditsPicPending<=0 || !$aiOpenOn) echo 'disabled';?> onclick="startCreditsPic()">
 		<span class="ai-hint">待补头像 <b id="creditsPicPending" class="ai-count-green"><?php echo $creditsPicPending;?></b> 人；优先 TMDB，未配置 TMDB API 或未命中时用 360 图片搜索兜底</span>
 	</div>
 </div>
@@ -2684,14 +2687,14 @@ function renderCensorPager(page, pages, total)
 		return '<a href="javascript:;" onclick="censorGoPage('+p+')">'+text+'</a>';
 	}
 
-	var pgLen = Math.min(10, pages);
+	var pgLen = Math.min(3, pages);
 	var pgBefore = Math.ceil(pgLen / 2) - 1;
 	var pgBegin, pgEnd;
 	if(page - pgBefore < 1){ pgBegin = 1; pgEnd = pgLen; }
 	else if(page - pgBefore + pgLen > pages){ pgBegin = pages - pgLen + 1; pgEnd = pages; }
 	else { pgBegin = page - pgBefore; pgEnd = page - pgBefore + pgLen - 1; }
 
-	var html = '<div class="cuspages"><div class="pages">页次：'+page+'/'+pages+' 每页'+20+' 总收录数据'+total+'条 ';
+	var html = '<div class="cuspages"><div class="pages">页'+page+'/'+pages+' 数'+20+'/'+total+' ';
 	html += link(1, '首页') + ' ' + link(page > 1 ? page-1 : 1, '上一页') + ' ';
 	for(var p = pgBegin; p <= pgEnd; p++)
 	{
@@ -3012,7 +3015,7 @@ function refreshCreditsStats()
 			creditsSetText('creditsTotalAll', totalAll);
 			creditsSetText('creditsPicPending', d.picPending || 0);
 			var pb = document.getElementById('creditsPicBtn');
-			if(pb) pb.disabled = !((parseInt(d.picPending, 10) || 0) > 0);
+			if(pb) pb.disabled = !((parseInt(d.picPending, 10) || 0) > 0 && d.aiOpen);
 			var b1 = document.getElementById('creditsFillAllBtn');
 			if(b1) b1.disabled = !(pendingAll > 0 && d.aiReady);
 			var b2 = document.getElementById('creditsResetAllBtn');

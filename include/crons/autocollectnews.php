@@ -1,12 +1,42 @@
-<html>
-<head>
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-</head>
-<body style="display:none;">
 <?php 
+$__seaCronCli = (PHP_SAPI === 'cli');
+if ($__seaCronCli && !defined('sea_INC')) {
+	// CLI 模式：自动加载系统运行环境，供服务器定时任务或命令行调用
+	$_SERVER['SERVER_NAME'] = isset($_SERVER['SERVER_NAME']) ? $_SERVER['SERVER_NAME'] : 'localhost';
+	$_SERVER['HTTP_HOST'] = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
+	$_SERVER['REQUEST_URI'] = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/cli';
+	$_SERVER['SCRIPT_NAME'] = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/include/crons/'.basename(__FILE__);
+	$_SERVER['PHP_SELF'] = $_SERVER['SCRIPT_NAME'];
+	$_SERVER['REMOTE_ADDR'] = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '127.0.0.1';
+	define('sea_ROOT', str_replace('\\', '/', dirname(__DIR__, 2)));
+	define('sea_INC', sea_ROOT.'/include');
+	define('sea_DATA', sea_ROOT.'/data');
+	define('SEA_CLI_TASK', true);
+	require_once(sea_ROOT.'/include/common.php');
+	$__seaCronObLevel = null;
+} else {
+	// 隐藏任务执行过程中的全部输出，避免被访客看到
+	$__seaCronObLevel = ob_get_level();
+	@ob_start(function ($buffer) { return ''; });
+}
 if(!defined('sea_INC'))
 {
 	exit("Request Error!");
+}
+if ($__seaCronCli) {
+	$collectID = isset($argv[1]) ? intval($argv[1]) : 0;
+	$collectPageNum = isset($argv[2]) ? intval($argv[2]) : 1;
+	$getconnum = isset($argv[3]) ? intval($argv[3]) : 10;
+	$__seaCronUsage = "用法: php include/crons/".basename(__FILE__)." <采集ID> [列表页数=1] [采集条数=10]\n";
+	if (in_array('--help', $argv ?? array(), true) || in_array('-h', $argv ?? array(), true)) {
+		echo $__seaCronUsage;
+		exit(0);
+	}
+	if ($collectID <= 0) {
+		fwrite(STDERR, $__seaCronUsage);
+		exit(1);
+	}
+	echo "[CLI] ".basename(__FILE__)." 开始执行：采集ID={$collectID}，列表页数={$collectPageNum}，采集条数={$getconnum}\n";
 }
 require_once(sea_INC."/collection.func.php");
 require_once(sea_DATA."/mark/inc_photowatermark_config.php");
@@ -94,7 +124,7 @@ function autogetlistsbyid($id)
 				$link = GetHtmlarray($html,$linkrulex);
 				foreach($link as $s)
 				{
-					$links[][url] = FillUrl($listurl,$s);
+					$links[]['url'] = FillUrl($listurl,$s);
 				}
 			}
 			if(trim($picmode)==1 && trim($pica) !='' && trim($picb) != '' )
@@ -104,18 +134,18 @@ function autogetlistsbyid($id)
 				foreach($piclink as $key=>$s)
 				{
 					if(!empty($pic_trim)) $s=Gettrimvalue($pic_trim,$s);
-					$links[$key][pic] = FillUrl($listurl,$s);
+					$links[$key]['pic'] = FillUrl($listurl,$s);
 					
 				}
 			}
-			$per_count = !$per_count?count($links):$per_count;
+			$per_count = empty($per_count)?count($links):$per_count;
 			
 			if (!empty($links))
 			{
 				for ($j=0;$j<count($links);$j++)
 				{
-					$url=$links[$j][url];
-					$pic=$links[$j][pic];
+					$url=isset($links[$j]['url']) ? $links[$j]['url'] : '';
+					$pic=isset($links[$j]['pic']) ? $links[$j]['pic'] : '';
 					$rowt=$dsql->GetOne("Select uid from `sea_co_url` where tid='$id' and url='$url'");
 					if(is_array($rowt)){
 						$dsql->ExecuteNoneQuery("update `sea_co_url` set succ='0',err='0' where uid=".$rowt['uid']);
@@ -347,6 +377,12 @@ function autocache_clear($dir) {
   }
   closedir($dh); 
 }
-?>
-</body>
-</html>
+
+if ($__seaCronCli) {
+	echo "[CLI] ".basename(__FILE__)." 执行完成\n";
+} else {
+	// 隐藏任务执行过程中的全部输出
+	while (ob_get_level() > $__seaCronObLevel) {
+		@ob_end_clean();
+	}
+}

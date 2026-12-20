@@ -9,6 +9,9 @@ error_reporting(E_ALL & ~E_NOTICE & ~E_WARNING & ~E_DEPRECATED);
 
 require_once(dirname(__FILE__).'/config.php');
 CheckPurview('');
+@header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+@header('Pragma: no-cache');
+@header('Expires: 0');
 
 /* ================= 基础配置 ================= */
 $updAdminDir   = basename(str_replace('\\', '/', dirname(__FILE__)));
@@ -23,7 +26,7 @@ $updZip        = $updDir.'/update.zip';
 $updPkg        = $updDir.'/pkg';
 $updProgress   = $updDir.'/progress.json';
 $updVerFile    = sea_ROOT.'/data/admin/ver.json';
-$updCollate    = 'utf8mb4_0900_ai_ci';
+$updCollate    = 'utf8mb4_unicode_ci';
 
 /* ================= 通用工具 ================= */
 function upd_json($data)
@@ -31,6 +34,15 @@ function upd_json($data)
 	@header('Content-Type: application/json; charset=utf-8');
 	echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	exit();
+}
+
+function upd_write_ver_cache($data)
+{
+	$file = sea_ROOT.'/data/admin/ver_check.json';
+	return (bool)@file_put_contents($file, json_encode(array(
+		'ctime' => time(),
+		'data'  => $data
+	), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 
 function upd_csrf_ok()
@@ -104,7 +116,6 @@ function upd_http_get($url, $timeout = 8)
 	$body = curl_exec($ch);
 	$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 	$err  = curl_error($ch);
-	curl_close($ch);
 	if ($body === false || $code < 200 || $code >= 400) {
 		return array('ok' => false, 'code' => $code, 'error' => $err !== '' ? $err : 'HTTP '.$code);
 	}
@@ -167,7 +178,6 @@ function upd_probe_zip()
 		$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 		$len  = (int)curl_getinfo($ch, CURLINFO_CONTENT_LENGTH_DOWNLOAD);
 		$err  = curl_error($ch);
-		curl_close($ch);
 		if ($code >= 200 && $code < 400 && ($len <= 0 || $len > 10240)) {
 			return array('ok' => true, 'url' => $url, 'size' => $len, 'official' => ($url === $updOfficialZip));
 		}
@@ -210,7 +220,6 @@ function upd_download_to($url, $dest)
 	curl_exec($ch);
 	$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 	$err  = curl_error($ch);
-	curl_close($ch);
 	fclose($fp);
 	if ($code < 200 || $code >= 400 || $err !== '') {
 		@unlink($dest);
@@ -229,7 +238,7 @@ function upd_action_check()
 	$local  = upd_local_version();
 	$latest = upd_fetch_latest();
 	$probe  = upd_probe_zip();
-	$local['time_text'] = $local['time'] > 0 ? date('Y-m-d H:i:s', $local['time']) : '';
+	$local['time_text'] = $local['time'] > 0 ? date('Y-m-d', $local['time']) : '';
 	if (!$latest['ok']) {
 		upd_json(array(
 			'ok'      => false,
@@ -240,8 +249,9 @@ function upd_action_check()
 		));
 	}
 	$latestData = $latest['data'];
-	$latestData['time_text'] = $latestData['time'] > 0 ? date('Y-m-d H:i:s', $latestData['time']) : '';
-	$hasUpdate = ($latestData['time'] > $local['time']) || ($latestData['ver'] !== $local['ver']);
+	upd_write_ver_cache($latestData);
+	$latestData['time_text'] = $latestData['time'] > 0 ? date('Y-m-d', $latestData['time']) : '';
+	$hasUpdate = ($latestData['time'] > $local['time']);
 	upd_json(array(
 		'ok'        => true,
 		'local'     => $local,
@@ -380,11 +390,28 @@ function upd_map_rel($rel)
 	global $updAdminDir;
 	$rel = ltrim(str_replace('\\', '/', $rel), '/');
 	if (preg_match('#^admin/#', $rel)) return $updAdminDir.'/'.substr($rel, 6);
-	if (preg_match('#^zzz/#', $rel)) return $updAdminDir.'/'.substr($rel, 4);
 	return $rel;
 }
 
 /* ================= 数据库结构升级 ================= */
+function upd_map_table($name, $prefix)
+{
+	if (strpos($name, 'sea_') === 0) return $prefix.substr($name, 4);
+	return $name;
+}
+
+function upd_effective_prefix($db, $prefix)
+{
+	if ($prefix !== '') return $prefix;
+	$res = @$db->query("SHOW TABLES LIKE 'sea\\_admin'");
+	if ($res instanceof mysqli_result) {
+		$has = ($res->num_rows > 0);
+		$res->free();
+		if ($has) return 'sea_';
+	}
+	return '';
+}
+
 function upd_db_connect()
 {
 	global $cfg_dbhost, $cfg_dbuser, $cfg_dbpwd, $cfg_dbname, $cfg_dbport;
@@ -394,6 +421,8 @@ function upd_db_connect()
 	$db = @new mysqli($cfg_dbhost, $cfg_dbuser, $cfg_dbpwd, $cfg_dbname, $port);
 	if ($db->connect_errno) return null;
 	@$db->set_charset('utf8mb4');
+	// 保留非严格模式兼容旧版空字符串写入数值列；启用 ONLY_FULL_GROUP_BY 暴露非法分组查询
+	@$db->query("SET sql_mode='ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION'");
 	return $db;
 }
 
@@ -433,16 +462,27 @@ function upd_split_defs($body)
 	return $out;
 }
 
-function upd_parse_schema($sql)
+function upd_parse_schema($sql, $prefix = '')
 {
 	$tables = array();
 	if (preg_match_all('/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([a-zA-Z0-9_]+)`?\s*\((.*?)\)\s*(ENGINE=[^;]*);/is', $sql, $m, PREG_SET_ORDER)) {
 		foreach ($m as $one) {
-			$tables[$one[1]] = array(
-				'name'    => $one[1],
+			$sourceName = $one[1];
+			$targetName = upd_map_table($sourceName, $prefix);
+			$raw = $one[0];
+			if ($targetName !== $sourceName) {
+				$raw = preg_replace(
+					'/^(\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?)'.preg_quote($sourceName, '/').'(`?)/i',
+					'${1}'.$targetName.'${2}',
+					$raw,
+					1
+				);
+			}
+			$tables[$targetName] = array(
+				'name'    => $targetName,
 				'defs'    => upd_split_defs($one[2]),
 				'options' => trim($one[3]),
-				'raw'     => $one[0]
+				'raw'     => $raw
 			);
 		}
 	}
@@ -488,17 +528,56 @@ function upd_norm_cols($cols)
 	return $out;
 }
 
+function upd_index_sig_cols($cols)
+{
+	$out = array();
+	foreach (explode(',', $cols) as $c) {
+		$c = trim($c);
+		$c = preg_replace('/\s+(ASC|DESC)$/i', '', $c);
+		$c = str_replace('`', '', $c);
+		$c = strtolower(preg_replace('/\s+/', '', $c));
+		if ($c !== '') $out[] = $c;
+	}
+	return $out;
+}
+
+function upd_index_raw_cols($cols)
+{
+	$out = array();
+	foreach (explode(',', $cols) as $c) {
+		$c = trim($c);
+		$c = preg_replace('/\s+(ASC|DESC)$/i', '', $c);
+		$c = str_replace('`', '', $c);
+		if ($c === '') continue;
+		if (preg_match('/^([a-zA-Z0-9_]+)\s*(\(\s*\d+\s*\))?$/', $c, $m)) {
+			$out[] = '`'.$m[1].'`'.(isset($m[2]) ? preg_replace('/\s+/', '', $m[2]) : '');
+		} else {
+			$out[] = '`'.trim($c).'`';
+		}
+	}
+	return $out;
+}
+
 function upd_parse_index($def)
 {
 	if (preg_match('/^PRIMARY\s+KEY\s*\((.*)\)$/is', $def, $m)) {
-		return array('name' => 'PRIMARY', 'unique' => true, 'kind' => 'PRIMARY', 'cols' => upd_norm_cols($m[1]));
+		return array(
+			'name'     => 'PRIMARY',
+			'unique'   => true,
+			'kind'     => 'PRIMARY',
+			'cols'     => upd_norm_cols($m[1]),
+			'raw_cols' => upd_index_raw_cols($m[1]),
+			'sig'      => upd_index_sig_cols($m[1])
+		);
 	}
 	if (preg_match('/^(UNIQUE|FULLTEXT|SPATIAL)?\s*KEY\s+`([^`]+)`\s*\((.*?)\)(\s+USING\s+\w+)?$/is', $def, $m)) {
 		return array(
-			'name'   => $m[2],
-			'unique' => (strtoupper($m[1]) === 'UNIQUE'),
-			'kind'   => strtoupper($m[1]),
-			'cols'   => upd_norm_cols($m[3])
+			'name'     => $m[2],
+			'unique'   => (strtoupper($m[1]) === 'UNIQUE'),
+			'kind'     => strtoupper($m[1]),
+			'cols'     => upd_norm_cols($m[3]),
+			'raw_cols' => upd_index_raw_cols($m[3]),
+			'sig'      => upd_index_sig_cols($m[3])
 		);
 	}
 	return null;
@@ -510,7 +589,7 @@ function upd_type_family($type)
 	$textRank = array('tinytext' => 1, 'text' => 2, 'mediumtext' => 3, 'longtext' => 4);
 	if (isset($textRank[$type])) return array('text', $textRank[$type]);
 	if (preg_match('/^(var)?char\((\d+)\)/', $type, $m)) {
-		return array($m[1] === 'var' ? 'varchar' : 'char', (int)$m[2]);
+		return array('char', (int)$m[2]);
 	}
 	$base = strtolower(preg_replace('/[\s(].*$/', '', $type));
 	$intRank = array('tinyint' => 1, 'smallint' => 2, 'mediumint' => 3, 'int' => 4, 'integer' => 4, 'bigint' => 5);
@@ -518,32 +597,159 @@ function upd_type_family($type)
 	return null;
 }
 
+function upd_string_byte_capacity($type)
+{
+	$type = upd_normalize_type($type);
+	if (preg_match('/^(?:var)?char\((\d+)\)/', $type, $m)) {
+		/* utf8mb4 每字符最多占 4 字节，按保守上限估算容量 */
+		return (int)$m[1] * 4;
+	}
+	$map = array('tinytext' => 255, 'text' => 65535, 'mediumtext' => 16777215, 'longtext' => 4294967295);
+	return isset($map[$type]) ? $map[$type] : null;
+}
+
 function upd_is_downgrade($oldType, $newType)
 {
 	$a = upd_type_family($oldType);
 	$b = upd_type_family($newType);
-	if (!$a || !$b || $a[0] !== $b[0]) return false;
-	return $b[1] < $a[1];
+	if (!$a || !$b) return false;
+	if ($a[0] === $b[0]) return $b[1] < $a[1];
+	$oldString = ($a[0] === 'char' || $a[0] === 'text');
+	$newString = ($b[0] === 'char' || $b[0] === 'text');
+	if ($oldString && $newString) {
+		$oldCap = upd_string_byte_capacity($oldType);
+		$newCap = upd_string_byte_capacity($newType);
+		return $oldCap !== null && $newCap !== null && $newCap < $oldCap;
+	}
+	return false;
+}
+
+function upd_column_fits_new_type($db, $tableName, $colName, $newType)
+{
+	$type = upd_normalize_type($newType);
+	$tableSql = '`'.str_replace('`', '``', $tableName).'`';
+	$colSql = '`'.str_replace('`', '``', $colName).'`';
+	if (preg_match('/^(?:var)?char\((\d+)\)/', $type, $m)) {
+		$res = @$db->query("SELECT MAX(CHAR_LENGTH(".$colSql.")) AS mx FROM ".$tableSql);
+		if (!($res instanceof mysqli_result)) return false;
+		$row = $res->fetch_row();
+		$res->free();
+		$max = (isset($row[0]) && $row[0] !== null) ? intval($row[0]) : 0;
+		return $max <= (int)$m[1];
+	}
+	$map = array('tinytext' => 255, 'text' => 65535, 'mediumtext' => 16777215, 'longtext' => 4294967295);
+	if (isset($map[$type])) {
+		$res = @$db->query("SELECT MAX(LENGTH(".$colSql.")) AS mx FROM ".$tableSql);
+		if (!($res instanceof mysqli_result)) return false;
+		$row = $res->fetch_row();
+		$res->free();
+		$max = (isset($row[0]) && $row[0] !== null) ? intval($row[0]) : 0;
+		return $max <= $map[$type];
+	}
+	return true;
+}
+
+function upd_duplicate_groups($db, $tableName, $columns, $includeNulls = false)
+{
+	$tableSql = '`'.str_replace('`', '``', $tableName).'`';
+	$columnSql = implode(',', array_map(function ($col) {
+		return '`'.str_replace('`', '``', $col).'`';
+	}, $columns));
+	$where = '';
+	if (!$includeNulls) {
+		$notNull = array_map(function ($col) {
+			return '`'.str_replace('`', '``', $col).'` IS NOT NULL';
+		}, $columns);
+		$where = ' WHERE '.implode(' AND ', $notNull);
+	}
+	$sql = "SELECT COUNT(*) FROM (SELECT {$columnSql} FROM {$tableSql}{$where} GROUP BY {$columnSql} HAVING COUNT(*)>1) AS `upd_duplicate_groups`";
+	$res = @$db->query($sql);
+	if (!($res instanceof mysqli_result)) {
+		throw new RuntimeException('检查表 '.$tableName.' 重复数据失败：'.$db->error);
+	}
+	$row = $res->fetch_row();
+	$res->free();
+	return intval($row[0] ?? 0);
+}
+
+function upd_preflight_unique_indexes($db, $schema, $existing)
+{
+	$issues = array();
+	foreach ($schema as $tableName => $table) {
+		if (!isset($existing[$tableName])) continue;
+		$tn = $db->real_escape_string($tableName);
+		$oldCols = array();
+		$res = @$db->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".$tn."'");
+		if ($res instanceof mysqli_result) {
+			while ($row = $res->fetch_assoc()) $oldCols[strtolower($row['COLUMN_NAME'])] = true;
+			$res->free();
+		}
+		$oldIdx = array();
+		$res = @$db->query("SELECT INDEX_NAME,NON_UNIQUE,GROUP_CONCAT(CONCAT(LOWER(COLUMN_NAME),IF(SUB_PART IS NULL,'',CONCAT('(',SUB_PART,')'))) ORDER BY SEQ_IN_INDEX) AS cols FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".$tn."' GROUP BY INDEX_NAME,NON_UNIQUE");
+		if ($res instanceof mysqli_result) {
+			while ($row = $res->fetch_assoc()) {
+				$oldIdx[strtoupper($row['INDEX_NAME'])] = array(
+					'cols' => strtolower($row['cols']),
+					'unique' => intval($row['NON_UNIQUE']) === 0
+				);
+			}
+			$res->free();
+		}
+		foreach ($table['defs'] as $def) {
+			$idx = upd_parse_index($def);
+			if (!$idx || !$idx['unique'] || empty($idx['cols'])) continue;
+			foreach ($idx['raw_cols'] as $rawCol) {
+				if (preg_match('/\(\s*\d+\s*\)$/', $rawCol)) continue 2;
+			}
+			$columns = array_map('strtolower', $idx['cols']);
+			if (array_diff($columns, array_keys($oldCols))) continue;
+			$key = strtoupper($idx['name']);
+			$newCompareCols = strtolower(str_replace('`', '', implode(',', $idx['raw_cols'])));
+			$needsUnique = !isset($oldIdx[$key])
+				|| !$oldIdx[$key]['unique']
+				|| $oldIdx[$key]['cols'] !== $newCompareCols;
+			if (!$needsUnique) continue;
+			$groups = upd_duplicate_groups($db, $tableName, $columns, $idx['name'] === 'PRIMARY');
+			if ($groups > 0) $issues[] = $tableName.'.'.$idx['name'].' 有 '.$groups.' 组重复键';
+		}
+	}
+	return $issues;
 }
 
 function upd_apply_schema($sql)
 {
-	$schema = upd_parse_schema($sql);
-	if (empty($schema)) return array(null, '未能从 install/seacms.sql 解析出建表语句');
+	global $cfg_dbprefix;
 	$db = upd_db_connect();
 	if (!$db) return array(null, '数据库连接失败，请检查 data/common.inc.php');
+	$prefix = upd_effective_prefix($db, isset($cfg_dbprefix) ? (string)$cfg_dbprefix : '');
+	$schema = upd_parse_schema($sql, $prefix);
+	if (empty($schema)) return array(null, '未能从 install/seacms.sql 解析出建表语句');
 
-	$stats = array('created' => 0, 'altered' => 0, 'cols_add' => 0, 'cols_mod' => 0, 'idx_add' => 0, 'skipped' => 0, 'optimized' => 0, 'errors' => array());
+	$stats = array('created' => 0, 'altered' => 0, 'cols_add' => 0, 'cols_mod' => 0, 'idx_add' => 0, 'idx_fix' => 0, 'skipped' => 0, 'optimized' => 0, 'errors' => array());
 	$existing = array();
 	$res = $db->query("SELECT TABLE_NAME,ENGINE,TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()");
-	if ($res) {
-		while ($row = $res->fetch_assoc()) $existing[$row['TABLE_NAME']] = $row;
+	if (!$res) {
+		$db->close();
+		return array(null, '读取数据库表列表失败：'.$db->error);
+	}
+	while ($row = $res->fetch_assoc()) $existing[$row['TABLE_NAME']] = $row;
+	$res->free();
+
+	try {
+		$uniqueIssues = upd_preflight_unique_indexes($db, $schema, $existing);
+	} catch (Throwable $e) {
+		$db->close();
+		return array(null, $e->getMessage());
+	}
+	if ($uniqueIssues) {
+		$db->close();
+		return array($stats, '唯一索引预检查未通过，尚未修改表结构：'.implode('；', $uniqueIssues).'。请先备份并定向清理重复数据；系统不会自动删除重复记录。');
 	}
 
 	foreach ($schema as $tableName => $table) {
 		$tn = $db->real_escape_string($tableName);
 		$createSql = preg_replace('/ENGINE=\w+/i', 'ENGINE=InnoDB', $table['raw']);
-		$createSql = preg_replace('/DEFAULT\s+CHARSET=\w+(\s+COLLATE=\w+)?/i', 'DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci', $createSql);
+		$createSql = preg_replace('/DEFAULT\s+CHARSET=\w+(\s+COLLATE=\w+)?/i', 'DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci', $createSql);
 
 		if (!isset($existing[$tableName])) {
 			if ($db->query($createSql)) {
@@ -585,9 +791,13 @@ function upd_apply_schema($sql)
 				$oldAuto = stripos($oc['EXTRA'], 'auto_increment') !== false;
 				$typeDiff = ($newType !== $oldType);
 				if ($typeDiff && upd_is_downgrade($oldType, $newType)) {
-					$stats['skipped']++;
-					$prev = $name;
-					continue;
+					if (!upd_column_fits_new_type($db, $tableName, $name, $newType)) {
+						$stats['skipped']++;
+						upd_emit('warn', '表 '.$tableName.' 字段 '.$name.' 本地类型更大且现有数据超出新类型容量，已跳过修改以免数据截断');
+						$prev = $name;
+						continue;
+					}
+					upd_emit('warn', '表 '.$tableName.' 字段 '.$name.' 类型容量收紧，已校验现有数据长度未超出新类型，继续执行修改');
 				}
 				if ($typeDiff || $newNull !== $oc['IS_NULLABLE'] || $newAuto !== $oldAuto) {
 					$clauses[] = 'MODIFY COLUMN `'.$name.'` '.$col['def'];
@@ -600,16 +810,26 @@ function upd_apply_schema($sql)
 
 		/* 索引对比 */
 		$oldIdx = array();
-		$r = $db->query("SELECT INDEX_NAME,GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) cols FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".$tn."' GROUP BY INDEX_NAME");
+		$r = $db->query("SELECT INDEX_NAME,NON_UNIQUE,GROUP_CONCAT(CONCAT(LOWER(COLUMN_NAME),IF(SUB_PART IS NULL,'',CONCAT('(',SUB_PART,')'))) ORDER BY SEQ_IN_INDEX) cols FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".$tn."' GROUP BY INDEX_NAME,NON_UNIQUE");
 		if ($r) {
-			while ($i = $r->fetch_assoc()) $oldIdx[strtoupper($i['INDEX_NAME'])] = strtolower($i['cols']);
+			while ($i = $r->fetch_assoc()) {
+				$oldIdx[strtoupper($i['INDEX_NAME'])] = array(
+					'cols' => strtolower($i['cols']),
+					'unique' => intval($i['NON_UNIQUE']) === 0
+				);
+			}
 		}
 		foreach ($table['defs'] as $def) {
 			$idx = upd_parse_index($def);
 			if (!$idx) continue;
 			$idxKey = strtoupper($idx['name']);
-			$cols = '`'.implode('`,`', $idx['cols']).'`';
-			$newCols = strtolower(implode(',', $idx['cols']));
+			$cols = implode(',', $idx['raw_cols']);
+			$newCols = implode(',', $idx['raw_cols']);
+			$newCompareCols = strtolower(str_replace('`', '', $newCols));
+			$needsRebuild = isset($oldIdx[$idxKey]) && (
+				$oldIdx[$idxKey]['cols'] !== $newCompareCols
+				|| $idx['unique'] !== $oldIdx[$idxKey]['unique']
+			);
 			if (!isset($oldIdx[$idxKey])) {
 				if ($idx['name'] === 'PRIMARY') {
 					$clauses[] = 'ADD PRIMARY KEY ('.$cols.')';
@@ -620,18 +840,32 @@ function upd_apply_schema($sql)
 				}
 				$stats['idx_add']++;
 				$changed = true;
-			} elseif ($oldIdx[$idxKey] !== $newCols) {
-				$stats['skipped']++;
+			} elseif ($needsRebuild) {
+				if (!empty($idx['cols'])) {
+					if ($idx['name'] === 'PRIMARY') {
+						$clauses[] = 'DROP PRIMARY KEY';
+						$clauses[] = 'ADD PRIMARY KEY ('.$cols.')';
+					} else {
+						$clauses[] = 'DROP INDEX `'.$idx['name'].'`';
+						if ($idx['kind'] === 'FULLTEXT' || $idx['kind'] === 'SPATIAL') {
+							$clauses[] = 'ADD '.$idx['kind'].' KEY `'.$idx['name'].'` ('.$cols.')';
+						} else {
+							$clauses[] = 'ADD '.($idx['unique'] ? 'UNIQUE ' : '').'KEY `'.$idx['name'].'` ('.$cols.')';
+						}
+					}
+					$stats['idx_fix']++;
+					$changed = true;
+				}
 			}
 		}
 
 		/* 引擎与字符集 */
-		$needConvert = (stripos($existing[$tableName]['TABLE_COLLATION'], 'utf8mb4') !== 0);
-		$engineDiff = (strcasecmp($existing[$tableName]['ENGINE'], 'InnoDB') !== 0);
+		$needConvert = (strcasecmp((string)$existing[$tableName]['TABLE_COLLATION'], 'utf8mb4_unicode_ci') !== 0);
+		$engineDiff = (strcasecmp((string)$existing[$tableName]['ENGINE'], 'InnoDB') !== 0);
 		if ($needConvert || $engineDiff || !empty($clauses)) {
 			$clauses[] = $needConvert
-				? 'CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci'
-				: 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci';
+				? 'CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+				: 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci';
 		}
 
 		if (!empty($clauses)) {
@@ -849,12 +1083,6 @@ function upd_action_upgrade()
 		exit();
 	}
 	upd_emit('success', '数据库升级完成：新建表 '.$dbStats['created'].'，变更表 '.$dbStats['altered'].'，新增列 '.$dbStats['cols_add'].'，修改列 '.$dbStats['cols_mod'].'，新增索引 '.$dbStats['idx_add'].'，优化表 '.$dbStats['optimized']);
-	// 旧举报表主键更换、历史池/UID回填等操作无法由通用结构比对器完整处理。
-	require_once sea_ROOT . '/include/danmaku.php';
-	dm_ensure_schema();
-	require_once sea_ROOT . '/include/player_ads.php';
-	ads_ensure_schema();
-	upd_emit('success', '弹幕与播放器广告专用迁移检查完成');
 	if (!empty($dbStats['errors'])) {
 		foreach ($dbStats['errors'] as $e) upd_emit('error', $e);
 		upd_emit('error', '数据库升级存在错误，升级包已保留以便排查');
@@ -901,7 +1129,7 @@ if ($updAct === 'upgrade') { upd_action_upgrade(); }
 
 /* ================= 页面 ================= */
 $updLocal = upd_local_version();
-$updLocalTimeText = $updLocal['time'] > 0 ? date('Y-m-d H:i:s', $updLocal['time']) : '未知';
+$updLocalTimeText = $updLocal['time'] > 0 ? date('Y-m-d', $updLocal['time']) : '未知';
 $updCsrf = admin_csrf_token();
 $updUploadMaxText = ini_get('upload_max_filesize');
 $updMirrorUrls = upd_url_sources($updOfficialZip, $updMirrors);
@@ -926,9 +1154,8 @@ $updMirrorUrls = upd_url_sources($updOfficialZip, $updMirrors);
 .upd-tip-new{color:#d0021b;font-weight:bold;}
 .upd-spinner{display:inline-block;width:12px;height:12px;border:2px solid #c9d6e3;border-top-color:#1a73e8;border-radius:50%;margin-right:5px;vertical-align:-2px;animation:upd-spin .7s linear infinite;}
 @keyframes upd-spin{to{transform:rotate(360deg);}}
-#changelog{line-height:1.55;}
-#changelog li{color:#3f8f61;list-style:none;line-height:1.5;margin:1px 0;}
-#changelog li::before{content:'';display:inline-block;width:4px;height:4px;border-radius:50%;background:#8ec9a8;vertical-align:middle;margin-right:6px;position:relative;top:-1px;}
+#changelog{line-height:1.55;max-height:300px;overflow-y:auto;}
+#changelog li{color:#3f8f61;list-style:none;line-height:1.5;margin:1px 0;white-space:pre-wrap;}
 .upd-error{color:#c62828;}
 .upd-info{color:#555;}
 .upd-time{color:#aaa;margin-right:6px;}

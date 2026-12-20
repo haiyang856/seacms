@@ -2,7 +2,6 @@
 /**
  * 前台找回密码（三步：验证账号并发送验证码 → 校验验证码 → 设置新密码）
  */
-session_start();
 require_once(dirname(__DIR__) . '/include/common.php');
 require_once(sea_INC . '/main.class.php');
 require_once(sea_ROOT . '/include/messaging/config.php');
@@ -135,8 +134,8 @@ if ($step === 1) {
     }
 } elseif ($step === 3) {
     $token = trim(pwd_post('token'));
-    $pwd = (string)pwd_post('pwd');
-    $pwd2 = (string)pwd_post('pwd2');
+    $pwd = isset($_POST['pwd']) && is_string($_POST['pwd']) ? $_POST['pwd'] : '';
+    $pwd2 = isset($_POST['pwd2']) && is_string($_POST['pwd2']) ? $_POST['pwd2'] : '';
     $reset = isset($_SESSION['sea_pwdreset_token']) && is_array($_SESSION['sea_pwdreset_token']) ? $_SESSION['sea_pwdreset_token'] : null;
 
     if (!$reset || $token === '' || !hash_equals((string)$reset['token'], $token)) {

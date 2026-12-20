@@ -2,7 +2,7 @@
 if($scheckAC=="check"){
 	$front='front';
 	$hashstr=md5($cfg_dbpwd.$cfg_dbname.$cfg_dbuser.$front);
-	$svali = $_SESSION['sea_ckstr'];
+	$svali = isset($_SESSION['sea_ckstr']) ? $_SESSION['sea_ckstr'] : '';
 	$validate = empty($validate) ? '' : strtolower(trim($validate));
 	$acurl="?page=".$page."&searchtype=".$searchtype."&order=".$order."&tid=".$tid."&area=".$area."&year=".$year."&letter=".$letter."&yuyan=".$yuyan."&state=".$state."&money=".$money."&ver=".$ver."&jq=".$jq;
 	if($validate=='' || $validate != $svali)
@@ -18,7 +18,7 @@ if($scheckAC=="check"){
 }
 
 if($cfg_check_time=="" OR empty($cfg_check_time)){$cfg_check_time=300;}
-$scheck_time=time() - $_SESSION['scheck'];
+$scheck_time=time() - intval($_SESSION['scheck'] ?? 0);
 if($scheck_time>$cfg_check_time){
 	echo '
 	<head><title>系统安全验证</title>

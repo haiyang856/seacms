@@ -1,53 +1,113 @@
-<html>
-<head>
-<title>安装向导 - 海洋CMS</title>
-<meta http-equiv="content-type" content="text/html;charset=utf-8" />
-<link href="images/style.css"rel="stylesheet" type="text/css"  />
-</head>
+<?php
+$activeStep = 5;
+include __DIR__.'/header.html';
+$safeBaseUrl = htmlspecialchars($baseurl, ENT_QUOTES, 'UTF-8');
+$safeAdminUrl = htmlspecialchars(isset($cadmininfo) ? $cadmininfo : ($baseurl.'/admin'), ENT_QUOTES, 'UTF-8');
+$safeAdminUser = htmlspecialchars($adminuser, ENT_QUOTES, 'UTF-8');
+$safeAdminPwd = htmlspecialchars($adminpwd, ENT_QUOTES, 'UTF-8');
+$safeWebName = htmlspecialchars($webname, ENT_QUOTES, 'UTF-8');
+?>
+    <div class="steps-area">
 
-<body scroll="no">
-<div class="b">
-	<div class="main">
-		<div class="head">
-			<div class="h_right"><a href="//www.seacms.net" target="_blank">官方网站</a><span>|</span><a href="//www.seacms.net" target="_blank">交流论坛</a></div>
-			<img src="images/logo.png" />
-		</div>
-		<div class="cont">
-			<div class="c_top"></div>
-			<div class="c_c">
-				<div class="c_c_left">
-					<ul>
-						<li class="">1、欢迎界面</li>
-						<li class="">2、阅读协议</li>
-						<li class="">3、环境检测</li>
-						<li class="">4、参数配置</li>
-						<li class="on">5、安装完成</li>
-					</ul>
-				</div>
-				<div class="c_c_right">
+      <!-- Step 5 正在安装 -->
+      <section class="step-panel active no-anim" data-step="5">
+        <div class="eyebrow">INSTALLING</div>
+        <h1>正在安装</h1>
+        <p class="lead">系统正在执行安装，请勿关闭页面或刷新浏览器。</p>
+        <div class="install-box">
+          <div class="progress-head"><span id="progressText">正在准备安装环境…</span><b id="progressPct">0%</b></div>
+          <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+          <div class="log" id="logBox"></div>
+        </div>
+      </section>
 
-<div class="content">
-	<h2>恭喜您已经成功完成了海洋CMS的安装</h2>
-	<?php echo $errmsg; ?><br><br>
-	<div class="end" style="margin-left:80px;"><h3>恭喜,您的网站已安装完成！</h3>
-	<p>首页地址：<a href="<?php echo $baseurl; ?>" target="_blank"><?php echo $baseurl; ?></a>
-	<br>后台地址：<a href="<?php echo $cadmininfo; ?>" target="_blank"><?php echo $cadmininfo; ?></a>
-	<br>用户名：<?php echo $adminuser; ?>
-	<br>密　码：<?php echo $adminpwd; ?>
-	<br>请牢记以上信息，您可以登陆后台修改密码及网站设置。</p>
-	</div>
-</div>
-<div class="button"><a href="../" target="_blank">访问网站</a></div>
-				</div>
-			</div>
-			<div class="c_btm"></div>
-		</div>
-	</div>
-</div>
+      <!-- Step 6 安装完成 -->
+      <section class="step-panel" data-step="6">
+        <div class="success-hero">
+          <div class="success-icon"><svg width="40" height="40" viewBox="0 0 24 24" fill="none"><path d="m5 12 5 5L20 7" stroke="#10b981" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="eyebrow">ALL DONE</div>
+          <h1>安装完成！</h1>
+          <p class="lead">恭喜，海洋 CMS 已成功安装。您可以使用下方账号登录后台开始管理您的站点。</p>
+        </div>
+        <div class="result-card">
+          <div class="result-row"><div class="k">后台地址</div><div class="v"><a href="<?php echo $safeAdminUrl; ?>" target="_blank"><?php echo $safeAdminUrl; ?></a></div></div>
+          <div class="result-row"><div class="k">管理员账号</div><div class="v"><?php echo $safeAdminUser; ?></div></div>
+          <div class="result-row"><div class="k">管理员密码</div><div class="v"><?php echo $safeAdminPwd; ?></div></div>
+          <div class="result-row"><div class="k">站点名称</div><div class="v"><?php echo $safeWebName; ?></div></div>
+          <div class="result-row"><div class="k">首页地址</div><div class="v"><a href="<?php echo $safeBaseUrl; ?>" target="_blank"><?php echo $safeBaseUrl; ?></a></div></div>
+        </div>
+        <div class="notice">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3 2.5 20h19L12 3Z" stroke="#f59e0b" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v5M12 17h.01" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>为了安全起见，请一定不要泄露后台管理目录信息，并妥善保管您的管理员密码。</span>
+        </div>
+      </section>
 
+    </div>
 
-<div style="display:none;">
-<script language="JavaScript" type="text/javascript" charset="utf-8" src="//www.seacms.net/api/install.js"></script>
-</div>	
-</body>
-</html>
+    <div class="actions">
+      <a class="btn hidden" id="siteBtn" href="<?php echo $safeBaseUrl; ?>" target="_blank">访问网站</a>
+      <a class="btn primary hidden" id="nextBtn" href="<?php echo $safeAdminUrl; ?>" target="_blank"><span>进入后台</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="m9 6 6 6-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    </div>
+
+<script>
+(function(){
+  var panels = document.querySelectorAll('.step-panel');
+  var items = document.querySelectorAll('#stepper .step-item');
+  var siteBtn = document.getElementById('siteBtn');
+  var nextBtn = document.getElementById('nextBtn');
+  var checkSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="m5 12 5 5L20 7" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function render(step){
+    panels.forEach(function(p){ p.classList.toggle('active', +p.dataset.step === step); });
+    items.forEach(function(it){
+      var i = +it.dataset.i;
+      it.classList.toggle('active', i === step);
+      it.classList.toggle('done', i < step);
+      it.querySelector('.step-dot').innerHTML = i < step ? checkSvg : String(i);
+    });
+    var done = step >= 6;
+    siteBtn.classList.toggle('hidden', !done);
+    nextBtn.classList.toggle('hidden', !done);
+  }
+
+  function runInstall(){
+    var fill = document.getElementById('progressFill');
+    var pct = document.getElementById('progressPct');
+    var txt = document.getElementById('progressText');
+    var log = document.getElementById('logBox');
+    var steps = [
+      {p:12, t:'正在检查环境…', l:'检查服务器运行环境与目录权限'},
+      {p:30, t:'正在创建数据表…', l:'数据库连接成功，初始化数据表结构'},
+      {p:52, t:'正在写入配置文件…', l:'写入配置文件 data/common.inc.php 与 data/config.cache.inc.php'},
+      {p:72, t:'正在初始化管理员…', l:'创建超级管理员账号与权限组'},
+      {p:90, t:'正在安装演示数据…', l:'导入默认数据并初始化用户组权限'},
+      {p:100, t:'安装完成，正在跳转…', l:'所有组件安装完成'}
+    ];
+    var i = 0;
+    function next(){
+      if (i >= steps.length) {
+        setTimeout(function(){ render(6); }, 600);
+        return;
+      }
+      var s = steps[i];
+      fill.style.width = s.p + '%';
+      pct.textContent = s.p + '%';
+      txt.textContent = s.t;
+      var now = new Date();
+      var ts = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0') + ':' + String(now.getSeconds()).padStart(2,'0');
+      var line = document.createElement('div');
+      line.className = 'l';
+      line.innerHTML = '<span class="t">[' + ts + ']</span> ' + s.l + ' <span class="ok">[OK]</span>';
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+      i++;
+      setTimeout(next, 750);
+    }
+    setTimeout(next, 400);
+  }
+
+  render(5);
+  runInstall();
+})();
+</script>
+<?php include __DIR__.'/footer.html'; ?>

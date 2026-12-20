@@ -17,24 +17,35 @@ if(empty($p))
 {$p=1;}
 $btb=explode(",",$b_table);
 $tbcount=count($btb);
-//×îºóÒ»¸öÎÄ¼ş
+//å…¼å®¹æ—§å¤‡ä»½ config.php ä¸­åˆ†å·æ•°ä¸º 0 çš„æƒ…å†µï¼ŒæŒ‰å®é™…åˆ†å·æ–‡ä»¶æ•°ç»§ç»­è¿˜åŸ
+$curtable=$btb[$t];
+if(!isset($tb[$curtable]) || intval($tb[$curtable])<=0)
+{
+	$dataPath=isset($_SERVER['SCRIPT_FILENAME']) ? dirname($_SERVER['SCRIPT_FILENAME']) : '';
+	if($dataPath!=='')
+	{
+		$fnum=Ebak_GetTableFileNum($curtable,$dataPath);
+		if($fnum>0) $tb[$curtable]=$fnum;
+	}
+}
+//æœ€åä¸€ä¸ªæ–‡ä»¶
 if($p>=$tb[$btb[$t]])
 {
 	$t++;
-	//»Ö¸´Íê±Ï
+	//æ¢å¤å®Œæ¯•
 	if($t>=$tbcount)
 	{
 		echo"<script>alert('".$fun_r['ReDataSuccess']."\\n\\n".$fun_r['TotalUseTime'].ToChangeUseTime($stime)."');self.location.href='../../ReData.php';</script>";
 		exit();
 	}
 	$nfile=$btb[$t]."_1.php";
-	//½øÈëÏÂÒ»¸ö±í
+	//è¿›å…¥ä¸‹ä¸€ä¸ªè¡¨
 	//echo $fun_r['OneTableReSuccOne'].$btb[$t].$fun_r['OneTableReSuccTwo']."<script>self.location.href='$nfile?t=$t&p=0&mydbname=$mydbname&mypath=$mypath&stime=$stime';</script>";
 
 	echo"<meta http-equiv=\"refresh\" content=\"".$waitbaktime.";url=$nfile?t=$t&p=0&mydbname=$mydbname&mypath=$mypath&stime=$stime&waitbaktime=$waitbaktime\">".$fun_r['OneTableReSuccOne'].$btb[$t-1].$fun_r['OneTableReSuccTwo'];
 	exit();
 }
-//½øÈëÏÂÒ»¸öÎÄ¼ş
+//è¿›å…¥ä¸‹ä¸€ä¸ªæ–‡ä»¶
 $p++;
 $nfile=$btb[$t]."_".$p.".php";
 //echo $fun_r['ReOneDataSuccess'].Ebak_EchoReDataSt($btb[$t],$tbcount,$t,$tb[$btb[$t]],$p)."<script>self.location.href='$nfile?t=$t&p=$p&mydbname=$mydbname&mypath=$mypath&stime=$stime';</script>";

@@ -1,11 +1,4 @@
 <?php
-ini_set('session.cookie_httponly','1');
-$__memIsHttps = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off')
-	|| (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
-	|| (!empty($_SERVER['REQUEST_SCHEME']) && strtolower($_SERVER['REQUEST_SCHEME']) === 'https')
-	|| (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'])[0])) === 'https');
-ini_set('session.cookie_secure', $__memIsHttps ? '1' : '0');
-session_start();
 require_once(dirname(__DIR__)."/include/common.php");
 //前置跳转start
 $cs=$_SERVER["REQUEST_URI"];
@@ -28,27 +21,29 @@ if(isset($dopost) && $dopost=='login')
 {
 	if($cfg_feedback_ck=='1')
 	{
-		$validate = empty($validate) ? '' : strtolower(trim($validate));
-		if($validate=='' || $validate != $svali)
+		$validate = (isset($validate) && is_string($validate)) ? strtolower(trim($validate)) : '';
+		$vdOk = $validate !== '' && is_scalar($svali) && (string)$svali !== '' && hash_equals(strtolower((string)$svali), $validate);
+		ResetVdValue();
+		if(!$vdOk)
 		{
-			ResetVdValue();
 			ShowMsg('验证码不正确!','-1');
 			exit();
 		}
 	}
-	if(!isset($userid) || $userid==='')
+	if(!isset($userid) || !is_string($userid) || $userid==='')
 	{
 		ShowMsg('请输入用户名!','-1');
 		exit();
 	}
-	if(!isset($pwd) || $pwd==='')
+	if(!isset($pwd) || !is_string($pwd) || $pwd==='')
 	{
 		ShowMsg('请输入密码!','-1');
 		exit();
 	}
-	//登录失败频率限制：5次失败锁定15分钟
-	$fails = $_SESSION['member_login_fail'] ?? array('n'=>0,'t'=>0);
-	if($fails['n'] >= 5 && time() - $fails['t'] < 900)
+	//登录失败频率限制：服务端维度 5 次失败锁定 15 分钟
+	$loginNameRaw = isset($_POST['userid']) && is_string($_POST['userid']) ? $_POST['userid'] : (string)$userid;
+	$failKey = sea_login_fail_key($loginNameRaw);
+	if(sea_login_fail_locked($failKey,5,900))
 	{
 		ShowMsg('尝试次数过多，请15分钟后再试','login.php',0,5000);
 		exit();
@@ -61,25 +56,27 @@ $userid = addslashes(cn_substr($userid,60));
 $member_to=$cfg_member_to;
 if($member_to=="" || $member_to=='member.php'){$member_to='index.php';}
 
-$pwdRaw = (string)$pwd;
-$pwdLegacy = substr(md5($pwdRaw),5,20);
+$pwdRaw = isset($_POST['pwd']) && is_string($_POST['pwd']) ? $_POST['pwd'] : (string)$pwd;
 $row1=$dsql->GetOne("select * from sea_member where state=1 and username='$userid'");
 $storedPwd = is_array($row1) ? (string)$row1['password'] : '';
-$pwdOk = (strlen($storedPwd)===20 && hash_equals($storedPwd,$pwdLegacy)) || (strlen($storedPwd)>20 && password_verify($pwdRaw,$storedPwd));
+$needsRehash = false;
+$pwdOk = is_array($row1) && sea_password_check($pwdRaw, $storedPwd, $needsRehash);
 if(is_array($row1) AND $row1['username']==$userid AND $pwdOk)
 		{
-					//旧截断MD5哈希透明升级为password_hash
-					if(strlen($storedPwd)===20){
+					//旧截断MD5或旧加斜杠哈希透明升级为 password_hash
+					if($needsRehash){
 						$newHash = addslashes(password_hash($pwdRaw, PASSWORD_DEFAULT));
 						$dsql->ExecuteNoneQuery("UPDATE sea_member SET password='$newHash' WHERE id=".intval($row1['id']));
 					}
+					sea_login_fail_clear($failKey);
 					unset($_SESSION['member_login_fail']);
 					session_regenerate_id(true);
 					$_SESSION['sea_user_id'] = $row1['id'];
 					$uid=$row1['id'];
 					$_SESSION['sea_user_name'] = $row1['username'];
-					$lifeTime = 2592000;
-					setcookie(session_name(), session_id(), time() + $lifeTime, "/", "", $__memIsHttps, true);
+					sea_member_auth_revoke(false);
+					sea_member_auth_issue($uid);
+					sea_member_session_persist_cookie();
 					if($row1['vipendtime']<time()){
 						$_SESSION['sea_user_group'] = 2;
 						$dsql->ExecuteNoneQuery("update `sea_member` set gid=2 where id=$uid");
@@ -102,8 +99,7 @@ if(is_array($row1) AND $row1['username']==$userid AND $pwdOk)
 		}
 		else
 		{
-			$fails = $_SESSION['member_login_fail'] ?? array('n'=>0,'t'=>0);
-			$_SESSION['member_login_fail'] = array('n'=>$fails['n']+1,'t'=>time());
+			sea_login_fail_add($failKey,900);
 			ShowMsg("密码错误或账户已被禁用","login.php",0,3000);
 			exit();
 		}

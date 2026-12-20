@@ -56,13 +56,6 @@ function dist_withdraw_apply($uid, $amountCents, $channel = 'manual', $accountIn
         return array('ok' => false, 'message' => '可提现余额不足');
     }
     $dailyLimit = intval(dist_cfg('withdraw_daily_limit', 3));
-    if ($dailyLimit > 0) {
-        $dayStart = strtotime(date('Y-m-d') . ' 00:00:00');
-        $row = $dsql->GetOne("SELECT COUNT(*) AS dd FROM sea_dist_withdraw WHERE uid={$uid} AND create_time>={$dayStart} AND status NOT IN (4,6)");
-        if (is_array($row) && intval($row['dd']) >= $dailyLimit) {
-            return array('ok' => false, 'message' => '今日提现申请次数已达上限');
-        }
-    }
     $feeRate = floatval(dist_cfg('withdraw_fee', 0));
     $feeCents = $feeRate > 0 ? intval(round($amountCents * $feeRate)) : 0;
     if ($feeCents >= $amountCents) {
@@ -79,18 +72,46 @@ function dist_withdraw_apply($uid, $amountCents, $channel = 'manual', $accountIn
     $ip = addslashes(dist_client_ip());
     $now = time();
 
-    $inTx = dist_tx_begin();
-    if (!dist_account_freeze($uid, $amountCents)) {
-        dist_tx_rollback($inTx);
-        return array('ok' => false, 'message' => '可提现余额不足或账户状态已变更');
-    }
-    $sql = "INSERT INTO sea_dist_withdraw (withdraw_no,uid,amount,fee,real_amount,channel,account_info,status,audit_admin,audit_time,audit_remark,pay_admin,pay_time,pay_trade_no,voucher,ip,create_time,update_time)
-        VALUES ('{$noEsc}',{$uid},{$amountStr},{$feeStr},{$realStr},'{$channelEsc}','{$accountEsc}',0,'',0,'','',0,'','','{$ip}',{$now},{$now})";
-    if (!$dsql->ExecuteNoneQuery($sql)) {
-        dist_tx_rollback($inTx);
+    $inTx = false;
+    try {
+        $inTx = dist_tx_begin();
+        // Serialize same-member applications before COUNT(*), closing the
+        // check-then-insert race on the daily withdrawal limit.
+        sea_db_get_one('SELECT uid FROM sea_dist_account WHERE uid=? FOR UPDATE', 'i', [$uid]);
+        if ($dailyLimit > 0) {
+            $dayStart = strtotime(date('Y-m-d') . ' 00:00:00');
+            $daily = sea_db_get_one(
+                'SELECT COUNT(*) AS dd FROM sea_dist_withdraw WHERE uid=? AND create_time>=? AND status NOT IN (4,6)',
+                'ii', [$uid, $dayStart]
+            );
+            if (is_array($daily) && intval($daily['dd']) >= $dailyLimit) {
+                throw new RuntimeException('daily_limit');
+            }
+        }
+        if (!dist_account_freeze($uid, $amountCents)) {
+            throw new RuntimeException('insufficient_available');
+        }
+        $sql = "INSERT INTO sea_dist_withdraw (withdraw_no,uid,amount,fee,real_amount,channel,account_info,status,audit_admin,audit_time,audit_remark,pay_admin,pay_time,pay_trade_no,voucher,ip,create_time,update_time)
+            VALUES ('{$noEsc}',{$uid},{$amountStr},{$feeStr},{$realStr},'{$channelEsc}','{$accountEsc}',0,'',0,'','',0,'','','{$ip}',{$now},{$now})";
+        if (!$dsql->ExecuteNoneQuery($sql)) {
+            throw new RuntimeException('withdraw_insert_failed');
+        }
+        $newId = intval($dsql->GetLastID());
+        dist_tx_commit($inTx);
+    } catch (Throwable $e) {
+        if ($inTx) dist_tx_rollback($inTx);
+        if ($e->getMessage() === 'daily_limit') {
+            return array('ok' => false, 'message' => '今日提现申请次数已达上限');
+        }
+        if ($e->getMessage() === 'insufficient_available') {
+            return array('ok' => false, 'message' => '可提现余额不足或账户状态已变更');
+        }
+        error_log('[DIST WITHDRAW] uid=' . $uid . ' err=' . intval($e->getCode()));
         return array('ok' => false, 'message' => '提现单创建失败，请稍后再试');
     }
-    dist_tx_commit($inTx);
+    if ($newId > 0 && function_exists('meili_sync_dist_withdraw')) {
+        meili_sync_dist_withdraw($newId, 'upsert');
+    }
     dist_log($uid, 'withdraw_audit', 'withdraw', $withdrawNo, null, array('amount' => $amountStr, 'status' => 0), 1, $uid, '提交提现申请');
     return array('ok' => true, 'message' => '提现申请已提交，等待审核', 'withdraw_no' => $withdrawNo);
 }
@@ -141,14 +162,13 @@ function dist_withdraw_move_funds($uid, $cents, $status, $target)
                 return false;
             }
             if (!dist_account_finish_withdraw($uid, $cents)) {
-                dist_account_unfreeze($uid, $cents);
                 return false;
             }
         } elseif (!dist_account_finish_withdraw($uid, $cents)) {
             return false;
         }
-        dist_commission_mark_paid($uid, $cents);
-        return true;
+        $marked = dist_commission_mark_paid($uid, $cents);
+        return is_array($marked) && !empty($marked['ok']);
     }
     // 目标为冻结中
     if ($position === 'withdrawn') {
@@ -194,6 +214,10 @@ function dist_withdraw_audit($id, $approve, $admin = '', $remark = '')
     $remarkEsc = addslashes(substr((string)$remark, 0, 255));
     $inTx = dist_tx_begin();
     $aff = intval($dsql->ExecuteNoneQuery2("UPDATE sea_dist_withdraw SET status={$newStatus},audit_admin='{$adminEsc}',audit_time={$now},audit_remark='{$remarkEsc}',update_time={$now} WHERE id={$id} AND status={$status}"));
+    if ($aff < 0) {
+        dist_tx_rollback($inTx);
+        return array('ok' => false, 'message' => '审核失败，请稍后重试');
+    }
     if ($aff !== 1 && !dist_withdraw_status_unchanged($id, $status)) {
         dist_tx_rollback($inTx);
         return array('ok' => false, 'message' => '状态已变更，请刷新');
@@ -203,6 +227,9 @@ function dist_withdraw_audit($id, $approve, $admin = '', $remark = '')
         return array('ok' => false, 'message' => '审核失败：可提现余额不足或资金处理异常');
     }
     dist_tx_commit($inTx);
+    if (function_exists('meili_sync_dist_withdraw')) {
+        meili_sync_dist_withdraw($id, 'upsert');
+    }
     $logMsg = '审核驳回';
     if ($approve) {
         $logMsg = $status === 3 ? '已打款复核通过' : '审核通过';
@@ -234,6 +261,10 @@ function dist_withdraw_pay($id, $admin = '', $tradeNo = '', $voucher = '')
     $voucherEsc = addslashes(substr((string)$voucher, 0, 255));
     $inTx = dist_tx_begin();
     $aff = intval($dsql->ExecuteNoneQuery2("UPDATE sea_dist_withdraw SET status=3,pay_admin='{$adminEsc}',pay_time={$now},pay_trade_no='{$tradeEsc}',voucher='{$voucherEsc}',update_time={$now} WHERE id={$id} AND status={$status}"));
+    if ($aff < 0) {
+        dist_tx_rollback($inTx);
+        return array('ok' => false, 'message' => '打款处理失败，请稍后重试');
+    }
     if ($aff !== 1 && !dist_withdraw_status_unchanged($id, $status)) {
         dist_tx_rollback($inTx);
         return array('ok' => false, 'message' => '状态已变更，请刷新');
@@ -243,6 +274,9 @@ function dist_withdraw_pay($id, $admin = '', $tradeNo = '', $voucher = '')
         return array('ok' => false, 'message' => '打款失败：可提现余额不足或资金处理异常');
     }
     dist_tx_commit($inTx);
+    if (function_exists('meili_sync_dist_withdraw')) {
+        meili_sync_dist_withdraw($id, 'upsert');
+    }
     dist_log($uid, 'withdraw_audit', 'withdraw', (string)$row['withdraw_no'], array('status' => $status), array('status' => 3), 2, 0, '确认打款');
     return array('ok' => true, 'message' => '已标记为已打款');
 }
@@ -273,6 +307,10 @@ function dist_withdraw_cancel($id, $uid = 0, $admin = '')
     $now = time();
     $inTx = dist_tx_begin();
     $aff = intval($dsql->ExecuteNoneQuery2("UPDATE sea_dist_withdraw SET status=6,update_time={$now} WHERE id={$id} AND status={$status}"));
+    if ($aff < 0) {
+        dist_tx_rollback($inTx);
+        return array('ok' => false, 'message' => '撤销失败，请稍后重试');
+    }
     if ($aff !== 1 && !dist_withdraw_status_unchanged($id, $status)) {
         dist_tx_rollback($inTx);
         return array('ok' => false, 'message' => '撤销失败，请刷新后重试');
@@ -282,6 +320,9 @@ function dist_withdraw_cancel($id, $uid = 0, $admin = '')
         return array('ok' => false, 'message' => '撤销失败：资金处理异常');
     }
     dist_tx_commit($inTx);
+    if (function_exists('meili_sync_dist_withdraw')) {
+        meili_sync_dist_withdraw($id, 'upsert');
+    }
     dist_log($owner, 'withdraw_audit', 'withdraw', (string)$row['withdraw_no'], array('status' => $status), array('status' => 6), $isAdmin ? 2 : 1, 0, '撤销提现');
     return array('ok' => true, 'message' => '提现申请已撤销');
 }
@@ -304,6 +345,10 @@ function dist_withdraw_fail($id, $admin = '', $remark = '')
     $remarkEsc = addslashes(substr((string)$remark, 0, 255));
     $inTx = dist_tx_begin();
     $aff = intval($dsql->ExecuteNoneQuery2("UPDATE sea_dist_withdraw SET status=5,audit_remark='{$remarkEsc}',update_time={$now} WHERE id={$id} AND status={$status}"));
+    if ($aff < 0) {
+        dist_tx_rollback($inTx);
+        return array('ok' => false, 'message' => '操作失败，请稍后重试');
+    }
     if ($aff !== 1 && !dist_withdraw_status_unchanged($id, $status)) {
         dist_tx_rollback($inTx);
         return array('ok' => false, 'message' => '操作失败，请刷新后重试');
@@ -313,6 +358,9 @@ function dist_withdraw_fail($id, $admin = '', $remark = '')
         return array('ok' => false, 'message' => '操作失败：资金处理异常');
     }
     dist_tx_commit($inTx);
+    if (function_exists('meili_sync_dist_withdraw')) {
+        meili_sync_dist_withdraw($id, 'upsert');
+    }
     dist_log($uid, 'withdraw_audit', 'withdraw', (string)$row['withdraw_no'], array('status' => $status), array('status' => 5), 2, 0, '打款失败：' . $remark);
     return array('ok' => true, 'message' => '已标记打款失败，金额已退回');
 }

@@ -5,7 +5,7 @@ let renderedPath = ''
 let restoreSequence = 0
 
 const HEADER_CLEARANCE = 16
-const FOCUS_SELECTOR = 'a[href], button, input, select, [tabindex="0"]'
+const FOCUS_SELECTOR = 'a[href], button, input, textarea, select, [tabindex="0"]'
 
 export function setPendingFocus(key) {
   pendingKey = key || ''
@@ -72,7 +72,8 @@ function scrollIntoContainer(element) {
         else if (rect.right > box.right - pad) left = rect.right - box.right + pad
       }
       if (top || left) node.scrollBy({ top, left, behavior: reduceMotion() ? 'auto' : 'smooth' })
-      return
+      // 抽屉自身就是滚动容器时，不再继续滚动背后的页面。
+      if (node.closest?.('.tv-comment-drawer, .tv-danmaku-drawer, .tv-comment-report, .modal')) return
     }
     node = node.parentElement
   }
@@ -98,15 +99,20 @@ export function revealFocusedElement(element, smooth = false) {
   }
 }
 
+export function setWindowScrollY(y) {
+  const root = document.documentElement
+  const previousBehavior = root.style.scrollBehavior
+  root.style.scrollBehavior = 'auto'
+  window.scrollTo(0, Math.max(0, Number(y) || 0))
+  root.style.scrollBehavior = previousBehavior
+}
+
 export function focusByKey(key) {
   if (!key) return false
   const escaped = window.CSS?.escape ? CSS.escape(key) : String(key).replace(/["\\]/g, '\\$&')
   const target = document.querySelector(`[data-focus-key="${escaped}"]`)
   if (!target || target.disabled || target.closest('[hidden]')) return false
-  const style = getComputedStyle(target)
-  if (style.display === 'none' || style.visibility === 'hidden') return false
-  const rect = target.getBoundingClientRect()
-  if (rect.width < 2 || rect.height < 2) return false
+  if (!isVisible(target)) return false
   const scrollX = window.scrollX
   const scrollY = window.scrollY
   target.focus({ preventScroll: true })
@@ -115,7 +121,7 @@ export function focusByKey(key) {
   return true
 }
 
-export function restorePageFocus(path, fallback, preferFallback = false) {
+export function restorePageFocus(path, fallback, preferFallback = false, savedScrollY = null) {
   if (document.querySelector('.modal-backdrop')) return
   const requestedKey = pendingKey
   pendingKey = ''
@@ -124,7 +130,7 @@ export function restorePageFocus(path, fallback, preferFallback = false) {
   currentPath = path
   const sequence = ++restoreSequence
   const key = requestedKey || (preferFallback ? fallback : (memory.get(path) || fallback))
-  const desiredScrollY = window.scrollY
+  const desiredScrollY = Number.isFinite(Number(savedScrollY)) ? Number(savedScrollY) : window.scrollY
   let attempt = 0
   const tryFocus = () => {
     if (sequence !== restoreSequence || currentPath !== path || document.querySelector('.modal-backdrop')) return
@@ -133,7 +139,14 @@ export function restorePageFocus(path, fallback, preferFallback = false) {
     // 同一路径的筛选重渲染保留用户焦点；新页面或明确指定的导航焦点必须接管。
     if (!pathChanged && !requestedKey && !preferFallback && activeInMain) return
     if (focusByKey(key)) {
-      requestAnimationFrame(() => { if (window.scrollY !== desiredScrollY) window.scrollTo(0, desiredScrollY) })
+      requestAnimationFrame(() => { if (window.scrollY !== desiredScrollY) setWindowScrollY(desiredScrollY) })
+      return
+    }
+    // 返回列表时页面可能仍在入场动画、懒加载或恢复分页。先等待记忆中的目标卡片，
+    // 不能因首帧 isVisible=false 就立刻把焦点降级到顶部筛选。
+    attempt += 1
+    if (attempt < 40) {
+      window.setTimeout(tryFocus, attempt < 5 ? 60 : 160)
       return
     }
     const main = document.querySelector('#view')
@@ -143,11 +156,8 @@ export function restorePageFocus(path, fallback, preferFallback = false) {
       const scrollY = window.scrollY
       first.focus({ preventScroll: true })
       if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY)
-      requestAnimationFrame(() => { if (window.scrollY !== desiredScrollY) window.scrollTo(0, desiredScrollY) })
-      return
+      requestAnimationFrame(() => { if (window.scrollY !== desiredScrollY) setWindowScrollY(desiredScrollY) })
     }
-    attempt += 1
-    if (attempt < 40) window.setTimeout(tryFocus, attempt < 3 ? 60 : 200)
   }
   requestAnimationFrame(tryFocus)
 }
@@ -168,6 +178,11 @@ export function isVisible(element) {
   while (node && node.nodeType === 1) {
     const style = getComputedStyle(node)
     if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0 || style.pointerEvents === 'none') return false
+    // 隐藏的播放器控制栏仍保留 DOM 尺寸和 pointer-events，必须显式排除。
+    if (node.classList?.contains('player-shell') && node.classList.contains('is-idle')) {
+      if (element.closest?.('.player-top, .player-bottom')) return false
+    }
+    if (node.hasAttribute?.('inert')) return false
     node = node.parentElement
   }
   const rect = element.getBoundingClientRect()
@@ -207,15 +222,16 @@ function wrapInGrid(active, direction, candidates) {
   return direction === 'right' ? targetRow.items[0].item : targetRow.items[targetRow.items.length - 1].item
 }
 
-export function moveFocus(direction) {
-  const modal = document.querySelector('.modal-backdrop')
-  const root = modal || document
+export function moveFocus(direction, scopeRoot = null) {
+  const modals = Array.from(document.querySelectorAll('.modal-backdrop'))
+  const modal = modals[modals.length - 1]
+  const root = scopeRoot || modal || document
   const candidates = focusableList(root)
   if (!candidates.length) return
   const active = document.activeElement
-  if (!active || !active.matches(FOCUS_SELECTOR) || !isVisible(active)) {
-    // 焦点丢失时优先回到当前页面内容区，避免跳回顶部导航。
-    const scope = modal || document.querySelector('#view') || document
+  if (!active || !active.matches(FOCUS_SELECTOR) || !root.contains(active) || !isVisible(active)) {
+    // 焦点丢失时优先回到当前弹层或页面内容区，避免跳到背景。
+    const scope = root === document ? (modal || document.querySelector('#view') || document) : root
     const first = (scope === document ? candidates : focusableList(scope))[0] || candidates[0]
     first.focus({ preventScroll: true })
     revealFocusedElement(first)
@@ -257,9 +273,10 @@ export function moveFocus(direction) {
       cross = Math.abs(center.x - fromCenter.x)
       overlapRatio = horizontalOverlap(from, rect) / Math.max(1, Math.min(from.width, rect.width))
     }
-    // 同列/同行（有重叠）时几乎只按主轴距离排序，避免网格里斜跳；
+    // 同列/同行（有重叠）时优先按主轴距离排序，横向偏移只作轻微修正；
+    // 整行元素与行内小按钮的横向中心差很大，权重过高会让相邻行被更远的整行抢走。
     // 无重叠时加大横向偏移惩罚，优先保持视线方向。
-    const crossWeight = overlapRatio >= 0.35 ? 0.5 : 3.2
+    const crossWeight = overlapRatio >= 0.35 ? 0.25 : 3.2
     const score = main + cross * crossWeight
     if (score < bestScore) { bestScore = score; best = candidate }
   })

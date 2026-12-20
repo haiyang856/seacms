@@ -23,15 +23,56 @@ function echoIndex()
 	$templatePath="/templets/".$GLOBALS['cfg_df_style']."/".$GLOBALS['cfg_df_html']."/index.html";
 	if($GLOBALS['cfg_mskin']!=0 AND $GLOBALS['cfg_mskin']!=3 AND $GLOBALS['cfg_mskin']!=4  AND $GLOBALS['isMobile']==1)
 	{$templatePath="/templets/".$GLOBALS['cfg_df_mstyle']."/".$GLOBALS['cfg_df_html']."/index.html";}
-	if($cfg_iscache){
-		if(chkFileCache($cacheName)){
-			$indexStr = getFileCache($cacheName);
-		}else{
-			$indexStr = parseIndexPart($templatePath);
-			setFileCache($cacheName,$indexStr);
+	$siteIndexChannelAllowed = function_exists('meili_cache_channel_allowed') ? meili_cache_channel_allowed('site_index') : true;
+	$redisListActive = $siteIndexChannelAllowed && function_exists('redis_opt_active') && redis_opt_active('list_cache_enabled');
+	$indexStr = '';
+	$redisCacheHit = false;
+	$redisKey = '';
+	$listTtl = 300;
+	if ($redisListActive) {
+		$listTtl = function_exists('redis_opt_list_ttl') ? redis_opt_list_ttl() : 300;
+		$videosVersion = function_exists('redis_opt_version') ? redis_opt_version('videos') : '1';
+		$newsVersion = function_exists('redis_opt_version') ? redis_opt_version('news') : '1';
+		$tplMtime = @filemtime(sea_ROOT.$templatePath);
+		$sig = serialize(array(
+			'mskin' => isset($GLOBALS['cfg_mskin']) ? $GLOBALS['cfg_mskin'] : '',
+			'mobile' => isset($GLOBALS['isMobile']) ? $GLOBALS['isMobile'] : '',
+			'style' => isset($GLOBALS['cfg_df_style']) ? $GLOBALS['cfg_df_style'] : '',
+			'html' => isset($GLOBALS['cfg_df_html']) ? $GLOBALS['cfg_df_html'] : '',
+			'basehost' => isset($GLOBALS['cfg_basehost']) ? $GLOBALS['cfg_basehost'] : '',
+			'webname' => isset($GLOBALS['cfg_webname']) ? $GLOBALS['cfg_webname'] : '',
+			'cmspath' => isset($GLOBALS['cfg_cmspath']) ? $GLOBALS['cfg_cmspath'] : '',
+			'runmode' => isset($GLOBALS['cfg_runmode']) ? $GLOBALS['cfg_runmode'] : '',
+			'publisharea_mtime' => @filemtime(sea_DATA . '/admin/publisharea.txt') ?: 0,
+			'publishyear_mtime' => @filemtime(sea_DATA . '/admin/publishyear.txt') ?: 0,
+			'tpl' => (string)$templatePath,
+			'tplmtime' => $tplMtime === false ? 0 : intval($tplMtime),
+			'videos_ver' => (string)$videosVersion,
+			'news_ver' => (string)$newsVersion,
+		));
+		$redisKey = 'index:home:v' . $videosVersion . '.n' . $newsVersion . ':' . md5($sig);
+		$cached = function_exists('redis_opt_cache_get') ? redis_opt_cache_get($redisKey, $redisCacheFound) : null;
+		if (!empty($redisCacheFound) && is_string($cached) && $cached !== '') {
+			$indexStr = $cached;
+			$redisCacheHit = true;
 		}
-	}else{
-			$indexStr = parseIndexPart($templatePath);
+	}
+	if (!$redisCacheHit) {
+		if($cfg_iscache){
+			if(chkFileCache($cacheName)){
+				$indexStr = getFileCache($cacheName);
+			}else{
+				$indexStr = parseIndexPart($templatePath);
+				setFileCache($cacheName,$indexStr);
+			}
+		}else{
+				$indexStr = parseIndexPart($templatePath);
+		}
+		if ($redisListActive && $redisKey !== '' && strlen($indexStr) <= 524288) {
+			if (function_exists('redis_opt_cache_set')) {
+				redis_opt_cache_set($redisKey, $indexStr, $listTtl);
+			}
+		}
 	}
 	$indexStr=str_replace("{seacms:member}",front_member(),$indexStr);
 	echo str_replace("{seacms:runinfo}",getRunTime($t1),$indexStr) ;

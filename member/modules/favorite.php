@@ -65,7 +65,7 @@ while ($item = $dsql->GetArray('member_favorite')) {
         'state' => member_e($video['v_state']),
         'note' => member_e($video['v_note']),
         'time' => MyDate('', $item['kptime']),
-        'delurl' => member_url('cancelfav', 'id=' . intval($item['id']))
+        'delurl' => member_url('cancelfav', 'id=' . intval($item['id']) . '&csrf_token=' . urlencode(member_csrf_token()))
     );
 }
 $memberTpl->setLoop('favorite', $rows);

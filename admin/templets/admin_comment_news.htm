@@ -2,15 +2,113 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head><meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-<link  href="img/style.css" rel="stylesheet" type="text/css" />
-<title>影片管理</title>
+<link  href="img/style.css?v=20261213b" rel="stylesheet" type="text/css" />
+<title>新闻评论管理</title>
 <script src="js/jquery.js"></script>
 <script src="js/layer.js"></script>
-<link href="img/style.css" rel="stylesheet" type="text/css" />
 <script src="js/common.js" type="text/javascript"></script>
 <script src="js/main.js" type="text/javascript"></script>
 <script>
-//全屏弹出层
+function commentOneAction(action,id,needConfirm){
+    if(needConfirm && !confirm('确定彻底删除该评论？举报记录将一并删除且不可恢复。')) return false;
+    var form=document.forms['newslistform'];
+    document.getElementById('commentActionId').value=id;
+    form.action='?action='+action;
+    form.submit();
+    return false;
+}
+function ciBoxes(){return document.querySelectorAll('input[name="e_id[]"]');}
+function ciUpdateCount(){
+    var tip=document.getElementById('ciSelectedCount');
+    if(tip) tip.textContent='已选 '+document.querySelectorAll('input[name="e_id[]"]:checked').length+' 条';
+}
+function ciCheckAll(checked){
+    ciBoxes().forEach(function(box){box.checked=checked;});
+    ciUpdateCount();
+}
+function ciBatch(action,msg){
+    if(!document.querySelector('input[name="e_id[]"]:checked')){alert('请先选择评论');return false;}
+    if(!confirm(msg)) return false;
+    var form=document.forms['newslistform'];
+    form.action='?action='+action;
+    form.submit();
+    return false;
+}
+function ciEsc(value){
+    return String(value).replace(/[&<>"']/g,function(c){
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+}
+function ciCsrf(){
+    var meta=document.querySelector('meta[name="csrf-token"]');
+    if(meta&&meta.content) return meta.content;
+    var field=document.querySelector('input[name="csrf_token"]');
+    return field?field.value:'';
+}
+function ciToast(msg,isError){
+    var box=document.getElementById('ciToast');
+    if(!box){box=document.createElement('div');box.id='ciToast';document.body.appendChild(box);}
+    box.textContent=msg;
+    box.className='ci-toast show'+(isError?' error':'');
+    clearTimeout(box._timer);
+    box._timer=setTimeout(function(){box.className='ci-toast';},2400);
+}
+function ciPost(url,params){
+    var body=new URLSearchParams();
+    body.append('csrf_token',ciCsrf());
+    body.append('ajax','1');
+    Object.keys(params).forEach(function(key){body.append(key,params[key]);});
+    return fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:body.toString()}).then(function(res){return res.json();});
+}
+function ciToggleHidden(id){
+    var row=document.getElementById('ci-row-'+id);
+    if(!row) return;
+    var hidden=row.getAttribute('data-hidden')==='1';
+    var btn=document.getElementById('ci-toggle-'+id);
+    if(btn) btn.disabled=true;
+    ciPost('?action='+(hidden?'restorecomment':'hidecomment'),{id:id}).then(function(res){
+        if(btn) btn.disabled=false;
+        if(!res||!res.ok){ciToast((res&&res.msg)||'操作失败',true);return;}
+        row.setAttribute('data-hidden',res.hidden?'1':'0');
+        if(btn){btn.textContent=res.hidden?'恢复':'隐藏';btn.className='dist-btn '+(res.hidden?'primary':'warn');}
+        var flag=row.querySelector('.ci-hidden-flag');
+        if(flag){flag.className='ci-badge '+(res.hidden?'hidden':'ok')+' ci-hidden-flag';flag.textContent=res.hidden?'隐藏':'显示';}
+        var reason=row.querySelector('.ci-hidden-reason');
+        if(reason){
+            if(res.hidden&&res.reason){reason.textContent=res.reason;reason.style.display='';}
+            else{reason.textContent='';reason.style.display='none';}
+        }
+        ciToast(res.msg||'操作成功');
+    }).catch(function(){
+        if(btn) btn.disabled=false;
+        ciToast('网络错误，请重试',true);
+    });
+}
+function ciMuteOpen(btn){
+    var uid=parseInt(btn.getAttribute('data-uid'),10)||0;
+    if(uid<=0) return;
+    var name=btn.getAttribute('data-name')||'';
+    var overlay=document.createElement('div');
+    overlay.className='ci-overlay';
+    overlay.innerHTML='<div class="ci-modal"><div class="ci-modal-title">禁言会员 UID:'+uid+(name?'（'+ciEsc(name)+'）':'')+'</div>'
+        +'<div class="ci-modal-row"><label for="ciMuteDays">禁言天数</label><input id="ciMuteDays" type="text" inputmode="numeric" value="3"></div>'
+        +'<div class="ci-modal-row"><label for="ciMuteReason">原因</label><input id="ciMuteReason" type="text" maxlength="255" value="评论违规"></div>'
+        +'<div class="ci-modal-tip">数字表示禁言天数；0 为永久禁言；留空为解除禁言。</div>'
+        +'<div class="ci-modal-actions"><button type="button" class="ci-btn" data-ci-cancel>取消</button><button type="button" class="ci-btn primary" data-ci-ok>确定</button></div></div>';
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click',function(event){
+        if(event.target===overlay||event.target.hasAttribute('data-ci-cancel')) overlay.parentNode.removeChild(overlay);
+    });
+    overlay.querySelector('[data-ci-ok]').addEventListener('click',function(){
+        var days=overlay.querySelector('#ciMuteDays').value.trim();
+        var reason=overlay.querySelector('#ciMuteReason').value.trim();
+        if(days!==''&&!/^\d+$/.test(days)){ciToast('禁言天数只能为留空、0 或正整数',true);return;}
+        ciPost('admin_mute.php',{do:'set',uid:uid,days:days,reason:reason}).then(function(res){
+            overlay.parentNode.removeChild(overlay);
+            ciToast((res&&res.msg)||'操作完成',!res||!res.ok);
+        }).catch(function(){ciToast('网络错误，请重试',true);});
+    });
+}
 var showNx=function (id) {
         var index = layer.open({
             type: 2,          //默认弹出层类型
@@ -23,32 +121,98 @@ var showNx=function (id) {
         });
     }
 </script>
+<style>
+.ci-wrap{padding:16px;font-size:13px;color:#344054}
+.ci-panel{background:#fff;border:1px solid #e4e7ec;border-radius:8px;margin-bottom:14px}
+.ci-toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:13px 14px;margin:0}
+.ci-field{display:flex;flex-direction:column;gap:5px}
+.ci-field label{color:#667085;font-size:12px;line-height:16px}
+.ci-field input{height:34px;padding:0 10px;border:1px solid #d0d5dd;border-radius:5px;min-width:240px;box-sizing:border-box;margin:0;font-size:13px}
+.ci-field select{height:34px;padding:0 10px;border:1px solid #d0d5dd;border-radius:5px;min-width:150px;box-sizing:border-box;margin:0;font-size:13px;background:#fff}
+.ci-btn{display:inline-block;padding:6px 12px;border:1px solid #d0d5dd;border-radius:5px;background:#fff;color:#344054;text-decoration:none;cursor:pointer;line-height:18px;font-size:13px;box-sizing:border-box;margin:0}
+.ci-btn:hover{background:#f2f4f7;text-decoration:none}
+.ci-toolbar>.ci-btn{height:34px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center}
+.ci-btn.primary{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.ci-btn.primary:hover{background:#2560d8;border-color:#2560d8}
+.ci-btn.danger{color:#b42318;border-color:#f0b4ae}
+.ci-btn.danger:hover{background:#fef3f2;border-color:#b42318}
+.ci-total{margin-left:auto;color:#667085;line-height:34px;white-space:nowrap}
+.ci-list-panel{padding:0;overflow:hidden}
+.ci-table{width:100%;border-collapse:collapse;background:#fff}
+.ci-table th,.ci-table td{padding:10px 12px;border-bottom:1px solid #edf0f4;text-align:left;vertical-align:top}
+.ci-table th{background:#f6f8fb;color:#475467;font-weight:600;white-space:nowrap}
+.ci-table tbody tr:hover{background:#f9fbff}
+.ci-check{width:36px;text-align:center}
+.ci-check input{margin:0}
+.ci-id{white-space:nowrap;color:#475467;font-weight:600;line-height:20px}
+.ci-badge{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;line-height:16px;font-weight:500}
+.ci-badge.ok{background:#e7f8ee;color:#0a7d32}
+.ci-badge.pending{background:#fff4df;color:#a86400}
+.ci-badge.hidden{background:#fdecec;color:#b42318}
+.ci-badges{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.ci-msg{max-width:380px;line-height:21px;word-break:break-word}
+.ci-msg .ci-detail-link{white-space:nowrap;margin-left:4px}
+.ci-at{color:#2f6fed;font-weight:500;margin-right:4px}
+.ci-sub{color:#98a2b3;font-size:12px}
+.ci-danger{color:#b42318}
+.ci-title{line-height:20px;min-width:120px}
+.ci-title a{color:#1d2939;font-weight:600;text-decoration:none}
+.ci-title a:hover{color:#1a73e8;text-decoration:underline}
+.ci-report{display:inline-block;margin-top:4px;padding:0 7px;border-radius:9px;background:#f2f4f7;color:#667085;font-size:11px;line-height:17px}
+.ci-report.has{background:#fef3f2;color:#b42318}
+.ci-time{white-space:nowrap;color:#475467;line-height:20px}
+.ci-actions{display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap;align-items:center}
+.ci-actions .dist-btn{flex:none;padding:2px 7px;font-size:11px;line-height:16px;border-radius:4px}
+.ci-batch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;background:#fcfcfd;border-top:1px solid #edf0f4}
+.ci-checkall{display:inline-flex;align-items:center;gap:5px;color:#475467;white-space:nowrap;cursor:pointer}
+.ci-checkall input{margin:0}
+.ci-muted{color:#667085}
+.ci-batch .ci-muted{margin-left:auto}
+.ci-empty{text-align:center;color:#98a2b3;padding:34px}
+.ci-pager{padding:0 14px 14px}
+.ci-toast{position:fixed;left:50%;top:24px;transform:translateX(-50%);padding:9px 18px;border-radius:6px;background:#101828;color:#fff;line-height:20px;z-index:9999;opacity:0;pointer-events:none;transition:opacity .2s}
+.ci-toast.show{opacity:1}
+.ci-toast.error{background:#b42318}
+.ci-overlay{position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:9998;display:flex;align-items:center;justify-content:center}
+.ci-modal{background:#fff;border-radius:8px;padding:16px;width:340px;max-width:92vw;box-shadow:0 12px 32px rgba(16,24,40,.2)}
+.ci-modal-title{font-weight:600;margin-bottom:12px}
+.ci-modal-row{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.ci-modal-row label{font-size:12px;color:#667085}
+.ci-modal-row input{height:34px;padding:0 9px;border:1px solid #d0d5dd;border-radius:5px;box-sizing:border-box;margin:0}
+.ci-modal-tip{color:#98a2b3;font-size:12px;line-height:18px;margin-bottom:12px}
+.ci-modal-actions{display:flex;justify-content:flex-end;gap:8px}
+@media(max-width:900px){.ci-list-panel{overflow-x:auto}.ci-table{min-width:880px}}
+</style>
 </head>
 <body>
 <!--当前导航-->
-<script type="text/JavaScript">if(parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;扩展&nbsp;&raquo;&nbsp;评论管理 ';</script>
-<div class="r_main">
-<div class="r_content">
-	<div class="r_content_1">
+<script type="text/JavaScript">if(parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;扩展&nbsp;&raquo;&nbsp;<?php echo $action=='reporterror' ? '报错数据' : '新闻评论管理'; ?>';</script>
+<?php if($action=='viewcomment'){
+$row=$dsql->GetOne("select msg,reply from sea_comment where id='$id'");$row=is_array($row)?$row:array(); ?>
+<div class="r_main"><div class="r_content"><div class="r_content_1">
 <table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style">
-<?php
-if($action=='viewcomment'){
-$row=$dsql->GetOne("select msg from sea_comment where id='$id'");$row=is_array($row)?$row:array(); ?>
-
 <tr><td class="td_border">
-<?php echo showFace($row['msg']);?>
+<?php $atName=ci_comment_reply_name(isset($row['reply'])?$row['reply']:0); if($atName!==''){ ?><span class="ci-at">@<?php echo ci_e($atName);?></span> <?php } ?><?php echo showFace($row['msg']);?>
 </td></tr>
+</table>
+</div></div></div>
 <?php
 }elseif($action=='viewreporterror'){
 $row=$dsql->GetOne("select errtxt from sea_erradd where id='$id'");$row=is_array($row)?$row:array(); ?>
+<div class="r_main"><div class="r_content"><div class="r_content_1">
+<table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style">
 <tr class="thead"><th colspan="2">报错详情查看</th></tr>
 <tr><td class="td_border">
 <?php echo $row['errtxt'];?>
 </td></tr>
 <tr><td class="td_border"><input type="button" value="返    回" onClick="self.location.href='<?php echo $Pirurl;?>'" class="rb1" /></td></tr>
+</table>
+</div></div></div>
 <?php 
 }elseif($action=='editcomment'){
 $row=$dsql->GetOne("select * from sea_comment where id='$id'");$row=is_array($row)?$row:array(); ?>
+<div class="r_main"><div class="r_content"><div class="r_content_1">
+<table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style">
 <form name="newslistform" method="post" action="?action=editcomsave">
 	<tr class="thead"><th colspan="2">编辑评论</th></tr>
 	<tr>
@@ -75,6 +239,8 @@ $row=$dsql->GetOne("select * from sea_comment where id='$id'");$row=is_array($ro
 	<td height="40" colspan="2" align="left" class="td_border"> &nbsp;<input type="submit" name="Submit" value="确认保存" class="rb1"/>&nbsp;&nbsp;<input type="button" value="返    回" onClick="self.location.href='<?php echo $Pirurl;?>'" class="rb1" />&nbsp;&nbsp; <input type="reset" name="reset" value="清除重置" class="rb1"/></td>
 	</tr>
 </form>
+</table>
+</div></div></div>
 <?php
 }elseif($action=="reporterror"){
 $numPerPage=30;
@@ -93,6 +259,8 @@ $limitstart = ($page-1) * $numPerPage;
 if($limitstart<0) $limitstart=0;
 $sqlStr="select e.id,e.vid,e.author,e.ip,e.errtxt,e.sendtime,d.v_name,d.tid from `sea_erradd` e left join sea_data d on d.v_id=e.vid order by e.sendtime desc limit $limitstart,$numPerPage";
 ?>
+<div class="r_main"><div class="r_content"><div class="r_content_1">
+<table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style">
 <form name="newslistform" method="post">
 <tr class="thead"><th colspan="15">报错管理</th></tr>
 <?php
@@ -111,10 +279,12 @@ echo "<tr align='center'><td colspan=\"15\">   没有记录</td></tr>";
 <td class="td_btop3">操作</td>
 </tr>
 <?php
+$ceDelIds = array();
 $dsql->SetQuery($sqlStr);
 $dsql->Execute('comment_list');
 while($row=$dsql->GetObject('comment_list'))
 {
+$ceDelIds[] = intval($row->id);
 $v_id=$row->vid;
 $v_name=$row->v_name;
 ?>		
@@ -125,13 +295,13 @@ $v_name=$row->v_name;
 <td class="td_border"><?php echo $row->ip;?></td>
 <td class="td_border"><?php echo isCurrentDay($row->sendtime);?></td>
 <td class="td_border"><?php echo $row->author;?></td>
-<td class="td_border"><a onClick="if(confirm('确定要删除吗')){return true;}else{return false;}" href="?action=delreporterror&id=<?php echo $row->id;?>" >删除</a></td>
+<td class="td_border"><button type="submit" form="cedel-<?php echo intval($row->id);?>" class="dist-btn danger" onclick="return confirm('确定要删除吗？')">删除</button></td>
 </tr>
 <?php }?>	
     <tr>
     <td colspan="5"><div class="cuspages"><div class="pages">全选<input type="checkbox" name="chkall" id="chkall" class="checkbox" onClick="checkAll(this.checked,'input','e_id[]')" />反选<input type="checkbox" name="chkothers" id="chkothers" class="checkbox" onClick="checkOthers('input','e_id[]')" /><input type="submit" value="批量删除" onClick="if(confirm('确定要删除吗')){newslistform.action='?action=delallreporterror';}else{return false}" class="rb1"  />
-页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&action=reporterror">首页</a> <a href="?page=<?php echo ($page-1);?>&action=reporterror">上一页</a> <?php
-              $pgLen = min(10, intval($TotalPage));
+页<?php echo $page;?>/<?php echo $TotalPage;?> 数<?php echo $numPerPage;?>/<?php echo $TotalResult;?> <a href="?page=1&action=reporterror">首页</a> <a href="?page=<?php echo ($page-1);?>&action=reporterror">上一页</a> <?php
+              $pgLen = min(3, intval($TotalPage));
               $pgBefore = intval(ceil($pgLen / 2) - 1);
               if (intval($page) - $pgBefore < 1) { $pgBegin = 1; $pgEnd = $pgLen; }
               elseif (intval($page) - $pgBefore + $pgLen > intval($TotalPage)) { $pgBegin = intval($TotalPage) - $pgLen + 1; $pgEnd = intval($TotalPage); }
@@ -147,91 +317,156 @@ $v_name=$row->v_name;
     </td></tr>
 <?php }?>
 </form>
+</table>
+<?php if(!empty($ceDelIds)){ foreach($ceDelIds as $ceDelId){ ?>
+<form id="cedel-<?php echo $ceDelId;?>" method="post" action="?action=delreporterror" style="display:none"><?php echo admin_csrf_field(); ?><input type="hidden" name="id" value="<?php echo $ceDelId;?>" /></form>
+<?php } } ?>
+</div></div></div>
 <?php
 }else{
 $numPerPage=30;
-if(!empty($keyword)) $whereStr=" and c.msg like '%".$keyword."%' ";
+$keyword = isset($_GET['keyword']) ? trim(stripslashes((string)$_GET['keyword'])) : (is_string($keyword) ? stripslashes($keyword) : '');
+$hiddenState = isset($_GET['hidden']) ? (string)$_GET['hidden'] : 'all';
+if(!in_array($hiddenState, array('all','show','hide'), true)) $hiddenState='all';
+$whereStr = '';
+if($keyword !== '') $whereStr=" and c.msg like '%".ci_escape($keyword)."%' ";
+if($hiddenState === 'hide') $whereStr .= " and c.report_hidden=1 ";
+elseif($hiddenState === 'show') $whereStr .= " and c.report_hidden=0 ";
 $page = isset($page) ? intval($page) : 1;
 if($page==0) $page=1;
-$csqlStr="select count(*) as dd from `sea_comment` c where 0=0 $whereStr and m_type=1 ";
-$row = $dsql->GetOne($csqlStr);
-if(is_array($row)){
-$TotalResult = $row['dd'];
-}else{
-$TotalResult = 0;
+$meiliStart = microtime(true);
+$meiliAttempt = null;
+$meiliUsed = false;
+$meiliKeyword = stripslashes((string)$keyword);
+$meiliFilters = array(meili_filter_eq('m_type', 1, true));
+if($hiddenState === 'hide') $meiliFilters[] = meili_filter_eq('report_hidden', 1, true);
+elseif($hiddenState === 'show') $meiliFilters[] = meili_filter_eq('report_hidden', 0, true);
+$meiliFilterSummary = implode(' AND ', $meiliFilters);
+$meiliRes = ($meiliKeyword !== '' || $hiddenState !== 'all') ? meili_comment_search_rows($meiliKeyword, $meiliFilters, $page, $numPerPage, true, array('filter_summary' => $meiliFilterSummary)) : array('ok' => false);
+if($meiliRes['ok']){
+    $TotalResult = intval($meiliRes['total']);
+    $TotalPage = ceil($TotalResult/$numPerPage);
+    if($TotalPage > 0 && $page > $TotalPage){
+        $page = $TotalPage;
+        $meiliRes = meili_comment_search_rows($meiliKeyword, $meiliFilters, $page, $numPerPage, true, array('filter_summary' => $meiliFilterSummary));
+        if($meiliRes['ok']){
+            $TotalResult = intval($meiliRes['total']);
+            $TotalPage = ceil($TotalResult/$numPerPage);
+        }
+    }
+    if(!empty($meiliRes['ok'])){
+        $meiliIds = array_values(array_filter(array_map('intval', isset($meiliRes['ids']) && is_array($meiliRes['ids']) ? $meiliRes['ids'] : array())));
+        $meiliUsed = true;
+    }
+}
+if(!$meiliUsed){
+    $csqlStr="select count(*) as dd from `sea_comment` c where 0=0 $whereStr and m_type=1 ";
+    $row = $dsql->GetOne($csqlStr);
+    if(is_array($row)){
+        $TotalResult = $row['dd'];
+    }else{
+        $TotalResult = 0;
+    }
+    if(!empty($meiliRes['attempted'])){
+        meili_record_fallback('admin_comment', $meiliKeyword, $meiliFilterSummary, $meiliRes, intval($TotalResult), $meiliStart);
+    }
 }
 $TotalPage = ceil($TotalResult/$numPerPage);
 if ($page>$TotalPage) $page=$TotalPage;
 $limitstart = ($page-1) * $numPerPage;
 if($limitstart<0) $limitstart=0;
-$sqlStr="select c.id,c.v_id,c.username,c.ip,c.ischeck,c.dtime,c.msg,d.n_title,d.tid from `sea_comment` c left join sea_news d on d.n_id=c.v_id where 0=0 ". $whereStr ."and m_type=1 order by c.dtime desc limit $limitstart,$numPerPage";
+$sqlStr="select c.id,c.uid,c.v_id,c.username,c.ip,c.ischeck,c.dtime,c.msg,c.reply,c.report_count,c.report_hidden,c.hidden_reason,d.n_title,d.tid from `sea_comment` c left join sea_news d on d.n_id=c.v_id where 0=0 ". $whereStr ."and c.m_type=1 order by c.dtime desc limit $limitstart,$numPerPage";
+if($meiliUsed){
+    if(!empty($meiliIds)){
+        $meiliIn = implode(',', $meiliIds);
+        $sqlStr = "select c.id,c.uid,c.v_id,c.username,c.ip,c.ischeck,c.dtime,c.msg,c.reply,c.report_count,c.report_hidden,c.hidden_reason,d.n_title,d.tid from `sea_comment` c left join sea_news d on d.n_id=c.v_id where c.id in ($meiliIn) order by FIELD(c.id,$meiliIn)";
+    }else{
+        $sqlStr = "select c.id,c.uid,c.v_id,c.username,c.ip,c.ischeck,c.dtime,c.msg,c.reply,c.report_count,c.report_hidden,c.hidden_reason,d.n_title,d.tid from `sea_comment` c left join sea_news d on d.n_id=c.v_id where 1=0";
+    }
+}
+$pagerParams = array('action' => 'comment');
+if($keyword !== '') $pagerParams['keyword'] = $keyword;
+if($hiddenState !== 'all') $pagerParams['hidden'] = $hiddenState;
 ?>
-<form name="newslistform" method="post">
-<tr class="thead"><th colspan="15">评论管理 <input name="keyword" type="text" id="keyword" size="20" value="" > <input type="submit" name="selectBtn" value="查 询" class="btn" onclick="location.href='?keyword='+encodeURIComponent($('keyword').value);" /></th></tr>
-<?php
-if($TotalResult==0){
-if(!empty($keyword))
-echo "<tr align='center'><td>关键字  <font color=red>\"".htmlspecialchars($keyword,ENT_QUOTES)."\"</font>   没有记录</td></tr>";
-else 
-echo "<tr align='center'><td colspan=\"15\">   没有记录</td></tr>";
-}else{
-?>
+<div class="ci-wrap">
+  <form class="ci-panel ci-toolbar" method="get" action="admin_comment_news.php">
+    <input type="hidden" name="action" value="comment">
+    <div class="ci-field">
+      <label for="keyword">评论内容</label>
+      <input id="keyword" name="keyword" type="text" value="<?php echo ci_e($keyword); ?>" placeholder="输入评论关键字进行搜索">
+    </div>
+    <div class="ci-field">
+      <label for="hidden">显示状态</label>
+      <select id="hidden" name="hidden">
+        <option value="all" <?php echo $hiddenState==='all' ? 'selected' : ''; ?>>全部状态</option>
+        <option value="show" <?php echo $hiddenState==='show' ? 'selected' : ''; ?>>显示</option>
+        <option value="hide" <?php echo $hiddenState==='hide' ? 'selected' : ''; ?>>隐藏</option>
+      </select>
+    </div>
+    <button class="ci-btn primary" type="submit">查询</button>
+    <a class="ci-btn" href="admin_comment_news.php?action=comment">重置</a>
+    <span class="ci-total">共 <?php echo intval($TotalResult); ?> 条评论</span>
+  </form>
 
-<tr>
-<td width="10%" height="30" class="td_btop3">ID </td>
-<td class="td_btop3">评论内容 </td>
-<td class="td_btop3">评论文章名称(ID)</td>
-<td class="td_btop3">评论者IP </td>
-<td class="td_btop3">时间 </td>
-<td width="10%" class="td_btop3">评论人</td>
-<td class="td_btop3">操作</td>
-</tr>
-<?php
-$dsql->SetQuery($sqlStr);
-$dsql->Execute('comment_list');
-while($row=$dsql->GetObject('comment_list'))
-{
-$v_id=$row->v_id;
-$v_name=$row->n_title;
-?>		
-<tr bgcolor="#FFF" style="background-color:#FFF" onmouseover="style.backgroundColor='#E6F2FB'" onmouseout="style.backgroundColor='#FFF'">
-<td height="30" class="td_border"><input type="checkbox" value="<?php echo $row->id;?>" name="e_id[]"  class="checkbox" /><?php echo $row->id.".".IsCheck($row->ischeck);?> </td>
-<td class="td_border"><?php echo showFace(encodeHtml(cn_substr($row->msg,40)));?>  <a href="javascript:;" onclick="javascript:showNx('<?php echo $row->id;?>');">查看详情</a></td>
-<td class="td_border"><?php if(empty($v_name)) echo "该数据已删除"; else echo "<a href='".getArticleLink($row->tid,$v_id,"")."' target='_blank' >{$v_name}({$v_id})</a>";?></td>
-<td class="td_border"><?php echo $row->ip;?></td>
-<td class="td_border"><?php echo isCurrentDay($row->dtime);?></td>
-<td class="td_border"><?php echo empty($row->username)?'匿名用户':htmlspecialchars($row->username,ENT_QUOTES);?></td>
-<td class="td_border"><a href="?action=editcomment&id=<?php echo $row->id;?>" >编辑</a> <a onClick="if(confirm('确定要删除吗')){return true;}else{return false;}" href="?action=delcomment&id=<?php echo $row->id;?>" >删除</a></td>
-</tr>
-<?php }?>	
-    <tr>
-    <td colspan="5"><div class="cuspages"><div class="pages">全选<input type="checkbox" name="chkall" id="chkall" class="checkbox" onClick="checkAll(this.checked,'input','e_id[]')" />反选<input type="checkbox" name="chkothers" id="chkothers" class="checkbox" onClick="checkOthers('input','e_id[]')" /><input type="submit" value="批量删除" onClick="if(confirm('确定要删除吗')){newslistform.action='?action=delallcomment';}else{return false}" class="rb1"  />
-    
-	<input type="submit" value="全部删除" onClick="if(confirm('确定要删除全部吗')){newslistform.action='?action=deltotalcomment'}" class="rb1"/>
-	<input type="submit" value="审核评论" onClick="if(confirm('确定要审核评论吗')){newslistform.action='?action=checkcomment'}" class="rb1"/>
-页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&action=comment">首页</a> <a href="?page=<?php echo ($page-1);?>&action=comment">上一页</a> <?php
-              $pgLen = min(10, intval($TotalPage));
-              $pgBefore = intval(ceil($pgLen / 2) - 1);
-              if (intval($page) - $pgBefore < 1) { $pgBegin = 1; $pgEnd = $pgLen; }
-              elseif (intval($page) - $pgBefore + $pgLen > intval($TotalPage)) { $pgBegin = intval($TotalPage) - $pgLen + 1; $pgEnd = intval($TotalPage); }
-              else { $pgBegin = intval($page) - $pgBefore; $pgEnd = intval($page) - $pgBefore + $pgLen - 1; }
-              for ($pgNo = $pgBegin; $pgNo <= $pgEnd; $pgNo++) {
-                  if ($pgNo == intval($page)) echo '<span><font color=red>'.$pgNo.'</font></span>';
-                  else echo '<a href="?page='.$pgNo.'&action=comment">'.$pgNo.'</a>';
-              }
-              ?> <a href="?page=<?php echo ($page+1);?>&action=comment">下一页</a> <a href="?page=<?php echo $TotalPage;?>&action=comment">尾页</a>&nbsp;&nbsp;跳转
-                <input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>
-                &nbsp;&nbsp;
-                <input type="button" value="确 定" class="btn" onclick="location.href='?page='+ document.getElementById('skip').value +'&action=comment';"/></div></div>
-    </td></tr>
-<?php }?>
-</form>
-<?php }?>
-</table>
-	</div>
-</div>
-</div>
+  <form name="newslistform" method="post" class="ci-panel ci-list-panel">
+    <?php echo admin_csrf_field(); ?>
+    <input type="hidden" name="id" id="commentActionId" value="0">
+    <table class="ci-table">
+      <thead>
+        <tr>
+          <th class="ci-check"><input type="checkbox" class="checkbox" title="全选" onclick="ciCheckAll(this.checked)"></th>
+          <th>ID / 状态</th>
+          <th>评论内容</th>
+          <th>评论文章</th>
+          <th>评论人 / 举报</th>
+          <th>时间 / IP</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+      <?php if($TotalResult==0){ ?>
+        <tr><td colspan="7" class="ci-empty"><?php echo ($keyword !== '' || $hiddenState !== 'all') ? '当前筛选条件下没有评论' : '暂无评论数据'; ?></td></tr>
+      <?php } else {
+        $dsql->SetQuery($sqlStr);
+        $dsql->Execute('comment_list');
+        while($row=$dsql->GetObject('comment_list'))
+        {
+        $v_id=$row->v_id;
+        $v_name=$row->n_title;
+        $isHidden=ci_comment_is_hidden((array)$row);
+      ?>
+        <tr id="ci-row-<?php echo intval($row->id);?>" data-hidden="<?php echo $isHidden ? 1 : 0; ?>">
+          <td class="ci-check"><input type="checkbox" value="<?php echo intval($row->id);?>" name="e_id[]" class="checkbox" onchange="ciUpdateCount()"></td>
+          <td class="ci-id"><?php echo intval($row->id);?><br><span class="ci-badges"><span class="ci-badge <?php echo $isHidden ? 'hidden' : 'ok'; ?> ci-hidden-flag"><?php echo $isHidden ? '隐藏' : '显示'; ?></span></span></td>
+          <td class="ci-msg"><?php $atName=ci_comment_reply_name(isset($row->reply)?$row->reply:0); if($atName!==''){ ?><span class="ci-at">@<?php echo ci_e($atName);?></span> <?php } ?><?php echo showFace(encodeHtml(cn_substr($row->msg,60)));?> <a class="ci-detail-link" href="javascript:;" onclick="showNx('<?php echo intval($row->id);?>');">查看详情</a><div class="ci-sub ci-danger ci-hidden-reason"<?php if(!$isHidden || $row->hidden_reason === '') echo ' style="display:none"'; ?>><?php echo ci_e($row->hidden_reason); ?></div></td>
+          <td class="ci-title"><?php if(empty($v_name)){ ?><span class="ci-sub">该数据已删除</span><?php } else { ?><a href="<?php echo getArticleLink($row->tid,$v_id,"");?>" target="_blank"><?php echo ci_e($v_name);?></a> <span class="ci-sub"><?php echo intval($v_id);?></span><?php } ?></td>
+          <td><?php echo empty($row->username) ? '匿名用户' : ci_e($row->username);?><br><span class="ci-report<?php echo intval($row->report_count) > 0 ? ' has' : ''; ?>">举报 <?php echo intval($row->report_count); ?></span></td>
+          <td class="ci-time"><?php echo isCurrentDay($row->dtime);?><br><span class="ci-sub"><?php echo ci_e($row->ip);?></span></td>
+          <td>
+            <div class="ci-actions">
+              <a class="dist-btn" href="?action=editcomment&id=<?php echo intval($row->id);?>">编辑</a>
+              <button type="button" class="dist-btn <?php echo $isHidden ? 'primary' : 'warn'; ?>" id="ci-toggle-<?php echo intval($row->id);?>" onclick="ciToggleHidden(<?php echo intval($row->id);?>)"><?php echo $isHidden ? '恢复' : '隐藏'; ?></button>
+              <?php if(intval($row->uid)>0){ ?><button type="button" class="dist-btn" data-uid="<?php echo intval($row->uid); ?>" data-name="<?php echo ci_e($row->username); ?>" onclick="ciMuteOpen(this)">禁言</button><?php } ?>
+              <button type="submit" class="dist-btn danger" onclick="return commentOneAction('delcomment',<?php echo intval($row->id); ?>,true)">删除</button>
+            </div>
+          </td>
+        </tr>
+      <?php } } ?>
+      </tbody>
+    </table>
+    <div class="ci-batch">
+      <label class="ci-checkall"><input type="checkbox" class="checkbox" onclick="ciCheckAll(this.checked)">全选</label>
+      <button type="button" class="ci-btn danger" onclick="ciBatch('delallcomment','确定删除所选评论？举报记录将一并删除且不可恢复。')">批量删除</button>
+      <button type="button" class="ci-btn danger" onclick="ciBatch('deltotalcomment','确定删除全部评论？该操作不可恢复。')">全部删除</button>
+      <span class="ci-muted" id="ciSelectedCount">已选 0 条</span>
+    </div>
+  </form>
 
+  <?php if($TotalResult>0){ ?>
+  <div class="ci-pager"><?php echo admin_standard_pager($TotalResult, $page, $numPerPage, $pagerParams); ?></div>
+  <?php } ?>
+</div>
+<?php } ?>
 <?php
 viewFoot();
 ?>

@@ -1,12 +1,34 @@
-<html>
-<head>
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-</head>
-<body style="display:none;">
 <?php 
+$__seaCronCli = (PHP_SAPI === 'cli');
+if ($__seaCronCli && !defined('sea_INC')) {
+	// CLI 模式：自动加载系统运行环境，供服务器定时任务或命令行调用
+	$_SERVER['SERVER_NAME'] = isset($_SERVER['SERVER_NAME']) ? $_SERVER['SERVER_NAME'] : 'localhost';
+	$_SERVER['HTTP_HOST'] = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
+	$_SERVER['REQUEST_URI'] = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/cli';
+	$_SERVER['SCRIPT_NAME'] = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/include/crons/'.basename(__FILE__);
+	$_SERVER['PHP_SELF'] = $_SERVER['SCRIPT_NAME'];
+	$_SERVER['REMOTE_ADDR'] = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '127.0.0.1';
+	define('sea_ROOT', str_replace('\\', '/', dirname(__DIR__, 2)));
+	define('sea_INC', sea_ROOT.'/include');
+	define('sea_DATA', sea_ROOT.'/data');
+	define('SEA_CLI_TASK', true);
+	require_once(sea_ROOT.'/include/common.php');
+	$__seaCronObLevel = null;
+} else {
+	// 隐藏任务执行过程中的全部输出，避免被访客看到
+	$__seaCronObLevel = ob_get_level();
+	@ob_start(function ($buffer) { return ''; });
+}
 if(!defined('sea_INC'))
 {
 	exit("Request Error!");
+}
+if ($__seaCronCli) {
+	if (in_array('--help', $argv ?? array(), true) || in_array('-h', $argv ?? array(), true)) {
+		echo "用法: php include/crons/".basename(__FILE__)."\n";
+		exit(0);
+	}
+	echo "[CLI] ".basename(__FILE__)." 开始执行\n";
 }
 @set_time_limit(0);
 if(!class_exists("MainClass_Template")) require_once(sea_INC.'/main2.class.php');
@@ -62,7 +84,7 @@ function automakeDay()
 		makeContentById($row->v_id);
 	}
 	$ids="";
-	$sqlt="SELECT tid from sea_data where v_wrong=0 ".$wheresql." GROUP BY tid";
+	$sqlt="SELECT tid from sea_data where v_wrong=0 ".$wheresql." GROUP BY tid ORDER BY tid";
 	$dsql->SetQuery($sqlt);
 	$dsql->Execute('makeDayt');
 	while($rowt=$dsql->GetObject('makeDayt'))
@@ -109,7 +131,7 @@ function automakeNewsDay()
 		makeArticleById($row->n_id);
 	}
 	$ids="";
-	$sqlt="SELECT tid from sea_news where n_recycled=0 ".$wheresql." GROUP BY tid";
+	$sqlt="SELECT tid from sea_news where n_recycled=0 ".$wheresql." GROUP BY tid ORDER BY tid";
 	$dsql->SetQuery($sqlt);
 	$dsql->Execute('makeDayt');
 	while($rowt=$dsql->GetObject('makeDayt'))
@@ -398,6 +420,12 @@ function automakeallcustom()
 	if(strpos($filename,"elf_")>0) automakeCustomInfo($filename);
 	}
 }
-?>
-</body>
-</html>
+
+if ($__seaCronCli) {
+	echo "[CLI] ".basename(__FILE__)." 执行完成\n";
+} else {
+	// 隐藏任务执行过程中的全部输出
+	while (ob_get_level() > $__seaCronObLevel) {
+		@ob_end_clean();
+	}
+}

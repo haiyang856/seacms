@@ -7,6 +7,16 @@ if(empty($action))
 	$action = '';
 }
 
+//统一「数据起始ID/结束ID」参数：兼容表单字段 iStart/iEnd 与代码中的 istart/iend，并强制为安全值
+function pseudo_id_range($v)
+{
+	if(is_array($v) || is_object($v)) return '不限';
+	$v = trim((string)$v);
+	if($v==='' || $v==='不限') return '不限';
+	if(preg_match('/^\d+$/', $v)) return $v;
+	return '不限';
+}
+
 if($action=='save')
 {
 	$xml = simplexml_load_file($textsegment);
@@ -73,11 +83,15 @@ if($action=='saverepword')
 	$fp = fopen($RepWordFile, 'w');
 	fwrite($fp, $repwords);
 	fclose($fp);
-	echo "<script>location.href='admin_pseudo.php?action=replacewd&istart=$iStart&iend=$iEnd';</script>";
+	$startVal = pseudo_id_range(isset($iStart) ? $iStart : (isset($istart) ? $istart : '不限'));
+	$endVal = pseudo_id_range(isset($iEnd) ? $iEnd : (isset($iend) ? $iend : '不限'));
+	echo "<script>location.href='admin_pseudo.php?action=replacewd&istart=".rawurlencode($startVal)."&iend=".rawurlencode($endVal)."';</script>";
 }
 elseif($action=='replacewd')
 {
 	$pagesize = 30;
+	$startVal = pseudo_id_range(isset($istart) ? $istart : (isset($iStart) ? $iStart : '不限'));
+	$endVal = pseudo_id_range(isset($iend) ? $iend : (isset($iEnd) ? $iEnd : '不限'));
 	$sql = " select d.v_id,d.v_name,c.body as v_content from `sea_data` d left join `sea_content` c on c.v_id=d.v_id";
 	$dsql->SetQuery($sql);
 	$dsql->Execute('totalnum');
@@ -87,12 +101,9 @@ elseif($action=='replacewd')
 	}elseif($num%$pagesize==0){
 		$zongye=$num/$pagesize;
 	}
-	if($pageval<=1)$pageval=1;
-	if($_GET['page']){
-		$pageval=$_GET['page'];
-		$page=($pageval-1)*$pagesize; 
-		$page.=',';
-	}
+	$pageval = isset($_GET['page']) ? max(1, intval($_GET['page'])) : 1;
+	$page = ($pageval-1)*$pagesize;
+	$limitOffset = $page > 0 ? $page.',' : '';
 	if($pageval>$zongye)
 	{
 		echo "<script>alert('修改成功！');location.href='admin_pseudo.php'</script>";
@@ -103,23 +114,20 @@ elseif($action=='replacewd')
 	$repwords=str_replace(chr(13).chr(10),"#",$repwords);
 	$txt_temp=explode("#", $repwords);
 	$whereStr ="  ";
-	switch ($istart)
+	$rangeCond = array();
+	if($startVal!=='不限')
 	{
-		case '不限':
-			if($iend!='不限')
-			{
-				$whereStr .="where d.v_id<$iend";
-			}
-			break;
-		default:
-			$whereStr .="where d.v_id>$istart";
-			if($iend!='不限')
-			{
-				$whereStr .=" and d.v_id<$iend";
-			}
-			break;
+		$rangeCond[] = "d.v_id>".intval($startVal);
 	}
-	$sql = "select d.v_id,d.v_name,c.body as v_content from `sea_data` d left join `sea_content` c on c.v_id=d.v_id ".$whereStr." order by v_id ASC limit $page $pagesize";
+	if($endVal!=='不限')
+	{
+		$rangeCond[] = "d.v_id<".intval($endVal);
+	}
+	if($rangeCond)
+	{
+		$whereStr = " where ".implode(' and ', $rangeCond);
+	}
+	$sql = "select d.v_id,d.v_name,c.body as v_content from `sea_data` d left join `sea_content` c on c.v_id=d.v_id ".$whereStr." order by v_id ASC limit $limitOffset$pagesize";
 	$dsql->SetQuery($sql);
 	$dsql->Execute('relacewd');
 	echo "<div style='font-size:13px'>正在更新。。。<br>";
@@ -139,7 +147,7 @@ elseif($action=='replacewd')
 		echo '&nbsp;<font color=red>'.$row['v_name'].'</font><br>';
 	}
 	echo "请等待3秒更新下一页<div>";
-	echo "<script>function urlto(){location.href='admin_pseudo.php?action=replacewd&page=".($pageval+1)."&istart=".$istart."&iend=".$iend."';}setInterval('urlto()',3000);</script>";
+	echo "<script>function urlto(){location.href='admin_pseudo.php?action=replacewd&page=".($pageval+1)."&istart=".rawurlencode($startVal)."&iend=".rawurlencode($endVal)."';}setInterval('urlto()',3000);</script>";
 	exit();	
 }
 else 

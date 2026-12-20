@@ -4,7 +4,6 @@ error_reporting(0);
 define('sea_ADMIN', preg_replace("|[/\\\]{1,}|",'/',dirname(__FILE__) ) );
 require_once(sea_ADMIN."/../include/common.php");
 require_once(sea_INC."/check.admin.php");
-require_once(sea_ADMIN."/coplugins/Snoopy.class.php");
 header("Cache-Control:private");
 
 $pkey = $cfg_cookie_encode; 

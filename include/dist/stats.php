@@ -61,10 +61,34 @@ function dist_team_list($uid, $level = 1, $offset = 0, $limit = 20)
         LEFT JOIN sea_member m ON m.id=r.uid
         WHERE {$field}={$uid} AND r.status=1 ORDER BY r.bind_time DESC limit {$offset},{$limit}");
     $dsql->Execute('dist_team');
+    $items = array();
+    $buyerIds = array();
     while ($item = $dsql->GetArray('dist_team')) {
+        $items[] = $item;
         $child = intval($item['uid']);
-        $order = $dsql->GetOne("SELECT COUNT(*) AS dd FROM sea_dist_order WHERE buyer_uid={$child}");
-        $contribute = $dsql->GetOne("SELECT SUM(amount) AS s FROM sea_dist_commission WHERE uid={$uid} AND buyer_uid={$child} AND status IN (0,1,2,3)");
+        $buyerIds[$child] = $child;
+    }
+
+    $orderCounts = array();
+    $contributeSums = array();
+    if (!empty($buyerIds)) {
+        $buyerList = implode(',', $buyerIds);
+        $dsql->SetQuery("SELECT buyer_uid,COUNT(*) AS dd FROM sea_dist_order WHERE buyer_uid IN ({$buyerList}) GROUP BY buyer_uid");
+        $dsql->Execute('dist_team_order');
+        while ($order = $dsql->GetArray('dist_team_order')) {
+            $orderCounts[intval($order['buyer_uid'])] = intval($order['dd']);
+        }
+
+        $dsql->SetQuery("SELECT buyer_uid,SUM(amount) AS s FROM sea_dist_commission WHERE uid={$uid} AND buyer_uid IN ({$buyerList}) AND status IN (0,1,2,3) GROUP BY buyer_uid");
+        $dsql->Execute('dist_team_commission');
+        while ($contribute = $dsql->GetArray('dist_team_commission')) {
+            $contributeSums[intval($contribute['buyer_uid'])] = $contribute['s'];
+        }
+    }
+
+    foreach ($items as $item) {
+        $child = intval($item['uid']);
+        $hasOrder = isset($orderCounts[$child]) && $orderCounts[$child] > 0;
         $rows[] = array(
             'uid' => $child,
             'name' => dist_mask_name($item['username']),
@@ -72,9 +96,9 @@ function dist_team_list($uid, $level = 1, $offset = 0, $limit = 20)
             'regtime' => $item['regtime'] > 0 ? date('Y-m-d', intval($item['regtime'])) : '-',
             'bindtime' => $item['bind_time'] > 0 ? date('Y-m-d', intval($item['bind_time'])) : '-',
             'source' => member_e((string)$item['bind_source']),
-            'active' => is_array($order) && intval($order['dd']) > 0 ? '有效消费' : '未消费',
-            'activeclass' => is_array($order) && intval($order['dd']) > 0 ? 'is-active' : 'is-idle',
-            'contribute' => is_array($contribute) ? number_format(floatval($contribute['s']), 2, '.', '') : '0.00'
+            'active' => $hasOrder ? '有效消费' : '未消费',
+            'activeclass' => $hasOrder ? 'is-active' : 'is-idle',
+            'contribute' => isset($contributeSums[$child]) ? number_format(floatval($contributeSums[$child]), 2, '.', '') : '0.00'
         );
     }
     return array('rows' => $rows, 'total' => $total);

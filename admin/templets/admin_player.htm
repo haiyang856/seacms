@@ -4,7 +4,7 @@
 <meta http-equiv="content-type" content="text/html; charset=utf-8" />
 <meta name="robots" content="noindex,nofollow" />
 <TITLE>播放器相关配置-系统-seacms后台管理</TITLE>
-<link href="img/style.css" rel="stylesheet" type="text/css" />
+<link href="img/style.css?v=20261213b" rel="stylesheet" type="text/css" />
 <style type="text/css">
 #cpcontainer .type-table{ table-layout:fixed; border-collapse:collapse; }
 #cpcontainer .type-table td{ vertical-align:middle; box-sizing:border-box; }
@@ -15,7 +15,89 @@
 #cpcontainer .src-name{ display:flex; align-items:center; gap:6px; }
 #cpcontainer .type-table .op-links{ display:flex; align-items:center; justify-content:center; gap:8px; white-space:nowrap; }
 #cpcontainer .type-actions{ display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
-.player-tabs{display:flex;gap:6px;margin:0 0 14px}.player-tabs a{padding:8px 18px;border:1px solid #dce1e8;border-radius:6px;text-decoration:none;color:#5b6475;background:#fff}.player-tabs a.on{background:#2f6fed;border-color:#2f6fed;color:#fff}.dm-grid{display:grid;grid-template-columns:180px 1fr;gap:0}.dm-grid>label{padding:10px 8px;text-align:right;color:#5b6475}.dm-grid .dm-field{padding:8px 4px;min-width:0}.dm-field input[type=text],.dm-field input[type=number],.dm-field textarea,.dm-field select{max-width:680px;width:100%;padding:5px 8px;border:1px solid #d8dee8;border-radius:5px}.dm-field textarea{min-height:82px}.dm-checks{display:flex;gap:14px;flex-wrap:wrap}.dm-checks label{white-space:nowrap}.ad-card{border:1px solid #e2e7ee;border-radius:8px;margin:0 0 14px;background:#fff;overflow:hidden}.ad-card summary{cursor:pointer;padding:12px 15px;background:#f7f9fc;font-weight:600}.ad-body{padding:12px 15px}.ad-row{display:grid;grid-template-columns:150px 1fr;gap:10px;padding:8px 0;border-bottom:1px dashed #edf0f4}.ad-row>label{text-align:right;color:#5b6475;padding-top:5px}.ad-row input[type=text],.ad-row input[type=number],.ad-row input[type=datetime-local],.ad-row textarea,.ad-row select{max-width:620px;width:100%;padding:5px 8px;border:1px solid #d8dee8;border-radius:5px}.ad-material{display:grid;grid-template-columns:90px 1.4fr 1.2fr 110px 70px;gap:6px;margin-bottom:6px}.ad-material input{min-width:0;padding:5px;border:1px solid #d8dee8;border-radius:4px}.ad-stats{color:#0a7d32}.ad-tip{padding:9px 12px;background:#eef5f4;border-radius:5px;color:#526b66;line-height:20px;margin-bottom:12px}.ad-list-actions{display:flex;gap:8px;align-items:center}
+.player-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.player-tabs a{padding:8px 18px;border:1px solid #dce1e8;border-radius:6px;text-decoration:none;color:#5b6475;background:#fff;transition:background .18s,border-color .18s,color .18s}.player-tabs a:hover{border-color:#b9c6d8;background:#f3f6fb;color:#263650;text-decoration:none}.player-tabs a.on{background:#2f6fed;border-color:#2f6fed;color:#fff}.player-tabs a.on:hover{background:#245bca;border-color:#245bca;color:#fff}.dm-grid{display:grid;grid-template-columns:180px 1fr;gap:0}.dm-grid>label{padding:10px 8px;text-align:right;color:#5b6475}.dm-grid .dm-field{padding:8px 4px;min-width:0}.dm-field input[type=text],.dm-field input[type=number],.dm-field textarea,.dm-field select{max-width:680px;width:100%;padding:5px 8px;border:1px solid #d8dee8;border-radius:5px}.dm-field textarea{min-height:82px}.dm-checks{display:flex;gap:14px;flex-wrap:wrap}.dm-checks label{white-space:nowrap}.ad-card{border:1px solid #e2e7ee;border-radius:8px;margin:0 0 14px;background:#fff;overflow:hidden}.ad-card summary{cursor:pointer;padding:12px 15px;background:#f7f9fc;font-weight:600}.ad-body{padding:12px 15px}.ad-row{display:grid;grid-template-columns:150px 1fr;gap:10px;padding:8px 0;border-bottom:1px dashed #edf0f4}.ad-row>label{text-align:right;color:#5b6475;padding-top:5px}.ad-row input[type=text],.ad-row input[type=number],.ad-row input[type=datetime-local],.ad-row textarea,.ad-row select{max-width:620px;width:100%;padding:5px 8px;border:1px solid #d8dee8;border-radius:5px}.ad-material{display:grid;grid-template-columns:90px 1.4fr 1.2fr 110px 70px;gap:6px;margin-bottom:6px}.ad-material input{min-width:0;padding:5px;border:1px solid #d8dee8;border-radius:4px}.ad-stats{color:#0a7d32}.ad-tip{padding:9px 12px;background:#eef5f4;border-radius:5px;color:#526b66;line-height:20px;margin-bottom:12px}.ad-list-actions{display:flex;gap:8px;align-items:center}
+/* 播放器广告设置：仅作用于 .pa-shell，避免影响其他后台页面 */
+.pa-shell{--pa-primary:#2f6fed;--pa-primary-dark:#245bca;--pa-text:#25324a;--pa-muted:#77839a;--pa-border:#e2e8f1;--pa-soft:#f6f8fc;--pa-success:#0a7d43;--pa-danger:#c43232;color:var(--pa-text);font-size:13px;line-height:1.55;max-width:1280px;margin:0 auto 24px}
+.pa-shell *{box-sizing:border-box}
+.pa-shell input[type=text],.pa-shell input[type=number],.pa-shell select{height:36px;padding:0 10px;border:1px solid #d5dde9;border-radius:6px;background:#fff;color:var(--pa-text);font-size:13px;font-family:inherit;outline:none;transition:border-color .18s,box-shadow .18s}
+.pa-shell input[type=text]:focus,.pa-shell input[type=number]:focus,.pa-shell select:focus{border-color:var(--pa-primary);box-shadow:0 0 0 3px rgba(47,111,237,.12)}
+.pa-shell input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--pa-primary);vertical-align:-3px;cursor:pointer}
+.pa-shell label{cursor:pointer}
+.pa-check{display:inline-flex;align-items:center;gap:7px;min-height:24px;color:#46566f;white-space:nowrap}
+.pa-notice{margin:0 0 14px;padding:11px 14px;border:1px solid #dce9e5;border-left:4px solid #3b927b;border-radius:7px;background:#f1f8f5;color:#4f6861;line-height:20px}
+.pa-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 10px}
+.pa-toolbar p{margin:0;color:var(--pa-muted);font-size:12px}
+.pa-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:7px 14px;border:1px solid #cfd8e5;border-radius:6px;background:#fff;color:#46566f;font-size:13px;line-height:18px;font-family:inherit;text-decoration:none;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+.pa-btn:hover{background:#f3f6fb;border-color:#b9c6d8;color:#263650}
+.pa-btn--primary{border-color:var(--pa-primary);background:var(--pa-primary);color:#fff;font-weight:600}
+.pa-btn--primary:hover{border-color:var(--pa-primary-dark);background:var(--pa-primary-dark);color:#fff}
+.pa-btn--danger{border-color:#efcfcf;background:#fff;color:#b53030}
+.pa-btn--danger:hover{border-color:#dfaaaa;background:#fff5f5;color:#a52828}
+.pa-ad-card{margin:0 0 14px;border:1px solid var(--pa-border);border-radius:9px;background:#fff;box-shadow:0 1px 2px rgba(25,42,70,.035);overflow:hidden}
+.pa-ad-card[open]{border-color:#cbd9ee}
+.pa-ad-card>summary{display:flex;align-items:center;gap:10px;min-height:54px;padding:13px 17px;background:#f8fafd;color:#2c3c56;font-weight:600;list-style:none;cursor:pointer;user-select:none}
+.pa-ad-card>summary::-webkit-details-marker{display:none}
+.pa-ad-card>summary::before{content:'';flex:0 0 auto;width:7px;height:7px;border-right:2px solid #7f8fa9;border-bottom:2px solid #7f8fa9;transform:rotate(-45deg);transition:transform .18s}
+.pa-ad-card[open]>summary::before{transform:rotate(45deg)}
+.pa-card__name{min-width:0;max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pa-badge{display:inline-flex;align-items:center;flex:0 0 auto;padding:2px 8px;border:1px solid #d9e2ef;border-radius:999px;background:#eef3f9;color:#5c6f8c;font-size:11px;font-weight:400;line-height:18px;white-space:nowrap}
+.pa-badge--on{border-color:#bfe3cf;background:#edf9f2;color:var(--pa-success)}
+.pa-badge--off{border-color:#e2e5eb;background:#f3f4f6;color:#7b8494}
+.pa-card__id{margin-left:auto;color:#9aa6b8;font-family:Menlo,Consolas,monospace;font-size:11px;font-weight:400;white-space:nowrap}
+.pa-ad-body{padding:0 18px 16px}
+.pa-form-section{padding:16px 0 4px}
+.pa-form-section+.pa-form-section{margin-top:12px}
+.pa-panel{padding:14px 16px 8px;border:1px solid #e6ecf5;border-radius:8px;background:#f7f9fc}
+.pa-section-title{display:flex;align-items:baseline;gap:9px;margin:0 0 13px;color:#334662;font-size:13px;font-weight:600}
+.pa-section-title span{color:#93a0b3;font-size:11px;font-weight:400}
+.pa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px}
+.pa-field{min-width:0}
+.pa-field--full{grid-column:1/-1}
+.pa-field>label,.pa-field-label{display:block;margin:0 0 6px;color:#5d6c82;font-size:12px;font-weight:500}
+.pa-field input[type=text],.pa-field input[type=number],.pa-field select{width:100%;max-width:680px}
+.pa-field-hint{margin:6px 0 0;color:#8b97a9;font-size:11px;line-height:18px}
+.pa-force-help{margin:10px 0 0;padding:12px 14px;border:1px solid #dfe8f4;border-radius:7px;background:#fff;color:#52617a;font-size:12px;line-height:1.85}
+.pa-force-help p{margin:0 0 6px}
+.pa-force-help p:last-child{margin-bottom:0}
+.pa-force-help strong{color:#2f405c}
+.pa-force-help code{font-family:Menlo,Consolas,monospace;font-size:11px;color:#3b5b8a}
+.pa-inline{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;min-height:36px}
+.pa-unit{display:inline-flex;align-items:center;gap:7px;color:#65748a;white-space:nowrap}
+.pa-unit input{width:82px}
+.pa-terminal-grid{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;min-height:36px}
+.pa-terminal-grid .pa-check{padding:6px 10px;border:1px solid #e0e7f0;border-radius:6px;background:#fbfcfe}
+.pa-material-scroll{overflow-x:auto;padding-bottom:4px}
+.pa-material-table{min-width:850px}
+.pa-material-head{display:grid;grid-template-columns:104px minmax(210px,1.5fr) minmax(170px,1.1fr) minmax(130px,.8fr) 92px;gap:9px;margin-bottom:7px;padding:0 2px;color:#8794a8;font-size:11px}
+.pa-shell .ad-material{display:grid;grid-template-columns:104px minmax(210px,1.5fr) minmax(170px,1.1fr) minmax(130px,.8fr) 92px;gap:9px;margin:0 0 9px}
+.pa-shell .ad-material input,.pa-shell .ad-material select{width:100%;min-width:0;height:36px;margin:0;padding:0 9px;border:1px solid #d5dde9;border-radius:6px;background:#fff;color:var(--pa-text);font-size:12px;font-family:inherit;outline:none}
+.pa-shell .ad-material input:focus,.pa-shell .ad-material select:focus{border-color:var(--pa-primary);box-shadow:0 0 0 3px rgba(47,111,237,.1)}
+.pa-add-material{margin-top:3px}
+.pa-slot-sticker .pa-material-head,.pa-slot-sticker .ad-material{grid-template-columns:104px minmax(210px,1.5fr) minmax(170px,1.1fr) minmax(130px,.8fr)}
+.pa-slot-sticker .pa-material-head span:last-child,.pa-slot-sticker .ad-material input[type=number]{display:none}
+.pa-measure-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.pa-measure{display:block;min-width:0;color:#69788e;font-size:11px}
+.pa-measure span{display:block;margin-bottom:5px}
+.pa-measure input{width:100%}
+.pa-savebar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;padding:13px 17px;border:1px solid var(--pa-border);border-radius:9px;background:#fff}
+.pa-savebar__actions{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.pa-savebar span{color:#8794a8;font-size:12px}
+.pa-empty{padding:30px 18px;margin-bottom:14px;text-align:center;border:1px dashed #d3deec;border-radius:9px;background:#fff}
+.pa-empty strong{display:block;margin-bottom:6px;color:#4b5f7d;font-size:14px;font-weight:600}
+.pa-empty span{color:#8b97a9;font-size:12px}
+.pa-shell input[type=radio]{width:16px;height:16px;margin:0;accent-color:var(--pa-primary);vertical-align:-3px;cursor:pointer}
+.pa-radio-group{display:flex;align-items:center;flex-wrap:wrap;gap:10px 22px;min-height:36px}
+.pa-radio-group .pa-check{padding:6px 10px;border:1px solid #e0e7f0;border-radius:6px;background:#fbfcfe}
+.pa-field--compact input[type=text],.pa-field--compact input[type=number]{max-width:240px}
+.pa-parse-list{display:grid;gap:2px}
+.pa-parse-row{display:grid;grid-template-columns:42px 120px minmax(220px,1fr) minmax(180px,260px);gap:12px;align-items:end;padding:11px 0;border-bottom:1px dashed #e5ebf3}
+.pa-jx-row{display:grid;grid-template-columns:42px minmax(150px,210px) minmax(280px,1fr);gap:12px;align-items:end;padding:11px 0;border-bottom:1px dashed #e5ebf3}
+.pa-parse-row:last-child,.pa-jx-row:last-child{border-bottom:0;padding-bottom:2px}
+.pa-parse-index{display:inline-flex;align-items:center;justify-content:center;height:36px;width:36px;border:1px solid #dce5f1;border-radius:7px;background:#eef3fa;color:#526a89;font-weight:600;line-height:1}
+.pa-parse-row .pa-field input,.pa-jx-row .pa-field input{max-width:none}
+.pa-parse-count{display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:999px;background:#eaf1fd;color:#3568b8;font-size:11px;font-weight:500}
+@media (max-width:1100px){.pa-card__id{display:none}}
+@media (max-width:820px){.pa-savebar{align-items:flex-start;flex-direction:column}.pa-grid{grid-template-columns:1fr}.pa-field--full{grid-column:auto}.pa-card__name{max-width:220px}.pa-savebar__actions{width:100%;flex-wrap:wrap}.pa-savebar .pa-btn{width:100%}.pa-parse-row,.pa-jx-row{grid-template-columns:36px minmax(0,1fr)}.pa-parse-index{width:34px;height:36px;grid-row:1/4}.pa-parse-row .pa-field,.pa-jx-row .pa-field{min-width:0;grid-column:2}.pa-radio-group{align-items:flex-start;flex-direction:column}}
 </style>
 <script src="js/main.js" type="text/javascript"></script>
 <script src="js/common.js" type="text/javascript"></script>
@@ -192,14 +274,9 @@ if($action=="boardsource")
 		</td>
 		<td class="td_border">
 			<div class="op-links">
-				<a href="?action=modifysourceban&id=<?php echo $id; ?>" title="隐藏或显示"><?php 
-					if($player['open']==1)
-						echo "隐藏";
-					else
-						echo "<font color=\"red\">显示</font>";
-				?></a>
+				<form method="post" action="?action=modifysourceban" style="display:inline"><?php echo admin_csrf_field(); ?><input type="hidden" name="id" value="<?php echo $id; ?>"><button type="submit" class="link-btn" title="隐藏或显示"><?php echo $player['open']==1?'隐藏':'显示'; ?></button></form>
 				<a href="admin_editplayer.php?action=edit&filedir=../js/player/<?php  echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>.html">修改播放代码</a>
-				<a href="?action=delete&id=<?php echo $id ?>&playerfile=<?php echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>" onclick="return confirm('确定要删除吗')">删除</a>
+				<form method="post" action="?action=delete" style="display:inline" onsubmit="return confirm('确定要删除吗')"><?php echo admin_csrf_field(); ?><input type="hidden" name="id" value="<?php echo $id; ?>"><input type="hidden" name="playerfile" value="<?php echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>"><button type="submit" class="link-btn">删除</button></form>
 			</div>
 		</td>
 	</tr>
@@ -248,197 +325,373 @@ if($action=="boardsource")
 }else{
 ?>
 <nav class="player-tabs">
-  <a href="?tab=player" class="<?php echo $activeTab === 'player' || $activeTab === 'danmaku' ? 'on' : ''; ?>">播放器与弹幕设置</a>
-  <a href="?tab=ads" class="<?php echo $activeTab === 'ads' ? 'on' : ''; ?>">广告管理</a>
-  <a href="?action=boardsource">播放来源管理</a>
+  <a href="?tab=player" class="<?php echo $activeTab === 'player' ? 'on' : ''; ?>">基础设置</a>
+  <a href="?tab=ads" class="<?php echo $activeTab === 'ads' ? 'on' : ''; ?>">海洋ART·广告配置</a>
+  <a href="?tab=badge" class="<?php echo $activeTab === 'badge' ? 'on' : ''; ?>">海洋ART·角标配置</a>
+  <a href="?tab=parse" class="<?php echo $activeTab === 'parse' ? 'on' : ''; ?>">海洋ART·解析配置</a>
 </nav>
 <?php if ($activeTab === 'ads') { ?>
-<div class="ad-tip">广告仅支持图片、视频、链接和规范文字，不执行 HTML/JS。Web 外链可新标签打开；手机和 TV 只响应站内路由。旧 adsPage 仅保留给其他 Web 播放器，App 不使用。</div>
-<form method="post" action="?action=save_ads">
-  <?php echo admin_csrf_field(); ?>
-  <table class="tb_style" style="margin-bottom:12px"><tr><td class="td_border"><label><input type="checkbox" name="ads_enabled" value="1" <?php echo !empty($playerAdsConfig['enabled']) ? 'checked' : ''; ?>> 启用播放器广告系统（总开关）</label></td></tr></table>
-  <?php foreach ($playerAdsConfig['ads'] as $adIndex => $ad) { $open = $editAdId === $ad['id'] || count($playerAdsConfig['ads']) === 1; ?>
-  <details class="ad-card" <?php echo $open ? 'open' : ''; ?>>
-    <summary><?php echo dm_e($ad['name']); ?> · <?php echo dm_e($ad['slot']); ?> · <?php echo !empty($ad['enabled']) ? '启用' : '停用'; ?> · 曝光 <?php echo intval($adStats[$ad['id']]['impressions'] ?? 0); ?> / 完播 <?php echo intval($adStats[$ad['id']]['completes'] ?? 0); ?> / 点击 <?php echo intval($adStats[$ad['id']]['clicks'] ?? 0); ?></summary>
-    <div class="ad-body">
-      <div class="ad-row"><label>广告名称/启用</label><div><input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][name]" value="<?php echo dm_e($ad['name']); ?>" style="max-width:280px"> <label><input type="checkbox" name="ads[<?php echo dm_e($ad['id']); ?>][enabled]" value="1" <?php echo !empty($ad['enabled']) ? 'checked' : ''; ?>> 启用</label> <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][priority]" value="<?php echo intval($ad['priority']); ?>" title="优先级，越大越优先" style="width:90px"></div></div>
-      <div class="ad-row"><label>位置/轮播</label><div><select name="ads[<?php echo dm_e($ad['id']); ?>][slot]"><?php foreach (array('pre'=>'播放前','pause'=>'暂停','top'=>'顶部滚动','sticker'=>'自定义贴片','mid'=>'播放中插播') as $slot=>$label) { ?><option value="<?php echo $slot; ?>" <?php echo $ad['slot']===$slot?'selected':''; ?>><?php echo $label; ?></option><?php } ?></select> <select name="ads[<?php echo dm_e($ad['id']); ?>][rotation]"><option value="sequence" <?php echo $ad['rotation']==='sequence'?'selected':''; ?>>顺序素材</option><option value="random" <?php echo $ad['rotation']==='random'?'selected':''; ?>>随机素材</option><option value="weight" <?php echo $ad['rotation']==='weight'?'selected':''; ?>>权重素材</option></select></div></div>
-      <div class="ad-row"><label>投放终端</label><div class="dm-checks"><?php foreach (array('web'=>'Web','mobile'=>'手机App','tv'=>'TV') as $terminal=>$label) { ?><label><input type="checkbox" name="ads[<?php echo dm_e($ad['id']); ?>][terminals][<?php echo $terminal; ?>]" value="1" <?php echo !empty($ad['terminals'][$terminal])?'checked':''; ?>><?php echo $label; ?></label><?php } ?></div></div>
-      <div class="ad-row"><label>素材（类型/地址/链接/标题/秒或权重）</label><div id="materials-<?php echo dm_e($ad['id']); ?>">
-        <?php foreach ($ad['materials'] as $material) { ?>
-        <div class="ad-material"><select name="ads[<?php echo dm_e($ad['id']); ?>][materials][][type]"><option value="image" <?php echo $material['type']==='image'?'selected':''; ?>>图片</option><option value="video" <?php echo $material['type']==='video'?'selected':''; ?>>视频</option></select><input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][materials][][url]" value="<?php echo dm_e($material['url']); ?>" placeholder="图片/视频地址"><input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][materials][][link]" value="<?php echo dm_e($material['link']); ?>" placeholder="链接，可空"><input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][materials][][duration]" value="<?php echo intval($material['duration']); ?>" title="图片秒数"><input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][materials][][weight]" value="<?php echo intval($material['weight']); ?>" title="权重"></div>
-        <?php } ?>
-      </div><button type="button" class="btn" onclick="adAddMaterial('<?php echo dm_e($ad['id']); ?>')">添加素材</button></div>
-      <div class="ad-row"><label>顶部文字/链接</label><div><input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][text]" value="<?php echo dm_e($ad['text']); ?>" placeholder="仅顶部滚动或需要文字时填写"><input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][text_url]" value="<?php echo dm_e($ad['text_url']); ?>" placeholder="文字链接，可空"></div></div>
-      <div class="ad-row"><label>排期时间戳</label><div>开始 <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][start_at]" value="<?php echo intval($ad['start_at']); ?>" style="width:150px"> 结束 <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][end_at]" value="<?php echo intval($ad['end_at']); ?>" style="width:150px"> <span class="dm-muted">Unix 秒，0 表示不限。开始：<?php echo $ad['start_at']?date('Y-m-d H:i',$ad['start_at']):'不限'; ?>；结束：<?php echo $ad['end_at']?date('Y-m-d H:i',$ad['end_at']):'不限'; ?></span></div></div>
-      <div class="ad-row"><label>会员定向/免广告</label><div><input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][target_gids]" value="<?php echo dm_e(implode(',', $ad['target_gids'])); ?>" placeholder="投放组ID，逗号分隔；空=全部（游客gid=1）"><input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][exempt_gids]" value="<?php echo dm_e(implode(',', $ad['exempt_gids'])); ?>" placeholder="免广告组ID，逗号分隔"></div></div>
-      <div class="ad-row"><label>跳过与关闭</label><div><label><input type="checkbox" name="ads[<?php echo dm_e($ad['id']); ?>][skip_enabled]" value="1" <?php echo !empty($ad['skip_enabled'])?'checked':''; ?>> 允许跳过</label> <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][skip_after]" value="<?php echo intval($ad['skip_after']); ?>" min="0" max="60" style="width:80px"> 秒后可跳过 <label><input type="checkbox" name="ads[<?php echo dm_e($ad['id']); ?>][closable]" value="1" <?php echo !empty($ad['closable'])?'checked':''; ?>> 显示关闭按钮</label></div></div>
-      <div class="ad-row"><label>频控</label><div>每集 <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][frequency][per_episode]" value="<?php echo intval($ad['frequency']['per_episode']); ?>" style="width:70px"> 次；每天 <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][frequency][per_day]" value="<?php echo intval($ad['frequency']['per_day']); ?>" style="width:70px"> 次；最小间隔 <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][frequency][min_interval]" value="<?php echo intval($ad['frequency']['min_interval']); ?>" style="width:80px"> 秒</div></div>
-      <div class="ad-row"><label>贴片位置(%)</label><div>X <input type="number" step="0.1" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][x]" value="<?php echo $ad['sticker']['x']; ?>" style="width:75px"> Y <input type="number" step="0.1" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][y]" value="<?php echo $ad['sticker']['y']; ?>" style="width:75px"> 宽 <input type="number" step="0.1" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][width]" value="<?php echo $ad['sticker']['width']; ?>" style="width:75px"> 高 <input type="number" step="0.1" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][height]" value="<?php echo $ad['sticker']['height']; ?>" style="width:75px"> 显示秒 <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][start]" value="<?php echo intval($ad['sticker']['start']); ?>" style="width:75px"> 至 <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][end]" value="<?php echo intval($ad['sticker']['end']); ?>" style="width:75px">（结束0=全程）</div></div>
-      <div class="ad-row"><label>中插规则</label><div>固定秒 <input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][mid][seconds]" value="<?php echo dm_e(implode(',', $ad['mid']['seconds'])); ?>" placeholder="如300,900">；百分比 <input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][mid][percent]" value="<?php echo dm_e(implode(',', $ad['mid']['percent'])); ?>" placeholder="如30,70">；间隔秒 <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][mid][interval]" value="<?php echo intval($ad['mid']['interval']); ?>" style="width:90px">；每集上限 <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][mid][max_per_episode]" value="<?php echo intval($ad['mid']['max_per_episode']); ?>" style="width:70px">；距片尾至少 <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][mid][min_end_gap]" value="<?php echo intval($ad['mid']['min_end_gap']); ?>" style="width:80px"> 秒</div></div>
-      <div class="ad-row"><label>删除广告</label><div><button type="submit" form="deleteAdForm" name="id" value="<?php echo dm_e($ad['id']); ?>" class="btn" onclick="return confirm('确定删除该广告？')">删除此广告</button></div></div>
+<?php
+$paSlotLabels = array('pre'=>'播放前', 'pause'=>'暂停', 'top'=>'顶部滚动文字', 'sticker'=>'自定义贴片', 'mid'=>'播放中插播');
+?>
+<div class="pa-shell">
+  <div class="pa-notice">播放器广告仅对系统内置的 海洋ARTplayer 生效，其他播放器不会加载这些设置</div>
+  <form method="post" id="addAdForm" action="?action=ad_add" style="display:none"><?php echo admin_csrf_field(); ?><input type="hidden" name="slot" value="pre"></form>
+  <form method="post" action="?action=save_ads">
+    <?php echo admin_csrf_field(); ?>
+    <div class="pa-toolbar">
+      <div><h3>广告位与素材列表</h3><p>展开单条广告进行编辑；摘要中可快速核对广告位和启停状态。</p></div>
+      <button type="submit" form="addAdForm" class="btn pa-btn pa-btn--primary">新增广告</button>
     </div>
-  </details>
-  <?php } ?>
-  <div class="type-actions"><input type="submit" value="保存全部广告" class="btn btn-primary"></div>
-</form>
-<form method="post" action="?action=ad_add" style="margin-top:12px"><?php echo admin_csrf_field(); ?><input type="hidden" name="slot" value="pre"><button class="btn" type="submit">新增播放前广告</button></form>
-<form method="post" id="deleteAdForm" action="?action=ad_delete"><?php echo admin_csrf_field(); ?></form>
-<form method="post" action="?action=ad_migrate_app" style="margin-top:10px"><?php echo admin_csrf_field(); ?><button class="btn" type="submit">导入旧 App 播放前视频</button><span class="dm-muted">导入后默认停用，需手动启用；旧 App 入口停用操作在 app 配置中进行。</span></form>
+
+    <?php foreach ($playerAdsConfig['ads'] as $adIndex => $ad) { $open = $editAdId === $ad['id'] || count($playerAdsConfig['ads']) === 1; ?>
+    <details class="pa-ad-card<?php echo $ad['slot'] === 'sticker' ? ' pa-slot-sticker' : ''; ?>" <?php echo $open ? 'open' : ''; ?>>
+      <summary>
+        <span class="pa-card__name"><?php echo dm_e($ad['name']); ?></span>
+        <span class="pa-badge"><?php echo dm_e($paSlotLabels[$ad['slot']] ?? $ad['slot']); ?></span>
+        <span class="pa-badge <?php echo !empty($ad['enabled']) ? 'pa-badge--on' : 'pa-badge--off'; ?>"><?php echo !empty($ad['enabled']) ? '已启用' : '已停用'; ?></span>
+        <?php if ($ad['slot'] !== 'top') { ?><span class="pa-badge"><?php echo count($ad['materials']); ?> 个素材</span><?php } ?>
+        <span class="pa-card__id"><?php echo dm_e($ad['id']); ?></span>
+      </summary>
+      <div class="pa-ad-body">
+        <section class="pa-form-section">
+          <h3 class="pa-section-title">基础信息与投放终端 <span>用于识别广告并控制展示位置</span></h3>
+          <div class="pa-grid">
+            <div class="pa-field">
+              <label>广告名称</label>
+              <input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][name]" value="<?php echo dm_e($ad['name']); ?>" placeholder="例如：播放前品牌广告">
+            </div>
+            <div class="pa-field">
+              <label>当前状态</label>
+              <div class="pa-inline"><label class="pa-check"><input type="hidden" name="ads[<?php echo dm_e($ad['id']); ?>][enabled]" value="0"><input type="checkbox" name="ads[<?php echo dm_e($ad['id']); ?>][enabled]" value="1" <?php echo !empty($ad['enabled']) ? 'checked' : ''; ?>> 启用此广告</label></div>
+              <p class="pa-field-hint">还需同时开启上方总开关。</p>
+            </div>
+            <div class="pa-field">
+              <label>广告位置</label>
+              <select name="ads[<?php echo dm_e($ad['id']); ?>][slot]" data-pa-slot-select="1" onchange="adSyncSlot(this)"><?php foreach ($paSlotLabels as $slot=>$label) { ?><option value="<?php echo $slot; ?>" <?php echo $ad['slot']===$slot?'selected':''; ?>><?php echo $label; ?></option><?php } ?></select>
+              <p class="pa-field-hint">切换广告位置后，下方仅显示该位置可用的设置。</p>
+            </div>
+            <div class="pa-field">
+              <span class="pa-field-label">投放终端</span>
+              <div class="pa-terminal-grid"><?php foreach (array('web'=>'Web', 'mobile'=>'手机 App', 'tv'=>'TV') as $terminal=>$label) { ?><label class="pa-check"><input type="hidden" name="ads[<?php echo dm_e($ad['id']); ?>][terminals][<?php echo $terminal; ?>]" value="0"><input type="checkbox" name="ads[<?php echo dm_e($ad['id']); ?>][terminals][<?php echo $terminal; ?>]" value="1" <?php echo !empty($ad['terminals'][$terminal])?'checked':''; ?>><?php echo $label; ?></label><?php } ?></div>
+              <p class="pa-field-hint">仅勾选的终端会收到该广告。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="pa-form-section pa-panel" data-pa-slots="pre,pause,sticker,mid" <?php echo $ad['slot'] === 'top' ? 'style="display:none"' : ''; ?>>
+          <h3 class="pa-section-title">广告素材 <span>图片 / 视频地址、点击链接及展示时长</span></h3>
+          <div class="pa-material-scroll">
+            <div class="pa-material-table">
+              <div class="pa-material-head"><span>素材类型</span><span>图片 / 视频地址</span><span>点击链接（可空）</span><span>素材标题（可空）</span><span>展示秒数</span></div>
+              <div id="materials-<?php echo dm_e($ad['id']); ?>">
+                <?php foreach ($ad['materials'] as $materialIndex => $material) { ?>
+                <div class="ad-material"><select name="ads[<?php echo dm_e($ad['id']); ?>][materials][<?php echo intval($materialIndex); ?>][type]" aria-label="素材类型"><option value="image" <?php echo $material['type']==='image'?'selected':''; ?>>图片</option><option value="video" <?php echo $material['type']==='video'?'selected':''; ?>>视频</option></select><input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][materials][<?php echo intval($materialIndex); ?>][url]" value="<?php echo dm_e($material['url']); ?>" placeholder="图片/视频地址" aria-label="素材地址"><input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][materials][<?php echo intval($materialIndex); ?>][link]" value="<?php echo dm_e($material['link']); ?>" placeholder="链接，可空" aria-label="素材链接"><input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][materials][<?php echo intval($materialIndex); ?>][title]" value="<?php echo dm_e($material['title'] ?? ''); ?>" placeholder="标题，可空" aria-label="素材标题"><input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][materials][<?php echo intval($materialIndex); ?>][duration]" value="<?php echo intval($material['duration']); ?>" title="图片或素材展示秒数" aria-label="展示秒数"></div>
+                <?php } ?>
+              </div>
+            </div>
+          </div>
+          <?php if (empty($ad['materials'])) { ?><p class="pa-field-hint">尚未添加素材；没有有效素材时，该广告不会展示。</p><?php } ?>
+          <button type="button" class="btn pa-btn pa-add-material" onclick="adAddMaterial('<?php echo dm_e($ad['id']); ?>')">+ 添加素材</button>
+        </section>
+
+        <section class="pa-form-section pa-panel" data-pa-slots="top" <?php echo $ad['slot'] === 'top' ? '' : 'style="display:none"'; ?>>
+          <h3 class="pa-section-title">顶部文字 <span>仅“顶部滚动文字”广告使用</span></h3>
+          <div class="pa-grid">
+            <div class="pa-field">
+              <label>顶部文字</label>
+              <input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][text]" value="<?php echo dm_e($ad['text']); ?>" placeholder="显示在播放器顶部的滚动文字">
+            </div>
+            <div class="pa-field">
+              <label>顶部文字链接</label>
+              <input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][text_url]" value="<?php echo dm_e($ad['text_url']); ?>" placeholder="文字链接，可空">
+            </div>
+            <div class="pa-field">
+              <label>显示时长（秒）</label>
+              <input type="number" min="0" max="3600" name="ads[<?php echo dm_e($ad['id']); ?>][top_seconds]" value="<?php echo intval($ad['top_seconds'] ?? 0); ?>" placeholder="0">
+            </div>
+          </div>
+          <p class="pa-field-hint">顶部滚动文字广告不需要广告素材，文字留空时该广告不会展示；显示时长填 0 表示一直显示，直到手动关闭或切换页面。</p>
+        </section>
+
+        <section class="pa-form-section pa-panel" data-pa-slots="pre,pause,mid" <?php echo in_array($ad['slot'], array('pre', 'pause', 'mid'), true) ? '' : 'style="display:none"'; ?>>
+          <h3 class="pa-section-title">跳过设置 <span>控制观众是否可以跳过广告</span></h3>
+          <div class="pa-inline">
+            <label class="pa-check"><input type="hidden" name="ads[<?php echo dm_e($ad['id']); ?>][skip_enabled]" value="0"><input type="checkbox" name="ads[<?php echo dm_e($ad['id']); ?>][skip_enabled]" value="1" <?php echo !empty($ad['skip_enabled'])?'checked':''; ?>> 允许跳过</label>
+            <span class="pa-unit">等待 <input type="number" name="ads[<?php echo dm_e($ad['id']); ?>][skip_after]" value="<?php echo intval($ad['skip_after']); ?>" min="0" max="60"> 秒后可跳过</span>
+          </div>
+          <p class="pa-field-hint">等待时间范围为 0–60 秒；0 表示开始后即可跳过。具体表现以各终端播放器为准。</p>
+        </section>
+
+        <section class="pa-form-section pa-panel">
+          <h3 class="pa-section-title">关闭按钮 <span>控制观众是否可以关闭广告</span></h3>
+          <div class="pa-inline">
+            <label class="pa-check"><input type="hidden" name="ads[<?php echo dm_e($ad['id']); ?>][closable]" value="0"><input type="checkbox" name="ads[<?php echo dm_e($ad['id']); ?>][closable]" value="1" <?php echo !empty($ad['closable'])?'checked':''; ?>> 显示关闭按钮</label>
+          </div>
+          <p class="pa-field-hint">关闭后广告不可手动关闭，需等待自身展示结束；播放前广告不显示关闭按钮。</p>
+        </section>
+
+        <section class="pa-form-section pa-panel" data-pa-slots="mid" <?php echo $ad['slot'] === 'mid' ? '' : 'style="display:none"'; ?>>
+          <h3 class="pa-section-title">中插设置 <span>仅“播放中插播”广告使用</span></h3>
+          <div class="pa-field">
+            <label>中插触发秒数</label>
+            <input type="text" name="ads[<?php echo dm_e($ad['id']); ?>][mid][seconds]" value="<?php echo dm_e(implode(',', $ad['mid']['seconds'])); ?>" placeholder="如 300,900">
+            <p class="pa-field-hint">多个秒数用英文逗号分隔。</p>
+          </div>
+        </section>
+
+        <section class="pa-form-section pa-panel" data-pa-slots="sticker" <?php echo $ad['slot'] === 'sticker' ? '' : 'style="display:none"'; ?>>
+          <h3 class="pa-section-title">自定义贴片位置与显示区间 <span>仅“自定义贴片”广告使用</span></h3>
+          <div class="pa-field">
+            <div class="pa-measure-grid">
+              <label class="pa-measure"><span>X 坐标</span><input type="number" step="0.1" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][x]" value="<?php echo dm_e($ad['sticker']['x']); ?>"></label>
+              <label class="pa-measure"><span>Y 坐标</span><input type="number" step="0.1" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][y]" value="<?php echo dm_e($ad['sticker']['y']); ?>"></label>
+              <label class="pa-measure"><span>宽度</span><input type="number" step="0.1" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][width]" value="<?php echo dm_e($ad['sticker']['width']); ?>"></label>
+              <label class="pa-measure"><span>高度</span><input type="number" step="0.1" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][height]" value="<?php echo dm_e($ad['sticker']['height']); ?>"></label>
+              <label class="pa-measure"><span>开始秒</span><input type="number" min="0" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][start]" value="<?php echo intval($ad['sticker']['start']); ?>"></label>
+              <label class="pa-measure"><span>结束秒</span><input type="number" min="0" name="ads[<?php echo dm_e($ad['id']); ?>][sticker][end]" value="<?php echo intval($ad['sticker']['end']); ?>"></label>
+            </div>
+            <p class="pa-field-hint">坐标与宽高单位为百分比；结束秒填 0 表示全程显示。</p>
+          </div>
+        </section>
+
+        <div class="pa-savebar">
+          <div class="pa-savebar__actions">
+            <input type="submit" value="保存" class="btn btn-primary pa-btn pa-btn--primary">
+            <button type="submit" form="deleteAdForm" name="id" value="<?php echo dm_e($ad['id']); ?>" class="btn pa-btn pa-btn--danger" onclick="return confirm('确定删除该广告？')">删除此广告</button>
+          </div>
+          <span>保存会更新当前所有广告的名称、终端、素材与展示规则。</span>
+        </div>
+      </div>
+    </details>
+    <?php } ?>
+
+    <?php if (empty($playerAdsConfig['ads'])) { ?>
+    <div class="pa-empty"><strong>还没有广告位</strong><span>点击上方“新增广告”创建，添加素材后才会实际展示。</span></div>
+    <?php } ?>
+  </form>
+
+  <form method="post" id="deleteAdForm" action="?action=ad_delete"><?php echo admin_csrf_field(); ?></form>
+</div>
+<?php } elseif ($activeTab === 'badge') { ?>
+<?php
+$paBadgePositions = array('tl' => '左上角', 'tr' => '右上角', 'bl' => '左下角', 'br' => '右下角');
+?>
+<div class="pa-shell">
+  <div class="pa-notice">播放器角标仅对系统内置的 海洋ARTplayer 生效，其他播放器模板不会展示该角标。</div>
+  <form method="post" action="?action=save_badge">
+    <?php echo admin_csrf_field(); ?>
+    <section class="pa-form-section pa-panel">
+      <h3 class="pa-section-title">播放器角标 <span>在播放器角落固定展示图片角标</span></h3>
+      <div class="pa-grid">
+        <div class="pa-field">
+          <label>启用状态</label>
+          <div class="pa-inline"><label class="pa-check"><input type="hidden" name="enabled" value="0"><input type="checkbox" name="enabled" value="1" <?php echo !empty($playerBadgeConfig['enabled']) ? 'checked' : ''; ?>> 启用播放器角标</label></div>
+        </div>
+        <div class="pa-field">
+          <label>显示位置</label>
+          <select name="position"><?php foreach ($paBadgePositions as $positionValue => $positionLabel) { ?><option value="<?php echo $positionValue; ?>" <?php echo $playerBadgeConfig['position'] === $positionValue ? 'selected' : ''; ?>><?php echo $positionLabel; ?></option><?php } ?></select>
+        </div>
+        <div class="pa-field">
+          <label>图片地址</label>
+          <input type="text" name="image" value="<?php echo dm_e($playerBadgeConfig['image']); ?>" placeholder="如 /uploads/badge.png">
+          <p class="pa-field-hint">支持站内相对路径或 http(s) 地址；未填写时角标不展示。</p>
+        </div>
+        <div class="pa-field">
+          <label>点击链接（可空）</label>
+          <input type="text" name="link" value="<?php echo dm_e($playerBadgeConfig['link']); ?>" placeholder="点击角标后跳转的地址">
+        </div>
+        <div class="pa-field">
+          <label>宽度（占播放器宽度的 %）</label>
+          <input type="number" name="width" min="3" max="30" value="<?php echo intval($playerBadgeConfig['width']); ?>">
+        </div>
+        <div class="pa-field">
+          <label>不透明度（%）</label>
+          <input type="number" name="opacity" min="0" max="100" value="<?php echo intval($playerBadgeConfig['opacity']); ?>">
+        </div>
+        <div class="pa-field pa-field--full">
+          <span class="pa-field-label">投放终端</span>
+          <div class="pa-terminal-grid"><?php foreach (array('web' => 'Web', 'mobile' => '手机 App', 'tv' => 'TV') as $terminal => $label) { ?><label class="pa-check"><input type="hidden" name="terminals[<?php echo $terminal; ?>]" value="0"><input type="checkbox" name="terminals[<?php echo $terminal; ?>]" value="1" <?php echo !empty($playerBadgeConfig['terminals'][$terminal]) ? 'checked' : ''; ?>><?php echo $label; ?></label><?php } ?></div>
+          <p class="pa-field-hint">仅勾选的终端会展示角标。</p>
+        </div>
+      </div>
+    </section>
+    <div class="pa-savebar">
+      <input type="submit" value="保存" class="btn btn-primary pa-btn pa-btn--primary">
+      <span>保存后立即生效，播放器下次加载时按新配置展示角标。</span>
+    </div>
+  </form>
+</div>
+<?php } elseif ($activeTab === 'parse') { ?>
+<div class="pa-shell">
+  <div class="pa-notice">此处接口为海洋 ARTPlayer 三端共用的解析配置，接口地址留空即删除该接口。<br>原始播放地址会 URL 编码后直接拼接到接口地址末尾，例如填写 <code>https://jx.example.com/api?url=</code>。<br>适配站点留空表示全部站点，多个域名用 # 分割（例如 bilibili.com#b23.tv），也可填写来源后缀辅助匹配。<br>多个接口会并行获取并合并清晰度：同档先跨接口重试，再自动降到下一档。</div>
+  <form method="post" action="?action=save_parse">
+    <?php echo admin_csrf_field(); ?>
+    <section class="pa-form-section pa-panel">
+      <h3 class="pa-section-title">专用解析接口 <span class="pa-parse-count">最多 5 个</span></h3>
+      <div class="pa-parse-list">
+        <?php for ($parseIndex = 0; $parseIndex < 5; $parseIndex++) { ?>
+        <?php
+          $parseItem = isset($playerParseConfig['interfaces'][$parseIndex]) ? $playerParseConfig['interfaces'][$parseIndex] : array();
+          if (is_string($parseItem)) $parseItem = array('name' => '', 'url' => $parseItem, 'sites' => '');
+          $parseName = is_array($parseItem) ? (string)($parseItem['name'] ?? '') : '';
+          $parseUrl = is_array($parseItem) ? (string)($parseItem['url'] ?? '') : '';
+          $parseSites = is_array($parseItem) ? (string)($parseItem['sites'] ?? '') : '';
+        ?>
+        <div class="pa-parse-row">
+          <span class="pa-parse-index"><?php echo $parseIndex + 1; ?></span>
+          <div class="pa-field">
+            <label for="parse-name-<?php echo $parseIndex; ?>">名称</label>
+            <input type="text" id="parse-name-<?php echo $parseIndex; ?>" name="interfaces[<?php echo $parseIndex; ?>][name]" value="<?php echo dm_e($parseName); ?>">
+          </div>
+          <div class="pa-field">
+            <label for="parse-url-<?php echo $parseIndex; ?>">接口地址</label>
+            <input type="text" id="parse-url-<?php echo $parseIndex; ?>" name="interfaces[<?php echo $parseIndex; ?>][url]" value="<?php echo dm_e($parseUrl); ?>">
+          </div>
+          <div class="pa-field">
+            <label for="parse-sites-<?php echo $parseIndex; ?>">适配站点</label>
+            <input type="text" id="parse-sites-<?php echo $parseIndex; ?>" name="interfaces[<?php echo $parseIndex; ?>][sites]" value="<?php echo dm_e($parseSites); ?>">
+          </div>
+        </div>
+        <?php } ?>
+      </div>
+    </section>
+    <div class="pa-savebar">
+      <div class="pa-savebar__actions">
+        <input type="submit" value="保存配置" class="btn btn-primary pa-btn pa-btn--primary">
+      </div>
+      <span>配置独立保存在 data/admin/player_parse.php，不影响基础设置中的通用解析接口。</span>
+    </div>
+  </form>
+</div>
 <?php } else { ?>
-<nav class="player-tabs"><a href="?tab=player" class="<?php echo $activeTab==='player'?'on':''; ?>">常规播放器设置</a><a href="?tab=danmaku" class="<?php echo $activeTab==='danmaku'?'on':''; ?>">弹幕设置</a></nav>
-<?php if ($activeTab === 'danmaku') { ?>
-<form method="post" action="?action=save_danmaku">
-<?php echo admin_csrf_field(); ?>
-<table class="tb_style"><tr class="thead"><td colspan="2" class="td_title">弹幕功能与权限</td></tr>
-<tr><td width="190">弹幕总开关</td><td><label><input type="radio" name="enabled" value="on" <?php echo $dmConfig['enabled']==='on'?'checked':''; ?>> 开启</label> <label><input type="radio" name="enabled" value="off" <?php echo $dmConfig['enabled']!=='on'?'checked':''; ?>> 关闭</label></td></tr>
-<tr><td>终端开关</td><td class="dm-checks"><label><input type="checkbox" name="terminal_web" value="1" <?php echo !empty($dmConfig['terminals']['web'])?'checked':''; ?>> Web</label><label><input type="checkbox" name="terminal_mobile" value="1" <?php echo !empty($dmConfig['terminals']['mobile'])?'checked':''; ?>> 手机 App</label><label><input type="checkbox" name="terminal_tv" value="1" <?php echo !empty($dmConfig['terminals']['tv'])?'checked':''; ?>> TV</label></td></tr>
-<tr><td>游客发送</td><td><label><input type="checkbox" name="guest_send" value="1" <?php echo !empty($dmConfig['guest_send'])?'checked':''; ?>> 允许游客发送（统一显示“游客”，仍受频率、禁止词、禁言和完整播放权限限制）</label></td></tr>
-<tr><td>允许发送的会员组</td><td class="dm-checks"><?php foreach ($memberGroups as $group) { $gid=intval($group['gid']); if($gid===1)continue; ?><label><input type="checkbox" name="allowed_gids[]" value="<?php echo $gid; ?>" <?php echo in_array($gid,$dmConfig['allowed_gids'],true)?'checked':''; ?>><?php echo dm_e($group['gname']); ?>（gid=<?php echo $gid; ?>）</label><?php } ?></td></tr>
-<tr><td>发送间隔/频率</td><td>间隔 <input type="number" name="interval" value="<?php echo intval($dmConfig['interval']); ?>" style="width:70px"> 秒；每 <input type="number" name="rate_window" value="<?php echo intval($dmConfig['rate_window']); ?>" style="width:70px"> 秒最多 <input type="number" name="rate_limit" value="<?php echo intval($dmConfig['rate_limit']); ?>" style="width:70px"> 条</td></tr>
-<tr><td>最大长度</td><td><input type="number" name="max_length" min="1" max="128" value="<?php echo intval($dmConfig['max_length']); ?>"> 个 UTF-8 字符（1–128）</td></tr>
-<tr><td>审核模式</td><td><select name="audit_mode"><option value="open" <?php echo $dmConfig['audit_mode']==='open'?'selected':''; ?>>直接发布</option><option value="review" <?php echo $dmConfig['audit_mode']==='review'?'selected':''; ?>>全部先审后发</option><option value="ai" <?php echo $dmConfig['audit_mode']==='ai'?'selected':''; ?>>AI/敏感词先审</option></select><div class="dm-muted">AI 关闭、超时或异常时，本地禁止词通过后直接发布。</div></td></tr>
-<tr><td>举报自动隐藏阈值</td><td><input type="number" name="report_auto_hide" value="<?php echo intval($dmConfig['report_auto_hide']); ?>"> 个不同会员；0 表示不自动隐藏，仅进入举报复审。</td></tr>
-<tr><td>禁止词</td><td><textarea name="banned_words" style="height:90px"><?php echo dm_e($dmConfig['banned_words']); ?></textarea><div class="dm-muted">支持英文逗号、中文逗号或换行分隔。</div></td></tr>
-<tr><td>禁止发送的用户名</td><td><textarea name="banned_users" style="height:70px"><?php echo dm_e($dmConfig['banned_users']); ?></textarea></td></tr>
-<tr><td>TV/手机快捷短语</td><td><textarea name="quick_phrases"><?php echo dm_e(implode("\n", $dmConfig['quick_phrases'])); ?></textarea><div class="dm-muted">每行一条，建议不超过 12 条。</div></td></tr>
-<tr><td>同步与窗口</td><td>同步间隔 <input type="number" name="sync_interval" value="<?php echo intval($dmConfig['sync_interval']); ?>" style="width:70px"> 秒；列表窗口 <input type="number" name="window_seconds" value="<?php echo intval($dmConfig['window_seconds']); ?>" style="width:80px"> 秒</td></tr>
-<tr><td></td><td><input type="submit" class="btn btn-primary" value="保存弹幕设置"></td></tr>
-</table>
-</form>
-<?php } else { ?>
 
-<form method="post" action="?action=edit">
+<div class="pa-shell">
+  <div class="pa-notice">基础设置用于调整全站播放器的尺寸、缓冲内容、强制播放规则和通用解析接口；海洋 ARTPlayer 的广告、角标及备用专用解析接口请使用上方对应标签。</div>
+  <form method="post" action="?action=edit">
+    <?php echo admin_csrf_field(); ?>
+    <section class="pa-form-section pa-panel">
+      <h3 class="pa-section-title">播放器尺寸与缓冲 <span>分别设置电脑端和手机端展示尺寸</span></h3>
+      <div class="pa-grid">
+        <div class="pa-field">
+          <label for="player-width">电脑端播放器宽度</label>
+          <input type="text" id="player-width" name="playerwidth" value="<?php echo dm_e($playerWidth); ?>" placeholder="如 100% 或 800px">
+        </div>
+        <div class="pa-field">
+          <label for="player-height">电脑端播放器高度</label>
+          <input type="text" id="player-height" name="playerheight" value="<?php echo dm_e($playerHeight); ?>" placeholder="如 100% 或 500px">
+        </div>
+        <div class="pa-field">
+          <label for="mobile-width">手机端播放器宽度</label>
+          <input type="text" id="mobile-width" name="mplayerwidth" value="<?php echo dm_e($mplayerWidth); ?>" placeholder="如 100%">
+        </div>
+        <div class="pa-field">
+          <label for="mobile-height">手机端播放器高度</label>
+          <input type="text" id="mobile-height" name="mplayerheight" value="<?php echo dm_e($mplayerHeight); ?>" placeholder="如 100% 或 300px">
+        </div>
+        <div class="pa-field pa-field--full">
+          <label for="before-ad-url">缓冲地址</label>
+          <input type="text" id="before-ad-url" name="adbeforeplay" value="<?php echo dm_e($playerBeforeAdUrl); ?>" placeholder="播放器缓冲内容地址，可留空">
+        </div>
+        <div class="pa-field pa-field--compact">
+          <label for="before-ad-time">缓冲 / 广告时间</label>
+          <div class="pa-unit"><input type="text" id="before-ad-time" name="adtimebeforeplay" value="<?php echo dm_e($playerBeforeTime); ?>" onkeyup="value=value.replace(/[^1234567890]+/g,'');if(this.value==''){this.value=1};"> <span>秒</span></div>
+          <p class="pa-field-hint">仅用于原有缓冲广告逻辑。</p>
+        </div>
+      </div>
+    </section>
 
-<table class="tb">
-<tr class="thead"><td colspan="2" class="td_title">播放器相关配置</td></tr>
-<tr><td colspan="2" style="border-bottom:;"><div style="padding: 5px;border: 0;border-radius: 4px;color: #a15d5d;font-size: 13px;background-color: #eef5f4;"> 
-播放地址中可填写指定符号扩展第二参数，云盘：密码(地址,密码)，弹幕播放：调用哔哩哔哩弹幕(地址,哔哩哔哩aid)，ckplayer和Dplayer：外挂字幕(地址|字幕地址)
-</div></td></tr>
-<tr>
-<td>电脑端播放器宽度：</td>
-<td><input type="text" name="playerwidth" size="10" value="<?php echo $playerWidth;?>" /></td>
-</tr>
+    <section class="pa-form-section pa-panel">
+      <h3 class="pa-section-title">强制播放与排除规则 <span>控制播放来源使用的播放器</span></h3>
+      <div class="pa-grid">
+        <div class="pa-field pa-field--full">
+          <span class="pa-field-label">强制播放器</span>
+          <div class="pa-radio-group">
+            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="no" <?php if($forcejx=="no") echo 'checked'; ?>> 强制关闭</label>
+            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="jiexi" <?php if($forcejx=="jiexi") echo 'checked'; ?>> 强制解析播放</label>
+            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="dm" <?php if($forcejx=="dm" || $forcejx=="ck" || $forcejx=="dp") echo 'checked'; ?>> 强制海洋ART播放 <span class="pa-badge">弹幕 · 广告 · 连播 · 记忆 · 试看</span></label>
+          </div>
+          <div class="pa-force-help">
+            <p><strong>强制关闭（no）</strong>：不覆盖原始来源后缀，按每集播放数据自带的来源后缀分别处理：dm 使用海洋 ARTPlayer；jiexi 使用下方 A–E 通用解析；url、yunpan 显示对应信息页；其他后缀加载 <code>js/player/{后缀}.html</code> 模板。模板缺失时，直连媒体地址走原生播放内核，非直连地址走海洋专用 JSON 解析兜底。</p>
+            <p><strong>强制解析播放（jiexi）</strong>：未命中“排除后缀”的所有来源统一强制走 A–E 通用解析播放（Web 加载 jiexi.html；手机/TV 加载同源网页宿主中的 jiexi.html，并可切换 A–E）。需先配置至少一个可用的 A–E 接口；手机/TV 未配置时会提示尚未配置解析接口，不会自动改用其他播放器。</p>
+            <p><strong>强制海洋ART播放（dm）</strong>：未命中“排除后缀”的所有来源统一强制使用海洋 ARTPlayer（Web 加载 dm.html；手机/TV 使用原生 Artplayer 内核）。支持弹幕、广告、自动连播、播放记忆、试看和多解析；旧版 ck/dp 配置会自动按 dm 处理。</p>
+            <p><strong>优先级与权限</strong>：“排除后缀”优先于强制设置，命中的来源始终按原后缀播放；Web、手机 App、TV App 三端执行同一套规则。播放密码与付费观看对所有播放来源生效；试看与自动连播仅在最终使用海洋 ARTPlayer 时生效，其他播放来源即使设置了试看秒数也不提供试看，需先购买观看。</p>
+          </div>
+        </div>
+        <div class="pa-field pa-field--full">
+          <label for="unforce-jx">强制播放器排除后缀</label>
+          <input type="text" id="unforce-jx" name="unforcejx" value="<?php echo dm_e($unforcejx); ?>" placeholder="如 youku#yunpan">
+          <p class="pa-field-hint">填写不使用强制播放的来源后缀，多个后缀使用英文 # 分隔（区分大小写）。Web、手机 App、TV App 三端均执行该规则；命中排除后缀的来源按自身模板/来源处理。播放密码与付费观看对全部来源生效；试看与自动连播仅海洋 ARTPlayer 支持。</p>
+        </div>
+      </div>
+    </section>
 
-<tr>
-<td >电脑端播放器高度：</td>
-<td><input type="text" name="playerheight" size="10" value="<?php echo $playerHeight;?>" /></td>
-</tr>
-<tr>
-<td >手机端播放器宽度：</td>
-<td><input type="text" name="mplayerwidth" size="10" value="<?php echo $mplayerWidth;?>" /></td>
-</tr>
-<tr>
+    <section class="pa-form-section pa-panel">
+      <h3 class="pa-section-title">通用解析接口 <span>A–E 共 5 个，供原有 解析播放 调用</span></h3>
+      <div class="pa-parse-list">
+        <?php foreach (range('A', 'E') as $jxLetter) { ?>
+        <?php
+          $jxNameKey = 'jx' . $jxLetter . 'name';
+          $jxApiKey = 'jx' . $jxLetter . 'api';
+          $jxNameValue = isset($$jxNameKey) ? $$jxNameKey : '';
+          $jxApiValue = isset($$jxApiKey) ? $$jxApiKey : '';
+        ?>
+        <div class="pa-jx-row">
+          <span class="pa-parse-index"><?php echo $jxLetter; ?></span>
+          <div class="pa-field">
+            <label for="jx-<?php echo $jxLetter; ?>-name">接口 <?php echo $jxLetter; ?> 名称</label>
+            <input type="text" id="jx-<?php echo $jxLetter; ?>-name" name="jx<?php echo $jxLetter; ?>name" value="<?php echo dm_e($jxNameValue); ?>" placeholder="接口名称，可留空">
+          </div>
+          <div class="pa-field">
+            <label for="jx-<?php echo $jxLetter; ?>-api">接口 <?php echo $jxLetter; ?> 地址</label>
+            <input type="text" id="jx-<?php echo $jxLetter; ?>-api" name="jx<?php echo $jxLetter; ?>api" value="<?php echo dm_e($jxApiValue); ?>" placeholder="请输入解析接口地址，留空表示关闭">
+          </div>
+        </div>
+        <?php } ?>
+      </div>
+      <p class="pa-field-hint">这里的 A–E 接口供原有“解析播放（jiexi）”模板及手机 App、TV App 的网页解析使用，与上方海洋 ARTPlayer 专用 JSON 解析配置互不影响。TV 可在播放页外层用遥控器切换已配置的接口。</p>
+    </section>
 
-<td >手机端播放器高度：</td>
-<td><input type="text" name="mplayerheight" size="10" value="<?php echo $mplayerHeight;?>" /></td>
-</tr>
-
-<tr>
-<td >缓冲地址：</td>
-<td><input type="text" name="adbeforeplay" size="50"  value="<?php echo $playerBeforeAdUrl;?>" /></td>
-</tr>
-
-<tr>
-<td >广告时间：</td>
-<td><input type="text" name="adtimebeforeplay" size="10" value="<?php echo $playerBeforeTime;?>"onkeyup="value=value.replace(/[^1234567890]+/g,'');if(this.value==''){this.value=1};"/> (秒)</td>
-</tr>
-
-<tr>
-<td >强制播放器</td>
-<td>
-
-<input type="radio" name="forcejx" value="no" <?php if($forcejx=="no") echo 'checked';?>>关闭
-&nbsp;&nbsp;&nbsp;
-<input type="radio" name="forcejx" value="jiexi" <?php if($forcejx=="jiexi") echo 'checked';?>>解析播放
-&nbsp;&nbsp;&nbsp;
-<input type="radio" name="forcejx" value="dm" <?php if($forcejx=="dm" || $forcejx=="ck" || $forcejx=="dp") echo 'checked';?>>Video.js 弹幕播放<font style="color:#CC3333;">[弹幕 广告 连播 记忆 试看 外挂字幕]</font>
-</td>
-</tr>
-
-<tr>
-<td >强制播放器排除：</td>
-<td><input type="text" name="unforcejx" size="60" value="<?php echo $unforcejx;?>"/>
-不使用强制播放的后缀，格式：youku#yunpan</td>
-</tr>
-
-
-
-<tr class="thead"><td colspan="2" class="td_title">解析接口配置</td></tr>
-<tr>
-<td >解析接口A：</td>
-<td>名称：<input type="text" name="jxAname" size="10" value="<?php echo $jxAname;?>" /> 地址：<input type="text" name="jxAapi" size="50" value="<?php echo $jxAapi;?>" /></td>
-</tr>
-
-<tr>
-<td >解析接口B：</td>
-<td>名称：<input type="text" name="jxBname" size="10" value="<?php echo $jxBname;?>" /> 地址：<input type="text" name="jxBapi" size="50" value="<?php echo $jxBapi;?>" /></td>
-</tr>
-
-<tr>
-<td >解析接口C：</td>
-<td>名称：<input type="text" name="jxCname" size="10" value="<?php echo $jxCname;?>" /> 地址：<input type="text" name="jxCapi" size="50" value="<?php echo $jxCapi;?>" /></td>
-</tr>
-
-<tr>
-<td >解析接口D：</td>
-<td>名称：<input type="text" name="jxDname" size="10" value="<?php echo $jxDname;?>" /> 地址：<input type="text" name="jxDapi" size="50" value="<?php echo $jxDapi;?>" /></td>
-</tr>
-
-<tr>
-<td >解析接口E：</td>
-<td>名称：<input type="text" name="jxEname" size="10" value="<?php echo $jxEname;?>" /> 地址：<input type="text" name="jxEapi" size="50" value="<?php echo $jxEapi;?>" /></td>
-</tr>
-
-<tr>
-<td >解析接口F：</td>
-<td>名称：<input type="text" name="jxFname" size="10" value="<?php echo $jxFname;?>" /> 地址：<input type="text" name="jxFapi" size="50" value="<?php echo $jxFapi;?>" /></td>
-</tr>
-
-<tr>
-<td >解析接口G：</td>
-<td>名称：<input type="text" name="jxGname" size="10" value="<?php echo $jxGname;?>" /> 地址：<input type="text" name="jxGapi" size="50" value="<?php echo $jxGapi;?>" /></td>
-</tr>
-
-<tr>
-<td >解析接口H：</td>
-<td>名称：<input type="text" name="jxHname" size="10" value="<?php echo $jxHname;?>" /> 地址：<input type="text" name="jxHapi" size="50" value="<?php echo $jxHapi;?>" /></td>
-</tr>
-
-<tr>
-<td >解析接口I：</td>
-<td>名称：<input type="text" name="jxIname" size="10" value="<?php echo $jxIname;?>" /> 地址：<input type="text" name="jxIapi" size="50" value="<?php echo $jxIapi;?>" /></td>
-</tr>
-
-
-
-</table>
-<tr>
-<td><div style="padding: 10px;border: 0;border-radius: 4px;font-size: 13px;background-color: #eef5f4;">
-* 强制播放器为解析播放或者播放来源为解析播放（jiexi）时，接口才生效。<br>
-* 解析接口留空表示关闭该接口，输入内容后自动开启该接口。如果需要删除某个接口，直接清空名称和接口地址内容即可。<br>
-* 以上配置项如出现错误或无法修改，请手动修改/js/play.js文件。
-</div></td>
-</tr>
-<tr><td></td><td><input type="submit" value="确认更新" class="btn" />&nbsp;<input type="button" value="返   回" class="btn" onClick="javascript:history.go(-1)" /><br><br></td></tr>
-
-</table>
-
-</form>
-<?php } ?>
+    <div class="pa-savebar">
+      <div class="pa-savebar__actions">
+        <input type="submit" value="保存基础设置" class="btn btn-primary pa-btn pa-btn--primary">
+        <input type="button" value="返 回" class="btn pa-btn" onclick="javascript:history.go(-1)">
+      </div>
+      <span>配置将写入 /js/play.js；如保存失败或配置异常，请检查该文件写入权限或手动修改。</span>
+    </div>
+  </form>
+</div>
 <?php } ?>
 <script>
 function adAddMaterial(id){
   var box=document.getElementById('materials-'+id);
   if(!box)return;
+  var index=box.querySelectorAll('.ad-material').length;
+  while(box.querySelector('[name="ads['+id+'][materials]['+index+'][url]"]')) index++;
   var row=document.createElement('div');row.className='ad-material';
-  row.innerHTML='<select name="ads['+id+'][materials][][type]"><option value="image">图片</option><option value="video">视频</option></select>'
-    +'<input type="text" name="ads['+id+'][materials][][url]" placeholder="图片/视频地址">'
-    +'<input type="text" name="ads['+id+'][materials][][link]" placeholder="链接，可空">'
-    +'<input type="number" name="ads['+id+'][materials][][duration]" value="5" title="图片秒数">'
-    +'<input type="number" name="ads['+id+'][materials][][weight]" value="1" title="权重">';
+  var name='ads['+id+'][materials]['+index+']';
+  row.innerHTML='<select name="'+name+'[type]"><option value="image">图片</option><option value="video">视频</option></select>'
+    +'<input type="text" name="'+name+'[url]" placeholder="图片/视频地址">'
+    +'<input type="text" name="'+name+'[link]" placeholder="链接，可空">'
+    +'<input type="text" name="'+name+'[title]" placeholder="标题，可空">'
+    +'<input type="number" name="'+name+'[duration]" value="5" title="图片秒数">';
   box.appendChild(row);
 }
+function adSyncSlot(select){
+  var card=select.closest('.pa-ad-card');
+  if(!card)return;
+  var slot=select.value;
+  card.classList.toggle('pa-slot-sticker',slot==='sticker');
+  var panels=card.querySelectorAll('[data-pa-slots]');
+  for(var i=0;i<panels.length;i++){
+    var slots=panels[i].getAttribute('data-pa-slots').split(',');
+    panels[i].style.display=slots.indexOf(slot)>=0?'':'none';
+  }
+}
+document.addEventListener('DOMContentLoaded',function(){
+  var selects=document.querySelectorAll('[data-pa-slot-select]');
+  for(var i=0;i<selects.length;i++) adSyncSlot(selects[i]);
+});
 </script>
 
 <?php

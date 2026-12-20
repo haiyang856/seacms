@@ -34,6 +34,7 @@ export function PasswordModal({ videoId, access, password, setPassword, busy, er
     title="本集受播放密码保护"
     description="请输入播放密码，验证通过后即可观看；会员权益不免除独立密码。"
     onClose={onBack}
+    hideClose
     className="player-access-modal"
   >
     <div className="play-password-layout">
@@ -52,14 +53,15 @@ export function PasswordModal({ videoId, access, password, setPassword, busy, er
   </Modal>
 }
 
-export function PurchaseModal({ videoId, episodeName, access, price, busy, error, loggedIn, onBuy, onRecharge, onVip, onLogin, onBack, onDismiss }) {
+export function PurchaseModal({ videoId, episodeName, access, price, busy, error, loggedIn, onBuy, onRecharge, onVip, onLogin, onBack, onDismiss, hideClose = false, trialMode = false }) {
   const pointsName = access?.points_name || '积分'
   const balance = Number(access?.points || 0)
   const insufficient = loggedIn && balance < price
   return <Modal
-    title={access?.try_seconds > 0 ? '试看已结束，购买观看完整版' : '本集需要购买后观看'}
+    title={trialMode ? '试看已结束，购买观看完整版' : '本集需要购买后观看'}
     description={`${episodeName || '当前剧集'} · 影片编号 ${videoId}`}
     onClose={onDismiss || onBack}
+    hideClose={hideClose}
     className="player-access-modal"
   >
     <div className="access-price-card">

@@ -1,13 +1,24 @@
 import ReactDOM from 'react-dom/client'
-import { HashRouter } from 'react-router-dom'
-import App from './App'
+import { createHashRouter, RouterProvider } from 'react-router-dom'
+import App, { appRoutes } from './App'
+import { bindSafeAreaFallback } from './utils/safeArea'
+import { applyStoredTheme } from './utils/theme'
 import './styles/app.css'
+import './styles/themes.css'
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <HashRouter>
-    <App />
-  </HashRouter>
-)
+bindSafeAreaFallback()
+const initialPlayRoute = /^#\/play(?:\/|$)/.test(window.location.hash)
+document.documentElement.dataset.route = initialPlayRoute ? 'play' : 'app'
+applyStoredTheme()
+
+const router = createHashRouter([
+  {
+    element: <App />,
+    children: appRoutes
+  }
+])
+
+ReactDOM.createRoot(document.getElementById('root')).render(<RouterProvider router={router} />)
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

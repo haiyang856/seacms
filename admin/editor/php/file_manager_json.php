@@ -1,5 +1,6 @@
 <?php 
-session_start();
+require_once dirname(__DIR__, 3) . '/include/session_runtime.php';
+sea_admin_session_start();
 if(empty($_SESSION['sea_admin_id'])){die('ERR');}
 
 

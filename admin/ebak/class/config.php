@@ -17,7 +17,7 @@ $phome_db_username=$cfg_dbuser;
 $phome_db_password=$cfg_dbpwd;
 $phome_db_dbname=$cfg_dbname;
 $baktbpre='';
-$phome_db_char='utf8';
+$phome_db_char='utf8mb4';
 
 //USER
 $set_username='admin';

@@ -1,38 +1,15 @@
 <?php 
 require_once(dirname(__FILE__)."/config.php");
+require_once sea_INC.'/interaction.php';
+require_once sea_INC.'/danmaku.php';
 CheckPurview();
 if(empty($ac))
 {
-	$ac = '';
+	header('Location: admin_memberslist.php');
+	exit();
 }
 
-if($ac=='search')
-{
-	if(empty($uid)&&empty($uname))
-	{
-		ShowMsg("错误，您必须输入一个搜索条件！",'-1');
-		exit();
-	}else
-	{
-		$wheresql = "where";
-		if(!empty($uid)) $wheresql .= " id in ($uid) and";
-		if(!empty($uname)) 
-		{
-			$uname = str_replace('*','%',$uname);
-			$wheresql .= " username like '$uname'";
-		}
-	}
-	$wheresql = rtrim($wheresql,'and');
-	$sql = "select * from sea_member $wheresql";
-	$dsql->SetQuery($sql);
-	$dsql->Execute('search_list');
-	$srow = array();
-	while($row=$dsql->GetArray('search_list'))
-	{
-		$srow[] = $row;
-	}
-}
-elseif($ac=='clear')
+if($ac=='clear')
 {
 	if(empty($uid1)&&empty($uname1))
 	{
@@ -67,6 +44,7 @@ elseif($ac=='clear')
 }elseif($ac=='edit')
 {
 	$id=intval($id);
+	$muteStatus = ci_mute_status($id);
 	$row = $dsql->GetOne("select * from sea_member where id='$id'");
 	if(!is_array($row))
 	{
@@ -76,8 +54,38 @@ elseif($ac=='clear')
 }
 elseif($ac=='editsave')
 {
+	if($_SERVER['REQUEST_METHOD'] !== 'POST')
+	{
+		ShowMsg('请通过会员编辑表单提交保存','-1');
+		exit();
+	}
+	$id = intval($id);
 	$gid = intval($gid);
-	$upoints = intval($upoints);	
+	$upoints = intval($upoints);
+	$email = isset($email) ? trim((string)$email) : '';
+	if($email !== '' && !filter_var(stripslashes($email), FILTER_VALIDATE_EMAIL))
+	{
+		ShowMsg('邮箱格式不正确，请填写正确的邮箱地址','-1');
+		exit();
+	}
+
+	// 只有表单实际提交 mute_days 才修改禁言；未勾选“修改禁言”时保持原值。
+	$muteDays = null;
+	if(array_key_exists('mute_days', $_POST))
+	{
+		$muteDays = trim((string)$_POST['mute_days']);
+		if($muteDays !== '' && !preg_match('/^\d+$/D', $muteDays))
+		{
+			ShowMsg('禁言天数只能为留空、0 或正整数', '-1');
+			exit();
+		}
+		if($muteDays !== '' && intval($muteDays) > 36500)
+		{
+			ShowMsg('禁言天数不能超过 36500 天', '-1');
+			exit();
+		}
+	}
+	$muteReason = isset($_POST['mute_reason']) ? trim(stripslashes((string)$_POST['mute_reason'])) : '';
 
 	$vipendtime2=strtotime($vipendtime);
 
@@ -88,12 +96,22 @@ elseif($ac=='editsave')
 			{$sql="update sea_member set gid=$gid,points=$upoints,email='$email',state=$ustate,vipendtime='$vipendtime2' where id=$id";}
 		else
 			{
-				$psd=substr(md5($psd),5,20);
+				$psd=addslashes(password_hash($psd, PASSWORD_DEFAULT));
 				$sql="update sea_member set gid=$gid,points=$upoints,email='$email',state=$ustate,password='$psd',vipendtime='$vipendtime2' where id=$id";}
 				
 	if($dsql->ExecuteNoneQuery($sql))
 	{
-		ShowMsg("更新成功",'-1');
+		meili_sync_member($id, 'upsert');
+		if($muteDays !== null)
+		{
+			$adminName = (string)($cuserLogin->userName ?? ($_SESSION['sea_admin_name'] ?? 'admin'));
+			if(!ci_set_mute($id, $muteDays, $muteReason, $adminName))
+			{
+				ShowMsg('会员资料已更新，但禁言设置保存失败（会员可能不存在）', '-1');
+				exit();
+			}
+		}
+		ShowMsg("更新成功",'?ac=edit&id='.$id);
 	}
 	else
 	{
@@ -105,6 +123,7 @@ elseif($ac=='editsave')
 	$sql = "delete from sea_member where id='$id'";
 	if($dsql->ExecuteNoneQuery($sql))
 	{
+		meili_sync_member(intval($id), 'delete');
 		ShowMsg("删除成功",'admin_members.php');
 	}else
 	{
@@ -117,6 +136,7 @@ elseif($ac=='del2')
 	$sql = "delete from sea_member where id='$id'";
 	if($dsql->ExecuteNoneQuery($sql))
 	{
+		meili_sync_member(intval($id), 'delete');
 		ShowMsg("删除成功",'admin_memberslist.php');
 	}else
 	{
@@ -131,11 +151,14 @@ elseif($ac=='delall')
 		ShowMsg("请选择要删除的用户",'-1');
 		exit();
 	}
+	$delIds = array();
 	foreach($uidarray as $id)
 	{
 		$sql = "delete from sea_member where id='$id'";
 		$dsql->ExecuteNoneQuery($sql);
+		$delIds[] = intval($id);
 	}
+	if (!empty($delIds)) meili_sync_members($delIds, 'delete');
 	ShowMsg("删除成功",'admin_members.php');
 	exit();
 }
@@ -146,11 +169,14 @@ elseif($ac=='delall2')
 		ShowMsg("请选择要删除的用户",'-1');
 		exit();
 	}
+	$delIds = array();
 	foreach($uidarray as $id)
 	{
 		$sql = "delete from sea_member where id='$id'";
 		$dsql->ExecuteNoneQuery($sql);
+		$delIds[] = intval($id);
 	}
+	if (!empty($delIds)) meili_sync_members($delIds, 'delete');
 	ShowMsg("删除成功",'admin_memberslist.php');
 	exit();
 }

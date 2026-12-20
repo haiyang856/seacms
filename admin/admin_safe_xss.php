@@ -8,6 +8,9 @@ CheckPurview();
 require_once('../data/common.inc.php'); 
 $mysqli = new mysqli($cfg_dbhost,$cfg_dbuser,$cfg_dbpwd,$cfg_dbname,$cfg_dbport);
 if ($mysqli->connect_error) {die("数据库连接失败" . $mysqli->connect_error);}
+$mysqli->set_charset(!empty($cfg_db_language) ? $cfg_db_language : 'utf8mb4');
+// 保留非严格模式兼容旧版空字符串写入数值列；启用 ONLY_FULL_GROUP_BY 暴露非法分组查询
+$mysqli->query("SET sql_mode='ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION'");
 
 /***********
 $tables = $mysqli->query("SHOW TABLES");
@@ -65,7 +68,7 @@ $Tarray=array('sea_admin999name999id','sea_admin999password999id','sea_admin999l
 <script>
 function loading() {
 document.getElementById('loaddiv1').style.visibility = 'hidden';
-location.href='admin_safe_xss.php?action=delXSS&page=1&tkey=0';
+location.href='admin_safe_xss.php?action=delXSS&page=1&tkey=0&csrf_token=<?php echo urlencode(admin_csrf_token());?>';
 }
 </script>
 <?php 
@@ -127,8 +130,8 @@ while($row = $result->fetch_assoc()) {                                          
 
 // 生成下次执行的url
 $nextpage='';
-if($page < $pagecount){$nextpage='admin_safe_xss.php?action=delXSS&page='.$page2.'&tkey='.$tkey;}
-else{$nextpage='admin_safe_xss.php?action=delXSS&page=1&tkey='.$tkey2;}
+if($page < $pagecount){$nextpage='admin_safe_xss.php?action=delXSS&page='.$page2.'&tkey='.$tkey.'&csrf_token='.urlencode(admin_csrf_token());}
+else{$nextpage='admin_safe_xss.php?action=delXSS&page=1&tkey='.$tkey2.'&csrf_token='.urlencode(admin_csrf_token());}
 
 //跳转到下一页 or 任务结束 跳出
 if($tkey2 < $COLcount){

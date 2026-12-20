@@ -1,130 +1,80 @@
-<html>
-<head>
-<title>安装向导 - 海洋CMS</title>
-<meta http-equiv="content-type" content="text/html;charset=utf-8" />
-<link href="images/style.css"rel="stylesheet" type="text/css"  />
-</head>
+<?php $activeStep = 4; include __DIR__.'/header.html'; ?>
+    <form class="config-form" action="index.php" method="post" name="form1" id="configForm">
+      <input type="hidden" name="step" value="4" />
+      <input type="hidden" id="cmsPath" name="cmspath" value="<?php echo htmlspecialchars($basepath, ENT_QUOTES, 'UTF-8'); ?>" />
+      <div class="steps-area">
 
-<body scroll="no">
-<div class="b">
-	<div class="main">
-		<div class="head">
-			<div class="h_right"><a href="//www.seacms.net" target="_blank">官方网站</a><span>|</span><a href="//www.seacms.net" target="_blank">交流论坛</a></div>
-			<img src="images/logo.png" />
-		</div>
-		<div class="cont">
-			<div class="c_top"></div>
-			<div class="c_c">
-				<div class="c_c_left">
-					<ul>
-						<li class="">1、欢迎界面</li>
-						<li class="">2、阅读协议</li>
-						<li class="">3、环境检测</li>
-						<li class="on">4、参数配置</li>
-						<li class="">5、安装完成</li>
-					</ul>
-				</div>
-				<div class="c_c_right">
-<form action="index.php" method="post" name="form1">
-<input type="hidden" name="step" value="4" />
-<div class="content">
-	<h2>填写数据库配置和网站配置信息</h2>
-<table class="tb">
-<tr>
-			<th colspan="2">数据库设置</th>
-		</tr>
+        <!-- Step 4 配置信息 -->
+        <section class="step-panel active no-anim" data-step="4">
+          <div class="eyebrow">CONFIGURATION</div>
+          <h1>配置信息</h1>
+          <p class="lead">请填写站点与数据库信息。带 <span style="color:#ef4444">*</span> 的项目为必填项。</p>
 
-			<tr>
-				<td width="90">数据库地址：</td>
-				<td><input class="inp" name="dbhost" id="dbhost" type="text" value="127.0.0.1" /><font style="color:#918b8b">数据库地址通常为localhost或127.0.0.1</font></td>
-			</tr>
-			<tr>
-				<td width="90">数据库端口：</td>
-				<td><input class="inp" name="dbport" id="dbhost" type="text" value="3306" /><font style="color:#918b8b">数据库端口通常为3306</font></td>
-			</tr>
-			<tr>
-				<td width="90">数据库名称：</td>
-				<td>
-					<input class="inp" name="dbname" id="dbname" type="text" value="<?php echo $dfDbname; ?>" /><font style="color:#918b8b">数据库名如存在将会被清空</font>
-					</td>
-			</tr>
-			<tr>
-				<td width="90">数据库用户：</td>
-				<td><input class="inp" name="dbuser" id="dbuser" type="text" value="root"  /><font style="color:#918b8b">数据库用户不建议用root用户</font></td>
-			</tr>
-			<tr>
-				<td width="90">数据库密码：</td>
-				<td>
-				  <div style='float:left;margin-right:3px;'><input class="inp" name="dbpwd" id="dbpwd" type="text"  /><input class="inp" name="dbprefix" type="hidden" value="sea_" /></div>
-				  <div style='float:left' id='dbpwdsta'></div>
-				<font style="color:#918b8b">数据库用户的连接密码</font></td>
-			</tr>
-			
-				
-				
-						
-			
-			<tr>
-				<td width="90">数据库编码：</td>
-				<td>
-						<input  type="radio" name="dblang" id="dblang_utf8" value="utf8mb4" checked="checked" /><label for="dblang_utf8">UTF8MB4</label>
-						<!--<input class="inp" type="radio" name="dblang" id="dblang_latin1" value="latin1" /><label for="dblang_latin1">LATIN1</label>
-						<small>仅对4.1+以上版本的MySql选择</small>-->
-				</td>
-			</tr>
-		</table>
+          <div class="form-section">
+            <h3><span class="sec-bar"></span>站点信息</h3>
+            <div class="grid2">
+              <div class="field" id="f-site"><label>站点名称<span class="req">*</span></label><input type="text" id="siteName" name="webname" value="<?php echo htmlspecialchars($webname, ENT_QUOTES, 'UTF-8'); ?>" placeholder="例如：我的企业官网"><span class="err-msg">请输入站点名称</span></div>
+              <div class="field"><label>站点域名</label><input type="text" id="siteDomain" name="baseurl" value="<?php echo htmlspecialchars($baseurl, ENT_QUOTES, 'UTF-8'); ?>" placeholder="www.example.com"><span class="hint">网站地址，如：http://www.seacms.net</span></div>
+            </div>
+          </div>
 
-		<table class="tb">
-		<tr>
-			<th colspan="2">管理员设置</th>
-		</tr>
+          <div class="divider"></div>
 
-			<tr>
-				<td width="90">用户名：</td>
-				<td>
-					<input id="adm_user" class="inp" name="adminuser" type="text" value="admin"  /><font style="color:#918b8b">管理员，请使用英文和数字</font>
-				</td>
-			</tr>
-			<tr>
-				<td width="90">密　码：</td>
-				<td><input id="adm_pass" class="inp" name="adminpwd" type="text" value="admin"  /><font style="color:#918b8b">后台管理员密码</font></td>
-			</tr>
-		</table>
+          <div class="form-section">
+            <h3><span class="sec-bar"></span>数据库配置</h3>
+            <div class="grid2">
+              <div class="field" id="f-dbhost"><label>数据库地址<span class="req">*</span></label><input type="text" id="dbHost" name="dbhost" value="127.0.0.1"><span class="hint">数据库地址通常为 localhost 或 127.0.0.1</span><span class="err-msg">请输入数据库地址</span></div>
+              <div class="field"><label>端口</label><input type="text" id="dbPort" name="dbport" value="3306"><span class="hint">数据库端口通常为 3306</span></div>
+              <div class="field" id="f-dbname"><label>数据库名<span class="req">*</span></label><input type="text" id="dbName" name="dbname" value="<?php echo htmlspecialchars($dfDbname, ENT_QUOTES, 'UTF-8'); ?>" placeholder="seacms"><span class="hint">数据库名如存在将会被清空</span><span class="err-msg">请输入数据库名</span></div>
+              <div class="field" id="f-dbuser"><label>用户名<span class="req">*</span></label><input type="text" id="dbUser" name="dbuser" value="root" placeholder="root"><span class="hint">数据库用户不建议用 root 用户</span><span class="err-msg">请输入用户名</span></div>
+              <div class="field"><label>数据库密码</label><input type="password" id="dbPass" name="dbpwd" value="" placeholder="请输入数据库密码"><span class="hint">数据库用户的连接密码</span></div>
+              <div class="field"><label>数据库编码</label><input type="text" id="dbCharset" value="UTF8MB4" readonly><span class="hint">固定为 UTF8MB4，不允许修改</span></div>
+            </div>
+          </div>
 
-		
-		<table class="tb">
-		<tr>
-			<th colspan="2">网站设置</th>
-		</tr>
+          <div class="divider"></div>
 
-			<tr>
-				<td  width="90">网站名称：</td>
-				<td>
-					<input class="inp" name="webname" type="text"  value="影视大全" />
-				<font style="color:#918b8b">请填写您的网站名称</font></td>
-			</tr>
-			<tr>
-				<td  width="90"> 网站网址：</td>
-				<td><input class="inp" name="baseurl" type="text" value="<?php echo $baseurl; ?>"  /><font style="color:#918b8b">网站地址，如：http://www.seacms.net</font></td>
-			</tr>
-			<tr>
-				<td  width="90">安装目录：</td>
-				<td><input class="inp" name="cmspath" type="text"  value="<?php echo $basepath; ?>" /><font style="color:#918b8b">根目录不用填写,不建议安装在二级目录</font></td>
-			</tr>
-		</table>
+          <div class="form-section">
+            <h3><span class="sec-bar"></span>管理员账号</h3>
+            <div class="grid2">
+              <div class="field" id="f-admin"><label>管理员账号<span class="req">*</span></label><input type="text" id="adminUser" name="adminuser" value="admin" placeholder="admin"><span class="hint">管理员，请使用英文和数字</span><span class="err-msg">请输入管理员账号</span></div>
+              <div class="field" id="f-apass"><label>管理员密码<span class="req">*</span></label><input type="password" id="adminPass" name="adminpwd" value=""><span class="hint">后台管理员密码</span><span class="err-msg">请输入管理员密码</span></div>
+            </div>
+          </div>
+        </section>
 
-</div>
-<div class="button"><a href="javascript:document.form1.submit();">下一步</a> <a href="index.php?step=2">上一步</a></div>
-				</div>
-			</div>
-			<div class="c_btm"></div>
-		</div>
-	</div>
-</div>
-</form>
+      </div>
 
-<div style="display:none;">
-<script language="JavaScript" type="text/javascript" charset="utf-8" src="//www.seacms.net/api/install.js"></script>
-</div>	
-</body>
-</html>
+      <div class="actions">
+        <a class="btn" href="index.php?step=2">上一步</a>
+        <button type="submit" class="btn primary"><span>立即安装</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="m9 6 6 6-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </form>
+
+<script>
+(function(){
+  var form = document.getElementById('configForm');
+  var checks = [
+    ['siteName', 'f-site'], ['dbHost', 'f-dbhost'], ['dbName', 'f-dbname'],
+    ['dbUser', 'f-dbuser'], ['adminUser', 'f-admin'], ['adminPass', 'f-apass']
+  ];
+  form.addEventListener('submit', function(e){
+    var ok = true;
+    checks.forEach(function(c){
+      var input = document.getElementById(c[0]);
+      var field = document.getElementById(c[1]);
+      var bad = !input.value.trim();
+      field.classList.toggle('error', bad);
+      if (bad) { ok = false; }
+    });
+    if (!ok) { e.preventDefault(); }
+  });
+  checks.forEach(function(c){
+    var input = document.getElementById(c[0]);
+    input.addEventListener('input', function(){
+      document.getElementById(c[1]).classList.remove('error');
+    });
+  });
+})();
+</script>
+<?php include __DIR__.'/footer.html'; ?>

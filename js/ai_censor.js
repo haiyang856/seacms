@@ -20,7 +20,7 @@
 		addHidden(form, 'ai_ts', t.ts);
 	};
 
-	window.seaAiCheckThen = function(scene, text, next){
+	window.seaAiCheckThen = function(scene, text, next, cancel){
 		text = (text || '').trim();
 		if(!text){ next(); return; }
 
@@ -35,6 +35,7 @@
 			.then(function(d){
 				if(d && d.ok && d.bad){
 					alert('检测到不合规内容！');
+					if(typeof cancel === 'function') cancel(d);
 					return;
 				}
 				if(d && d.ticket){

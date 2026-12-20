@@ -9,67 +9,16 @@
 </head>
 <body>
 <!--当前导航-->
-<script type="text/JavaScript">if(parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;会员&nbsp;&raquo;&nbsp;会员搜索 ';</script>
+<script type="text/JavaScript">if(parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;会员&nbsp;&raquo;&nbsp;用户编辑 ';</script>
 <div class="r_main">
   <div class="r_content">
     <div class="r_content_1">
       <?php
-      if($ac=='search')
-	  {
-      ?>
-
-      <form action="?ac=delall" method="post"  name="delform" id="delform" >
-      <table class="tb_style" id="tb_search_members" width="100%" border="0" cellpadding="0" cellspacing="0" >
-      <tr class="thead">
-        <td colspan="9" class="td_title">用户管理</td>
-      </tr></table>
-	   <table class="tb_style" id="tb_search_members" width="100%" border="0" cellpadding="0" cellspacing="0" >
-      <tr>
-      <td class="td_border" colspan="10" align="center"  height="30" >共搜索到 <?php echo count($srow); ?> 名符合条件的用户<a href="admin_members.php">重新搜索</a>
-      <td></tr>
-      <?php
-      	if(isset($srow[0]))
-        {
-       ?>
-      <tr height="30" bgcolor="#f5fafe"><td class="td_border">&nbsp;</td><td class="td_border">UID</td><td class="td_border">用户名</td><td class="td_border">邮箱</td><td class="td_border">注册时间</td><td class="td_border">注册IP</td><td class="td_border">用户组</td><td class="td_border">用户积分</td><td class="td_border">会员状态</td><td class="td_border">操作</td></tr>
-      <?php
-      	}
-      	foreach($srow as $row)
-        {
-        	$rs = $dsql->GetOne("select gname from sea_member_group where gid = ".$row['gid']);$rs=is_array($rs)?$rs:array();         	echo '<tr bgcolor="#FFF" style="background-color:#FFF" onmouseover="style.backgroundColor=\'#E6F2FB\'" onmouseout="style.backgroundColor=\'#FFF\'">';
-            echo '<td class="td_border" height="30" ><input class="checkbox" type="checkbox" value="'.$row['id'].'" name="uidarray[]"></td>';
-            echo '<td class="td_border" height="30" >'.$row['id'].'</td>';
-            echo '<td class="td_border" height="30" >'.$row['username'].'</td>';
-            echo '<td class="td_border" height="30" >'.$row['email'].'</td>';
-            echo '<td class="td_border" height="30" >'.date('Y-m-d H:i:s',$row['regtime']).'</td>';
-            echo '<td class="td_border" height="30" >'.$row['regip'].'</td>';
-            echo '<td class="td_border" height="30" >'.$rs['gname'].'</td>';
-            echo '<td class="td_border" height="30" >'.$row['points'].'</td>';
-            echo '<td class="td_border" height="30" >'.($row['state']?'正常':'禁止').'</td>';
-            echo '<td class="td_border" height="30" ><a href="?ac=edit&id='.$row['id'].'">编辑</a>&nbsp;<a href="sendmail.php?smtprmail='.$row['email'].'&username='.$row['username'].'">发邮件</a>&nbsp;<a href="sendmsg.php?username='.$row['username'].'">发消息</a>&nbsp;<a href="?ac=del&id='.$row['id'].'" onclick="if(confirm(\'确定删除？操作不可恢复\')){return true;}else{return false;}">删除</a></td>';
-      		echo '</tr>';
-      	}
-        unset($rs);
-        if(isset($srow[0]))
-        {
-      ?>
-      <tr>
-      <td class="td_border" colspan="10" height="30">
-      <input class="checkbox" type="checkbox" onclick="checkAll(this.checked,'input','uidarray[]')" name="chkall">
-删? &nbsp;
-<input id="submit_submit" class="rb1" type="submit" value="提 交" title="按 Enter 键可随时提交你的修改" name="submit">
-      </td></tr>
-      <?php 
-      	}
-      ?>
-      </table>
-      </form>
-      <?php
-      }
-      elseif($ac=='edit')
+      if($ac=='edit')
 	  {
       ?>
       <form action="?ac=editsave" method="post">
+      <?php echo admin_csrf_field(); ?>
       <input type="hidden" name="id" value="<?php echo $id?>" />
        <table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style">
       <tr class="thead">
@@ -124,6 +73,19 @@
             正常</label></td>
       </tr>
 	  <tr>
+        <td class="td_border" width="11%" height="30">&nbsp;禁言设置（天）：</td>
+        <td class="td_border">
+          <?php if(!empty($muteStatus['muted'])) { $muteUntil = intval($muteStatus['until']); ?>
+            <strong style="color:#b54708">当前：<?php echo $muteUntil === 0 ? '永久禁言' : '禁言至 '.ci_e(date('Y-m-d H:i', $muteUntil)); ?></strong>
+            <span>原因：<?php echo ci_e($muteStatus['reason']); ?></span><br>
+          <?php } else { ?><span style="color:#0a7d32">当前：未处于有效禁言</span><br><?php } ?>
+          <label><input type="checkbox" id="mute_edit" value="1" onchange="document.getElementById('mute_days').disabled=!this.checked;document.getElementById('mute_reason').disabled=!this.checked;"> 修改禁言</label>
+          <input id="mute_days" name="mute_days" type="text" value="" size="8" disabled placeholder="留空解除" />
+          <input id="mute_reason" name="mute_reason" type="text" value="" size="28" maxlength="255" disabled placeholder="禁言原因（可选）" /><br>
+          <span style="color:#667085;line-height:20px">勾选后填写：留空解除当前禁言，0 为永久，数字表示禁言天数；不修改请保持“修改禁言”未勾选。</span>
+        </td>
+      </tr>
+      <tr>
         <td class="td_border" width="11%" height="30">&nbsp;用户头像：</td>
         <td class="td_border">
 		<?php if($row['pic']==""){$row['pic']='uploads/user/a.png';} ?>
@@ -133,44 +95,12 @@
       </tr>
       <tr>
         <td height="30" colspan="2" class="td_border">&nbsp;<input class="rb1" type="submit" value="确认保存" name="Submit">&nbsp;
-        <input class="rb1" type="button" onclick="history.go(-1)" value="返 回"></td>
+        <input class="rb1" type="button" onclick="location.href='admin_memberslist.php'" value="返 回"></td>
       </tr>
     </table>
   	</form>
       <?php 
-      }else
-      {
-      ?>
-      <table width="100%" id="tb_search_member" border="0" cellpadding="0" cellspacing="0" class="tb_style" style="<?php if(!empty($ac)) echo 'display:none';?>" >
-        <form action="?ac=search" method="post"  name="form1" id="form1" >
-        
-      <tr class="thead">
-        <td colspan="2" class="td_title">用户管理</td>
-      </tr>
-          <tr>
-            <td height="30"  colspan="2" align="left" class="td_border">&nbsp;用户名:</td>
-          </tr>
-          <tr>
-            <td class="td_border" height="30" >&nbsp;
-              <input type="text" style="width:250px" name="uname" id="uname"  value="" />
-              &nbsp;可使用通配符 *</td>
-          </tr>
-          <tr>
-            <td  colspan="2"  height="30" align="left" class="td_border">&nbsp;用户 UID:</td>
-          </tr>
-          <tr>
-            <td class="td_border" height="30" >&nbsp;
-              <input type="text" style="width:250px" name="uid" id="uid"  value="" />
-              &nbsp;多个值之间用半角逗号 "," 隔开。</td>
-          </tr>
-          <tr>
-            <td height="30" class="td_border">&nbsp;
-              <input type="submit" name="Submit"  value="搜 索" class="rb1" /> </td>
-          </tr>
-        </form>
-      </table>
-      <?php 
-      	}
+      }
       ?>
     </div>
   </div>

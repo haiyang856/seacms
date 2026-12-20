@@ -274,7 +274,7 @@ function getNewsHit(nid){
 
 function markscore0(vd,d,t,s,l,ac){
 	var alt=['很差','较差','还行','推荐','力荐'],url=ac=='news' ? ["/"+sitePath+"include/ajax.php?id="+vd+"&action=newsscore","/"+sitePath+"include/ajax.php?id="+vd+"&action=scorenews&score="] : ["/"+sitePath+"include/ajax.php?id="+vd+"&action=videoscore","/"+sitePath+"include/ajax.php?id="+vd+"&action=score&score="],
-	x=d,y=(Math.round(s / x * 100) / 100) || 0,id='BT'+(new Date()).getTime();
+	x=d,y=x > 0 ? (Math.round(s / x * 100) / 100) : 0,id='BT'+(new Date()).getTime();
 	document.write('<div style="padding:5px 10px;border:1px solid #CCC">\
 			<div style="color:#000"><strong>我来评分(请您参与评分，体现您的观点)</strong></div>\
 			<div>共 <strong style="font-size:14px;color:red" id="MARK_B1"> '+x+' </strong> 个人评分， 平均分 <strong style="font-size:14px;color:red" id="MARK_B2"> '+y+' </strong>， 总得分 <strong style="font-size:14px;color:red" id="MARK_B3"> '+s+' </strong> <strong style="font-size:14px;color:red" id="MARK_B4"></strong></div>\
@@ -301,7 +301,7 @@ function markscore0(vd,d,t,s,l,ac){
 		var a=obj.responseText
 		try{
 			a.replace(/\[(\d+),(\d+),(\d+)\]/i,function ($0,d,t,s){
-				var x=parseInt(d),y=(Math.round(parseInt(s) / x * 100) / 100) || 0;
+				var x=parseInt(d),y=x > 0 ? (Math.round(parseInt(s) / x * 100) / 100) : 0;
 				document.getElementById('MARK_B1').innerHTML=x;
 				document.getElementById('MARK_B2').innerHTML=y;
 				document.getElementById('MARK_B3').innerHTML=s;
@@ -313,7 +313,7 @@ function showpf()
 	{document.getElementById('seacmsvpf1').style.display="none";document.getElementById('seacmsvpf2').style.display="inline";}
 function markscore1(vd,d,t,s,l,ac){
 	var alt=['很差','较差','还行','推荐','力荐'],src=['/'+sitePath+'pic/star0.gif','/'+sitePath+'pic/star1.gif'],url=ac=='news' ? ["/"+sitePath+"include/ajax.php?id="+vd+"&action=newsscore","/"+sitePath+"include/ajax.php?id="+vd+"&action=scorenews&score="] : ["/"+sitePath+"include/ajax.php?id="+vd+"&action=videoscore","/"+sitePath+"include/ajax.php?id="+vd+"&action=score&score="],
-	x=d,y=(Math.round(s / x * 100) / 100) || 0,id='STAR'+(new Date()).getTime();
+	x=d,y=x > 0 ? (Math.round(s / x * 100) / 100) : 0,id='STAR'+(new Date()).getTime();
 	document.write('<span id="'+id+'" style="padding:5px">');
 	
 	document.write('<span id="seacmsvpf1" onmouseover=showpf()></span>');

@@ -67,8 +67,8 @@ $aid=$row->id;
 <?php
 }
 ?>
-    <tr><td  colspan="6"><div class="pages"><label>全选<input type="checkbox" name="chkall" id="chkall" class="checkbox" onclick="checkAll(this.checked,'input','e_id[]')" /></label><label>反选<input type="checkbox" name="chkothers" id="chkothers" class="checkbox" onclick="checkOthers('input','e_id[]')" /></label><input type="submit" value="批量删除" onclick="if(confirm('确定要删除吗')){linkform.action='?action=delall';}else{return false}" class="rb1"  />&nbsp;&nbsp;<input type="submit" value="批量修改选中友情链接" name="Submit"  class="rb1"  onclick="linkform.action='?action=editall';"/><br />页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条  <a href="?page=1">首页</a> <a href="?page=<?php echo ($page-1);?>">上一页</a> <?php
-$pagelistLen = min(10, $TotalPage);
+    <tr><td  colspan="6"><div class="pages"><label>全选<input type="checkbox" name="chkall" id="chkall" class="checkbox" onclick="checkAll(this.checked,'input','e_id[]')" /></label><label>反选<input type="checkbox" name="chkothers" id="chkothers" class="checkbox" onclick="checkOthers('input','e_id[]')" /></label><input type="submit" value="批量删除" onclick="if(confirm('确定要删除吗')){linkform.action='?action=delall';}else{return false}" class="rb1"  />&nbsp;&nbsp;<input type="submit" value="批量修改选中友情链接" name="Submit"  class="rb1"  onclick="linkform.action='?action=editall';"/><br />页<?php echo $page;?>/<?php echo $TotalPage;?> 数<?php echo $numPerPage;?>/<?php echo $TotalResult;?>  <a href="?page=1">首页</a> <a href="?page=<?php echo ($page-1);?>">上一页</a> <?php
+$pagelistLen = min(3, $TotalPage);
 $beforePages = intval(ceil($pagelistLen / 2) - 1);
 if ($page - $beforePages < 1) { $beginPage = 1; $endPage = $pagelistLen; }
 elseif ($page - $beforePages + $pagelistLen > $TotalPage) { $beginPage = $TotalPage - $pagelistLen + 1; $endPage = $TotalPage; }

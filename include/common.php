@@ -1,10 +1,22 @@
 <?php
 error_reporting(1);
-require_once('webscan/webscan.php');
-define('sea_INC', preg_replace("|[/\\\]{1,}|",'/',dirname(__FILE__) ) );
-define('sea_ROOT', preg_replace("|[/\\\]{1,}|",'/',substr(sea_INC,0,-8) ) );
-define('sea_DATA', sea_ROOT.'/data');
-require_once(sea_INC.'/inc/mysql.php' );
+// 基础安全响应头（统一在入口输出，防止各页面遗漏）
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+	header('X-Content-Type-Options: nosniff');
+	header('Referrer-Policy: strict-origin-when-cross-origin');
+	header('X-Frame-Options: SAMEORIGIN');
+	header("Content-Security-Policy: default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: http: https:; img-src 'self' data: blob: http: https:; media-src 'self' data: blob: http: https:; frame-src 'self' http: https:;");
+}
+require_once('webscan.php');
+if (!defined('sea_INC')) {
+	define('sea_INC', preg_replace("|[/\\\]{1,}|",'/',dirname(__FILE__) ) );
+}
+if (!defined('sea_ROOT')) {
+	define('sea_ROOT', preg_replace("|[/\\\]{1,}|",'/',substr(sea_INC,0,-8) ) );
+}
+if (!defined('sea_DATA')) {
+	define('sea_DATA', sea_ROOT.'/data');
+}
 require_once(sea_INC."/filter.inc.php");
 $starttime = microtime();
 require_once(sea_INC.'/common.func.php');
@@ -165,11 +177,6 @@ function _RunMagicQuotes(&$svar)
 	return $svar;
 }
 
-foreach(Array('_GET','_POST','_COOKIE','_SERVER') as $_request)
-{
-	foreach($$_request as $_k => $_v) ${$_k} = _RunMagicQuotes($_v);
-}
-
  //系统相关变量检测
 if(!isset($needFilter))
 {
@@ -183,13 +190,8 @@ if( m_eregi('windows', @getenv('OS')) )
 	$isSafeMode = false;
 }
 
-//Session保存路径
-/*$sessSavePath = sea_DATA."/sessions/";
-if(is_writeable($sessSavePath) && is_readable($sessSavePath))
-{
-	session_save_path($sessSavePath);
-}
-*/
+//Session统一运行时（私有目录、独立 Cookie 命名空间与节流清理）
+require_once(sea_INC.'/session_runtime.php');
 $timestamp = time();
 
 //数据库配置文件
@@ -263,7 +265,59 @@ if($_FILES)
 
 //引入数据库类
 require_once(sea_INC.'/sql.class.php');
+require_once(sea_INC.'/db_transaction.php');
 require_once(sea_INC.'/updatesql.class.php');
+
+// 前台会员长期登录：数据库就绪后恢复 Session，避免 Session 回收导致意外退出。
+// 后台请求不在这里延长管理员会话，也不使用会员长期凭据。
+$__seaAdminScript = str_replace('\\', '/', (string)($_SERVER['SCRIPT_FILENAME'] ?? ''));
+$__seaAdminDir = '';
+if ($__seaAdminScript !== '' && strpos($__seaAdminScript, rtrim(str_replace('\\', '/', sea_ROOT), '/') . '/') === 0) {
+    $__seaRelativeScript = substr($__seaAdminScript, strlen(rtrim(str_replace('\\', '/', sea_ROOT), '/')) + 1);
+    $__seaAdminDir = (string)strtok($__seaRelativeScript, '/');
+}
+$__seaIsAdminRequest = defined('sea_ADMIN')
+    || ($__seaAdminDir !== '' && is_file(sea_ROOT . '/' . $__seaAdminDir . '/config.php') && is_file(sea_ROOT . '/' . $__seaAdminDir . '/login.php'))
+    || (isset($GLOBALS['admin_path']) && $GLOBALS['admin_path'] !== '' && strpos($__seaAdminScript, '/' . trim((string)$GLOBALS['admin_path'], '/') . '/') !== false);
+if (PHP_SAPI !== 'cli' && empty($__seaIsAdminRequest) && stripos((string)($_SERVER['SCRIPT_NAME'] ?? ''), '/include/json.php') === false) {
+    set_exception_handler(function ($e) {
+        if ($e instanceof SeaSqlSecurityException) {
+            if (!headers_sent()) {
+                http_response_code(403);
+                header('Content-Type: text/plain; charset=utf-8');
+                header('X-Content-Type-Options: nosniff');
+            }
+            echo '请求包含不安全内容，已拒绝。';
+            return;
+        }
+        error_log('[WEB EXCEPTION] type=' . get_class($e) . ' code=' . intval($e->getCode()));
+        if (!headers_sent()) http_response_code(500);
+        echo '系统繁忙，请稍后再试。';
+    });
+}
+if (!$__seaIsAdminRequest && PHP_SAPI !== 'cli') {
+    require_once(sea_INC.'/member_session.php');
+    require_once(sea_INC.'/member_auth.php');
+    // 匿名无状态浏览不创建 Session 文件；仅带会话/会员凭据 Cookie 或访问会员中心时启动
+    $__seaScriptName = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? ''));
+    $__seaNeedFrontSession = !empty($_COOKIE[SEA_SESSION_FRONT_NAME])
+        || !empty($_COOKIE[SEA_MEMBER_REMEMBER_COOKIE])
+        || !empty($_COOKIE[SEA_MEMBER_LOGOUT_PENDING_COOKIE])
+        || strpos($__seaScriptName, '/member/') !== false;
+    if ($__seaNeedFrontSession) {
+        sea_member_session_start();
+        sea_member_auth_bootstrap();
+    }
+}
+
+if (PHP_SAPI !== 'cli' && empty($__seaIsAdminRequest)
+    && stripos((string)($_SERVER['SCRIPT_NAME'] ?? ''), '/include/json.php') === false) {
+    ob_start(function ($buffer) {
+        if (!is_string($buffer) || $buffer === '' || stripos($buffer, '<head') === false) return $buffer;
+        if (stripos($buffer, 'sea-csrf-token') !== false) return $buffer;
+        return preg_replace('/(<head\b[^>]*>)/i', '$1' . sea_form_csrf_meta(), $buffer, 1);
+    });
+}
 
 require_once(sea_INC.'/image.class.php');
 require_once(sea_INC.'/collection.class.php');
@@ -272,11 +326,12 @@ require_once(sea_INC.'/link.func.php');
 require_once(sea_INC.'/mkhtml.func.php');
 
 //引入语言包
+if (!isset($lang) || !is_array($lang)) { $lang = array(); }
 require_once(sea_INC.'/lang.php');
 //计划任务
 include sea_DATA.'/cron.cache.php';
 include sea_INC.'/cron.func.php';
-if($cronnextrun && $cronnextrun <= $timestamp) {
+if(!defined('SEA_CLI_TASK') && $cronnextrun && $cronnextrun <= $timestamp) {
 	if($cron = $dsql->GetOne("SELECT * FROM sea_crons WHERE available>'0' AND nextrun<=$timestamp ORDER BY nextrun")) {
 		$cron=is_array($cron)?$cron:array(); $lockfile = sea_DATA.'/runcron_'.$cron['cronid'].'.lock';
 		$cron['filename'] = str_replace(array('..', '/', '\\'), '', $cron['filename']);

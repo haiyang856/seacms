@@ -5,6 +5,8 @@
  */
 declare(strict_types=1);
 
+require_once dirname(__DIR__) . '/php-bootstrap.php';
+
 const TV_IMAGE_MAX_BYTES = 12582912;
 const TV_IMAGE_MAX_PIXELS = 24000000;
 
@@ -16,10 +18,19 @@ function tv_image_fail(int $status, string $message): void
     exit($message);
 }
 
+function tv_image_configured_host(): string
+{
+    $name = strtolower(trim((string)($_SERVER['SERVER_NAME'] ?? '')));
+    $name = (string)preg_replace('/:\d+$/', '', $name);
+    return rtrim($name, '.');
+}
+
 function tv_image_valid_public_ip(string $ip, bool $allowSameHost, string $host): ?string
 {
-    $requestHost = strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
-    $sameHost = $allowSameHost && (strcasecmp($host, (string)($_SERVER['SERVER_NAME'] ?? '')) === 0 || $host === $requestHost);
+    $host = strtolower(rtrim(trim($host), '.'));
+    $configuredHost = tv_image_configured_host();
+    // 同源判断只信任配置的站点域名（SERVER_NAME），绝不使用可伪造的 HTTP_HOST
+    $sameHost = $allowSameHost && $host !== '' && $configuredHost !== '' && $host === $configuredHost;
     if (!$sameHost && !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
         return null;
     }
@@ -49,7 +60,6 @@ function tv_image_public_ip(string $host, bool $allowSameHost): ?string
         ]);
         $raw = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        curl_close($ch);
         if ($raw === false || $status !== 200) continue;
         $json = json_decode((string)$raw, true);
         foreach (($json['Answer'] ?? []) as $answer) {
@@ -70,16 +80,17 @@ function tv_image_validate_url(string $url, bool $allowSameHost): ?array
     if (isset($parts['user']) || isset($parts['pass'])) return null;
     $port = (int)($parts['port'] ?? ($scheme === 'https' ? 443 : 80));
     if (!in_array($port, [80, 443], true)) return null;
-    $host = strtolower((string)$parts['host']);
-    $isSameHost = strcasecmp($host, (string)($_SERVER['SERVER_NAME'] ?? '')) === 0;
+    $host = strtolower(rtrim((string)$parts['host'], '.'));
+    $configuredHost = tv_image_configured_host();
+    $isSameHost = $configuredHost !== '' && $host === $configuredHost;
     $path = (string)($parts['path'] ?? '/');
     if ($isSameHost
-        && !preg_match('#^/(?:uploads?|pic|images?|static|assets|templets|data/(?:attachment|upload|media))(?:/|$)#i', $path)
+        && !preg_match('#^/(?:uploads?|pic|images?|static|assets|templets|app/(?:mobile|tv)/(?:assets|data)|data/(?:attachment|upload|media))(?:/|$)#i', $path)
         && !preg_match('/\.(?:jpe?g|png|gif|webp|avif)$/i', $path)) {
         return null;
     }
-    if (in_array($host, ['localhost', 'localhost.localdomain', 'metadata.google.internal'], true)) {
-        if (!$allowSameHost) return null;
+    if (in_array($host, ['localhost', 'localhost.localdomain', 'metadata.google.internal'], true) && $host !== $configuredHost) {
+        return null;
     }
     $ip = tv_image_public_ip($host, $allowSameHost);
     if (!$ip) return null;
@@ -167,7 +178,6 @@ for ($redirect = 0; $redirect < 4; $redirect++) {
     $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $contentType = strtolower(trim((string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE)));
     $errno = curl_errno($ch);
-    curl_close($ch);
 
     if ($allowPublicFallback && !$fallbackTried && empty(parse_url($current['url'], PHP_URL_QUERY)) && ($result === false || $errno !== 0 || $status >= 400)) {
         $fallbackTried = true;
@@ -187,7 +197,6 @@ for ($redirect = 0; $redirect < 4; $redirect++) {
             ]);
             $fallbackResult = curl_exec($fallback);
             $fallbackStatus = (int)curl_getinfo($fallback, CURLINFO_RESPONSE_CODE);
-            curl_close($fallback);
             if ($fallbackResult !== false && $fallbackStatus === 200 && $fallbackBody !== '' && @getimagesizefromstring($fallbackBody)) {
                 $body = $fallbackBody;
                 $status = 200;

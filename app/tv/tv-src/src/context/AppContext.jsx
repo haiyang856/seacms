@@ -49,7 +49,7 @@ export function AppProvider({ children }) {
       if (!alive) return null
       const app = getBootInfo()?.app || null
       setAppConfig(app)
-      if (app && app.enabled === false) {
+      if (app && app.enabled_tv === false) {
         setAppDisabled(true)
         setSiteLoading(false)
         return null
@@ -83,8 +83,8 @@ export function AppProvider({ children }) {
     }
   }, [showToast])
 
-  const refreshMember = useCallback(async () => {
-    setAuthChecking(true)
+  const refreshMember = useCallback(async (silent = false) => {
+    if (!silent) setAuthChecking(true)
     try {
       const data = await apiGet('myinfo')
       setMember(data?.login ? data : null)
@@ -94,18 +94,40 @@ export function AppProvider({ children }) {
       else { setServerFavorites([]); setFavoriteStates({}) }
       return data
     } catch (error) {
-      setMember(null)
-      setServerFavorites([])
-      setFavoriteStates({})
+      // 只有明确未登录才清理会员状态；断网、超时和服务异常不能把用户“踢下线”。
+      if (error?.code === 2001) {
+        setMember(null)
+        setServerFavorites([])
+        setFavoriteStates({})
+      }
       return null
     } finally {
-      setAuthChecking(false)
+      if (!silent) setAuthChecking(false)
     }
   }, [loadFavorites])
 
   useEffect(() => {
     if (appDisabled) return undefined
     refreshMember()
+  }, [refreshMember, appDisabled])
+
+  useEffect(() => {
+    if (appDisabled) return undefined
+    let checking = false
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && !checking) {
+        checking = true
+        refreshMember(true).finally(() => { checking = false })
+      }
+    }
+    const timer = window.setInterval(onVisible, 30 * 60 * 1000)
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onVisible)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onVisible)
+    }
   }, [refreshMember, appDisabled])
 
   useEffect(() => {
@@ -232,7 +254,7 @@ export function AppProvider({ children }) {
 
   const retrySite = useCallback(() => setSiteRetry((n) => n + 1), [])
 
-  const brandName = String(appConfig?.name || site?.site_name || '本站').trim() || '本站'
+  const brandName = String(appConfig?.name_tv || site?.site_name || '本站').trim() || '本站'
 
   const value = {
     site, types, filters, siteLoading, siteError, retrySite, brandName,

@@ -87,6 +87,12 @@ async function call(ac, params, options = {}) {
   const cacheTtl = options.cache || 0
   const cacheKey = method === 'GET' ? buildUrl(ac, params) : ''
 
+  if (ac === 'logout') {
+    // 即使断网，下次连上服务器也先撤销长期设备令牌，避免退出后又被自动登录。
+    document.cookie = `sea_member_logout_pending=1; Max-Age=31536000; path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
+    window.dispatchEvent(new Event('sea:member-logout'))
+  }
+
   if (cacheTtl && cacheKey && cache.has(cacheKey)) {
     const hit = cache.get(cacheKey)
     if (hit.expire > Date.now()) return hit.data
@@ -94,6 +100,7 @@ async function call(ac, params, options = {}) {
   }
 
   await ensureToken()
+  if (options.signal && options.signal.aborted) throw new DOMException('Aborted', 'AbortError')
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const url = buildUrl(ac, method === 'GET' ? params : null)
@@ -122,8 +129,9 @@ async function call(ac, params, options = {}) {
 
     let res
     try {
-      res = await fetch(url, { method, headers, body, credentials: 'same-origin' })
+      res = await fetch(url, { method, headers, body, credentials: 'same-origin', signal: options.signal })
     } catch (err) {
+      if (err && err.name === 'AbortError') throw err
       throw new AppError('网络异常，请稍后重试', -1)
     }
 

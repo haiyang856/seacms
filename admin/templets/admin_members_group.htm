@@ -188,9 +188,9 @@ else
               <input type="submit" value="批量删除" onclick="if(confirm('确定要批量删除吗')){return true}else{return false}" class="rb1"  />
               &nbsp;
               <input type="button" value="添 加" onclick="location.href='?action=add'" class="rb1"  />
-              <br />页次<?php echo $page;?>/<?php echo $TotalPage;?> 每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条
+              <br />页<?php echo $page;?>/<?php echo $TotalPage;?> 数<?php echo $numPerPage;?>/<?php echo $TotalResult;?>
               <?php
-              $pagelistLen = min(10, $TotalPage);
+              $pagelistLen = min(3, $TotalPage);
               $beforePages = intval(ceil($pagelistLen / 2) - 1);
               if ($page - $beforePages < 1) {
                   $beginPage = 1;

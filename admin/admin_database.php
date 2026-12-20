@@ -59,6 +59,8 @@ if($action=="optimize")
 }
 elseif($action=="bak")
 {
+	ShowMsg('数据备份功能已停用，请使用数据库备份工具','admin_database.php');
+	exit();
 	$bkdir = sea_DATA.'/'.$cfg_backup_dir;
 	$gotojs = "function GotoNextPage(){document.gonext."."submit();}"."\r\nset"."Timeout('GotoNextPage()',500);";
 	$dojs = "<script language='javascript'>$gotojs</script>";
@@ -112,7 +114,7 @@ elseif($action=="bak")
 				fwrite($fp,"DROP TABLE IF EXISTS `$t`;\r\n");
 				$dsql->SetQuery("SHOW CREATE TABLE ".$dsql->dbName.".".$t);
 				$dsql->Execute('me');
-				$row = $dsql->GetArray('me',MYSQL_BOTH);
+				$row = $dsql->GetArray('me',MYSQLI_BOTH);
 
 				//去除AUTO_INCREMENT
 				$row[1] = m_eregi_replace("AUTO_INCREMENT=([0-9]{1,})[ \r\n\t]{1,}","",$row[1]);
@@ -136,6 +138,7 @@ elseif($action=="bak")
 				{
 					$tableStruct = $row[1];
 				}
+				$tableStruct = preg_replace('/utf8mb4_0900_[a-z0-9_]+/i', 'utf8mb4_unicode_ci', $tableStruct);
 				fwrite($fp,''.$tableStruct.";\r\n\r\n");
 			}
 			fclose($fp);
@@ -160,17 +163,21 @@ elseif($action=="bak")
 	{
 		$fp = fopen($bkfile,"a");
 		$j = 0;
-		$fs = $bakStr = '';
+		$fs = array();
+		$cols = array();
+		$bakStr = '';
 
 		//分析表里的字段信息
 		$dsql->GetTableFields($nowtable);
-		$intable = "INSERT INTO `$nowtable` VALUES(";
 		while($r = $dsql->GetFieldObject())
 		{
-			$fs[$j] = trim($r->name);
+			$fieldName = trim($r->name);
+			$fs[] = $fieldName;
+			$cols[] = '`' . str_replace('`', '``', $fieldName) . '`';
 			$j++;
 		}
 		$fsd = $j-1;
+		$intable = "INSERT INTO `$nowtable` (" . implode(',', $cols) . ") VALUES(";
 
 		//读取表的内容
 		$dsql->SetQuery("Select * From `$nowtable` ");
@@ -210,13 +217,14 @@ elseif($action=="bak")
 			$line = $intable;
 			for($j=0;$j<=$fsd;$j++)
 			{
+				$val = isset($row2[$fs[$j]]) ? (string)$row2[$fs[$j]] : '';
 				if($j < $fsd)
 				{
-					$line .= "'".RpLine(addslashes($row2[$fs[$j]]))."',";
+					$line .= "'".RpLine(addslashes($val))."',";
 				}
 				else
 				{
-					$line .= "'".RpLine(addslashes($row2[$fs[$j]]))."');\r\n";
+					$line .= "'".RpLine(addslashes($val))."');\r\n";
 				}
 			}
 			$m++;
@@ -261,6 +269,8 @@ elseif($action=="bak")
 }
 elseif($action=="import")
 {
+	ShowMsg('数据还原功能已停用，请使用数据库备份工具','admin_database.php');
+	exit();
 	$bkdir = sea_DATA."/".$cfg_backup_dir;
 	$filelists = Array();
 	$dh = dir($bkdir);
@@ -286,6 +296,8 @@ elseif($action=="import")
 }
 elseif($action=="redat")
 {
+	ShowMsg('数据还原功能已停用，请使用数据库备份工具','admin_database.php');
+	exit();
 	@set_time_limit(0);
 	@session_write_close();
 	$bkdir = sea_DATA.'/'.$cfg_backup_dir;

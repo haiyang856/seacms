@@ -1,41 +1,23 @@
 <?php 
-//ip检测
-function GetUIP()
-{
-	if(!empty($_SERVER["HTTP_CLIENT_IP"]))
-	{
-		$cip = $_SERVER["HTTP_CLIENT_IP"];
-	}
-	else if(!empty($_SERVER["HTTP_X_FORWARDED_FOR"]))
-	{
-		$cip = $_SERVER["HTTP_X_FORWARDED_FOR"];
-	}
-	else if(!empty($_SERVER["REMOTE_ADDR"]))
-	{
-		$cip = $_SERVER["REMOTE_ADDR"];
-	}
-	else
-	{
-		$cip = '';
-	}
-	preg_match("/[\d\.]{7,15}/", $cip, $cips);
-	$cip = isset($cips[0]) ? $cips[0] : 'unknown';
-	unset($cips);
-	return $cip;
-}
-$uip = GetUIP();
-$adminIpFile = dirname(__FILE__)."/../data/admin/ip.php";
-if(is_file($adminIpFile)) require_once($adminIpFile);
-if(isset($v) && $v=="1" && isset($ip) && !strstr($ip,$uip)){die('IP address is forbidden access');}
-
 
 
 define('sea_ADMIN', preg_replace("|[/\\\]{1,}|",'/',dirname(__FILE__) ) );
+// 后台管理整体不使用 Redis 缓存（仅保留专用 Redis 配置页可检测/维护 Redis）
+$__adminScriptName = isset($_SERVER['SCRIPT_NAME']) ? basename((string)$_SERVER['SCRIPT_NAME']) : '';
+if ($__adminScriptName !== 'admin_redis.php' && !defined('sea_ADMIN_NO_REDIS')) {
+	define('sea_ADMIN_NO_REDIS', true);
+}
+unset($__adminScriptName);
 // 管理后台 AI 调用不受前台每日/每分钟限额限制，也不计入用量
 if(!defined('AI_LIMIT_BYPASS')) define('AI_LIMIT_BYPASS', true);
 require_once(sea_ADMIN."/../include/common.php");
+// 后台 IP 白名单检测（统一使用 GetIP，支持 IPv6 与可信代理）
+$adminIpFile = dirname(__FILE__)."/../data/admin/ip.php";
+if(is_file($adminIpFile)) require_once($adminIpFile);
+if(isset($v) && $v=="1" && isset($ip) && !sea_ip_list_matches(GetIP(), $ip)){die('IP address is forbidden access');}
 require_once(sea_INC."/check.admin.php");
-require_once(sea_ADMIN."/coplugins/Snoopy.class.php");
+// Session 文件被清理后凭长期设备令牌自动恢复后台登录态
+sea_admin_auth_bootstrap();
 header("Cache-Control:private");
 $dsql->safeCheck = false;
 $dsql->SetLongLink();
@@ -80,6 +62,8 @@ $adminGroupAllow = array(
 $adminGroupMenu = array(
 	2 => array(
 		'content' => array(),
+		'gathersoft' => array(20),
+		'webhelper' => array(18,19),
 		'make'    => array(),
 		'tool'    => array(1,2,3,4,5,6,8),
 	),
@@ -143,11 +127,51 @@ function admin_csrf_check()
 	}
 }
 
+// CSRF防护（GET写操作）：核心内容/分类/用户/审核类写动作即使通过 GET 触发也必须携带会话令牌
+$adminWriteGetActions = array(
+	'del','delall','del2','delall2','delete','hide','nohide','restore','restoreall','lock','unlock','lockall','unlockall','last','next',
+	'delgbook','delallgbook','deltotalgbook','delreporterror','delallreporterror','deltotalreporterror',
+	'delcomment','delallcomment','deltotalcomment','hidecomment','restorecomment',
+	'deltypedata','deltempdata','delalltempdata','delrule','delrulesingle','delside','delbyfrom','delbydown',
+	'reset','resetn','resetlist','reseterr','clearlist',
+	// 表单保存/审核/批量移动/推送等写动作：即使被构造为 GET 也必须携带令牌
+	'addsave','editsave','save','savecus','savenew','savevcode','savevideo','saverepword','editcomsave','editgbooksave','zteditsave',
+	'checkgbook','checkallgbook','checktotalgbook','checkreporterror','checkallreporterror','checktotalreporterror',
+	'psettype','psettopic','move','movevideo','makezt','v_all','n_all',
+	'topicdel','topicdelall','topicadd','topicaddall','delxss',
+	'customersavecls','customerdelcls','customerdelallcls','filterssave','filtersdel','filtersdelall','importok'
+);
+$adminWriteGetAc = array('del','del2','delall','delall2','clear');
+function admin_write_get_action_matched($action, $ac='')
+{
+	global $adminWriteGetActions, $adminWriteGetAc;
+	$a = strtolower(trim((string)$action));
+	$x = strtolower(trim((string)$ac));
+	return in_array($a, $adminWriteGetActions, true) || ($x !== '' && in_array($x, $adminWriteGetAc, true));
+}
+function admin_csrf_get_check()
+{
+	if(($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') return;
+	$action = isset($_GET['action']) && is_string($_GET['action']) ? $_GET['action'] : '';
+	$ac = isset($_GET['ac']) && is_string($_GET['ac']) ? $_GET['ac'] : '';
+	if(!admin_write_get_action_matched($action, $ac)) return;
+	$token = isset($_GET['csrf_token']) && is_string($_GET['csrf_token']) ? $_GET['csrf_token'] : (isset($_SERVER['HTTP_X_CSRF_TOKEN']) && is_string($_SERVER['HTTP_X_CSRF_TOKEN']) ? $_SERVER['HTTP_X_CSRF_TOKEN'] : '');
+	if(empty($_SESSION['admin_csrf_token']) || $token === '' || !hash_equals((string)$_SESSION['admin_csrf_token'], $token))
+	{
+		if(!headers_sent()) http_response_code(403);
+		ShowMsg("请求已过期或非法提交（CSRF校验失败），请返回重试！","-1");
+		exit();
+	}
+}
 // 全局CSRF防护：所有POST状态变更请求必须携带有效令牌（上传端点已有会话鉴权与自身校验，予以豁免）
 $adminCsrfExempt = array('upload.php');
 if($_SERVER['REQUEST_METHOD']==='POST' && !in_array($adminNowScript,$adminCsrfExempt,true))
 {
 	admin_csrf_check();
+}
+elseif($_SERVER['REQUEST_METHOD']==='GET')
+{
+	admin_csrf_get_check();
 }
 // 输出缓冲：向POST表单与<head>自动注入CSRF令牌（meta供AJAX请求头使用）
 ob_start(function($buf){
@@ -163,10 +187,80 @@ ob_start(function($buf){
 	if(stripos($buf,'<meta name="csrf-token"')===false){
 		$buf = preg_replace('/<head\b[^>]*>/i', '$0<meta name="csrf-token" content="'.$tk.'"><script>document.addEventListener("DOMContentLoaded",function(){var m=document.querySelector(\'meta[name="csrf-token"]\');if(typeof Ajax!=="undefined"&&Ajax.Responders){Ajax.Responders.register({onCreate:function(r){if(m&&r.setRequestHeader)r.setRequestHeader("X-CSRF-Token",m.content);}});}if(typeof jQuery!=="undefined"&&jQuery.ajaxPrefilter){jQuery.ajaxPrefilter(function(o,g,x){var mt=(o.type||"GET").toUpperCase();if(mt!=="GET"&&x&&x.setRequestHeader)x.setRequestHeader("X-CSRF-Token",m?m.content:"");});}});</script>', $buf, 1);
 	}
+	// 为后台写操作 GET 链接自动追加 CSRF 令牌，兼容既有列表/操作链接
+	$buf = preg_replace_callback('/(href\s*=\s*)(["\'])([^"\']*)\2/i', function($m) use ($tk){
+		$url = $m[3];
+		if(stripos($url,'csrf_token=')!==false) return $m[0];
+		if(!preg_match('/[?&](action|ac)=([a-zA-Z0-9_]+)/', $url, $mm)) return $m[0];
+		$act = $mm[1] === 'ac' ? '' : $mm[2];
+		$ac = $mm[1] === 'ac' ? $mm[2] : '';
+		if(!admin_write_get_action_matched($act, $ac)) return $m[0];
+		$frag = '';
+		if(($p = strpos($url,'#')) !== false){ $frag = substr($url,$p); $url = substr($url,0,$p); }
+		$sep = (strpos($url,'?') === false) ? '?' : '&';
+		$url .= $sep . 'csrf_token=' . urlencode($tk) . $frag;
+		return $m[1] . $m[2] . $url . $m[2];
+	}, $buf);
 	return $buf;
 });
 // 配置文件写入转义：防止双引号define/变量字符串被breakout注入PHP代码
 function admin_cfg_escape($v){ return str_replace(array('\\','"','$'), array('\\\\','\\"','\\$'), (string)$v); }
+
+/**
+ * 后台列表统一分页：复用全站 .cuspages / .pages 结构。
+ * $params 为需要保留的筛选参数，页码由本函数附加。
+ */
+function admin_standard_pager($total, $page, $perPage, array $params = array())
+{
+	$total = max(0, intval($total));
+	$perPage = max(1, intval($perPage));
+	$totalPages = max(1, (int)ceil($total / $perPage));
+	$page = min($totalPages, max(1, intval($page)));
+	unset($params['page']);
+	$query = http_build_query($params);
+	$prefix = '?' . ($query === '' ? '' : $query . '&');
+	$pageUrl = function ($pageNo) use ($prefix) {
+		return htmlspecialchars($prefix . 'page=' . intval($pageNo), ENT_QUOTES, 'UTF-8');
+	};
+
+	$pageLen = min(3, $totalPages);
+	$before = (int)ceil($pageLen / 2) - 1;
+	if ($page - $before < 1) {
+		$begin = 1;
+		$end = $pageLen;
+	} elseif ($page - $before + $pageLen > $totalPages) {
+		$begin = $totalPages - $pageLen + 1;
+		$end = $totalPages;
+	} else {
+		$begin = $page - $before;
+		$end = $page - $before + $pageLen - 1;
+	}
+
+	static $pagerSeq = 0;
+	$pagerSeq++;
+	$skipId = 'admin-page-skip-' . $pagerSeq;
+	$jsPrefix = json_encode($prefix, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+	$jumpClick = "var n=parseInt(document.getElementById('" . $skipId . "').value,10);"
+		. "if(n>=1&&n<=" . $totalPages . "){location.href=" . $jsPrefix . "+n;}";
+
+	$html = '<div class="cuspages admin-standard-pager"><div class="pages">';
+	$html .= '页' . $page . '/' . $totalPages . ' 数' . $perPage . '/' . $total;
+	$html .= ' <a href="' . $pageUrl(1) . '">首页</a>';
+	$html .= ' <a href="' . $pageUrl(max(1, $page - 1)) . '">上一页</a>';
+	for ($p = $begin; $p <= $end; $p++) {
+		if ($p === $page) {
+			$html .= ' <span><font color="red">' . $p . '</font></span>';
+		} else {
+			$html .= ' <a href="' . $pageUrl($p) . '">' . $p . '</a>';
+		}
+	}
+	$html .= ' <a href="' . $pageUrl(min($totalPages, $page + 1)) . '">下一页</a>';
+	$html .= ' <a href="' . $pageUrl($totalPages) . '">尾页</a>&nbsp;&nbsp;跳转';
+	$html .= ' <input type="text" id="' . $skipId . '" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,\'\')" style="width:40px"/>';
+	$html .= ' &nbsp;&nbsp;<input type="button" value="确 定" class="btn" onclick="' . htmlspecialchars($jumpClick, ENT_QUOTES, 'UTF-8') . '"/>';
+	$html .= '</div></div>';
+	return $html;
+}
 
 function makeTopicSelect($selectName,$strSelect,$topicId)
 {
@@ -429,17 +523,22 @@ function uploadftp2($picUrl)
 }
 
 function cache_clear($dir) {
-
-
-       $dirname=$dir;
-       $handle = opendir($dirname);
+       if (!is_dir($dir)) return false;
+       $handle = @opendir($dir);
+       if (!$handle) return false;
+       $ok = true;
        while (($file = readdir($handle)) !== false) {
            if ($file != '.' && $file != '..') {
-               $dir = $dirname .'/' . $file;
-               is_dir($dir) ? cache_clear($dir) : unlink($dir);
+               $path = $dir . '/' . $file;
+               if (is_dir($path)) {
+                   if (!cache_clear($path)) $ok = false;
+               } elseif (!@unlink($path)) {
+                   $ok = false;
+               }
            }
        }
        closedir($handle);
+       return $ok;
 }
 $CmsFileType='.js';
 function getFolderList($cDir)

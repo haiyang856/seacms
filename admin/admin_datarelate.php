@@ -3,6 +3,7 @@
 ob_implicit_flush();
 require_once(dirname(__FILE__)."/config.php");
 require_once(sea_DATA."/mark/inc_photowatermark_config.php");
+require_once(sea_INC."/meili_search.php");
 CheckPurview();
 if(empty($action))
 {
@@ -67,10 +68,12 @@ if($action=="downpic")
 			{
 				echo "数据<font color=red>".$row->v_name."</font>的图片水印完成<a target=_blank href='../".$picUrl."'>预览图片</a><br>";
 				$dsql->ExecNoneQuery("update sea_data set v_pic= '".$picUrl."#marked' where v_id = ".$v_id);
+				meili_sync_video($v_id, 'upsert');
 			}else 
 			{
 				echo "数据<font color=red>".$row->v_name."</font>的图片水印失败,错误号$errno<br>";
 				$dsql->ExecNoneQuery("update sea_data set v_pic= '".$picUrl."#error_".$errno."_marked' where v_id = ".$v_id);
+				meili_sync_video($v_id, 'upsert');
 			}
 		}
 		
@@ -280,10 +283,12 @@ elseif($action=="watermark")
 		{
 			echo "数据<font color=red>".$row->v_name."</font>的图片水印完成<a target=_blank href='../".$row->v_pic."'>预览图片</a><br>";
 			$dsql->ExecNoneQuery("update sea_data set v_pic= '".$row->v_pic."#marked' where v_id = ".$row->v_id);
+			meili_sync_video($row->v_id, 'upsert');
 		}else 
 		{
 			echo "数据<font color=red>".$row->v_name."</font>的图片水印失败,错误号$errno<br>";
 			$dsql->ExecNoneQuery("update sea_data set v_pic= '".$row->v_pic."#error_".$errno."_marked' where v_id = ".$row->v_id);
+			meili_sync_video($row->v_id, 'upsert');
 		}
 	}
 	echo "<br>暂停3秒后继续<script language=\"javascript\">setTimeout(\"gatherNextPagePic();\",3000);function gatherNextPagePic(){location.href='?action=watermark&page=".($page+1)."&totalpage=".$totalpage."';}</script>";
@@ -311,10 +316,12 @@ elseif($action=="watermarkN")
 		{
 			echo "数据<font color=red>".$row->n_title."</font>的图片水印完成<a target=_blank href='../".$row->n_pic."'>预览图片</a><br>";
 			$dsql->ExecNoneQuery("update sea_news set n_pic= '".$row->n_pic."#marked' where n_id = ".$row->n_id);
+			meili_sync_news($row->n_id, 'upsert');
 		}else 
 		{
 			echo "数据<font color=red>".$row->n_title."</font>的图片水印失败,错误号$errno<br>";
 			$dsql->ExecNoneQuery("update sea_news set n_pic= '".$row->n_pic."#error_".$errno."_marked' where n_id = ".$row->n_id);
+			meili_sync_news($row->n_id, 'upsert');
 		}
 	}
 	echo "<br>暂停3秒后继续<script language=\"javascript\">setTimeout(\"gatherNextPagePic();\",3000);function gatherNextPagePic(){location.href='?action=watermarkN&page=".($page+1)."&totalpage=".$totalpage."';}</script>";
@@ -352,6 +359,7 @@ elseif($action=="batchsubmit")
 		{
 			$replaceCount++;
 			$dsql->ExecuteNoneQuery("update `sea_playdata` set body='".addslashes(str_replace($v_str1,$v_str2,$row->body))."' where v_id='".$row->v_id."'");
+			meili_sync_video($row->v_id, 'upsert');
 			echo  "<tr><td>ID为".$row->v_id."的数据替换成功</td></tr>";
 		}
 	}elseif($v_field=="v_downdata"){
@@ -362,6 +370,7 @@ elseif($action=="batchsubmit")
 		{
 			$replaceCount++;
 			$dsql->ExecuteNoneQuery("update `sea_playdata` set body1='".addslashes(str_replace($v_str1,$v_str2,$row->body1))."' where v_id='".$row->v_id."'");
+			meili_sync_video($row->v_id, 'upsert');
 			echo  "<tr><td>ID为".$row->v_id."的数据替换成功</td></tr>";
 		}
 	}else{
@@ -373,6 +382,7 @@ elseif($action=="batchsubmit")
 			$replaceCount++;
 			$query="update `sea_data` set ".$v_field."='".addslashes(str_replace($v_str1,$v_str2,$row->$v_field))."' where v_id='".$row->v_id."'";
 			$dsql->ExecuteNoneQuery($query);
+			meili_sync_video($row->v_id, 'upsert');
 			echo  "<tr><td>ID为".$row->v_id."的数据替换成功</td></tr>";
 		}
 	}
@@ -433,6 +443,7 @@ elseif($action=="existpic")
 			{
 				$upSql = "update `sea_data` set v_pic='' where v_id =".$row['v_id'];
 				$dsql->ExecNoneQuery($upSql);
+				meili_sync_video($row['v_id'], 'upsert');
 				echo '成功清空&nbsp;ID:'.$row['v_id'].'图片地址<br>';
 			}
 		}
@@ -468,8 +479,17 @@ elseif($action=="existpicN")
 //重新标记下载失败的视频文章图片为可下载
 elseif($action=="redown")
 {
+	$redownIds = array();
+	$dsql->SetQuery("select v_id from sea_data where v_pic like '%#err%'");
+	$dsql->Execute('meili_redown_ids');
+	while($rdRow = $dsql->GetArray('meili_redown_ids')) {
+		$redownIds[] = intval($rdRow['v_id']);
+	}
 	$query="update `sea_data` set v_pic =replace(v_pic,'#err','')";
 	$dsql->ExecuteNoneQuery($query);
+	if ($redownIds) {
+		meili_sync_videos($redownIds, 'upsert');
+	}
 	ShowMsg("标记成功，开始同步图片","admin_datarelate.php?action=downpic&downtype=all");
 	exit();	
 }
@@ -717,6 +737,7 @@ elseif($action=="repairplaydata")
 							$rcount++;
 							$fined=true;
 							$dsql->ExecNoneQuery("update sea_playdata set body= '".$splay."' where v_id=".$row['v_id']);
+							meili_sync_video($row['v_id'], 'upsert');
 							echo "ID为:<font color=red>".$row['v_id']."</font>的数据修复成功<br>";
 						}
 					}
@@ -760,6 +781,7 @@ elseif($action=="dorandomset"){
 		$hit=rand($minHit, $maxHit);
 		$upSql = "update `sea_data` set v_hit=".$hit." where v_id =".$row['v_id'];
 		$dsql->ExecNoneQuery($upSql);
+		meili_sync_video($row['v_id'], 'upsert');
 		echo '<body>成功更新&nbsp;ID:'.$row['v_id'];
 		echo '&nbsp;<font color=red>'.$row['v_name'].'</font>';
 		echo '&nbsp;点击量:&nbsp;'.$hit.'<br>';
@@ -812,9 +834,10 @@ elseif($action=="delByDown")
 		$playdata = $row->body1;
 		$playdata=str_replace('$$$$$$','$$$',str_replace('$$$$$$','$$$',ltrim(rtrim(ltrim(rtrim(preg_replace($regex,'',$playdata),'#'),'$'),'$$$'),'$$$')));
 		$dsql->ExecuteNoneQuery("update sea_playdata set body1='$playdata' where v_id=".$row->v_id);
+		meili_sync_video($row->v_id, 'upsert');
 		echo "数据ID<font color='red' >".$row->v_id."</font>的<font color='red' >".$from."</font>来源删除成功<br/>";
 	}
-	echo "<br>暂停".$wtime."秒后继续<script language=\"javascript\">setTimeout(\"transNextPage();\",".$wtime."*1000);function transNextPage(){location.href='?action=delByDown&page=".($page+1)."&TotalPage=".$TotalPage."&wtime=".$wtime."&from=".$from."&domain=".$domain."';}</script>";
+	echo "<br>暂停".$wtime."秒后继续<script language=\"javascript\">setTimeout(\"transNextPage();\",".$wtime."*1000);function transNextPage(){location.href='?action=delByDown&page=".($page+1)."&TotalPage=".$TotalPage."&wtime=".$wtime."&from=".$from."&domain=".$domain."&csrf_token=".urlencode(admin_csrf_token())."';}</script>";
 }
 
 elseif($action=="dorandomsetscore"){
@@ -847,6 +870,7 @@ elseif($action=="dorandomsetscore"){
 		$score=rand($minscore, $maxscore);
 		$upSql = "update `sea_data` set v_score=".$score.",v_scorenum=1 where v_id =".$row['v_id'];
 		$dsql->ExecNoneQuery($upSql);
+		meili_sync_video($row['v_id'], 'upsert');
 		echo '<body>成功更新&nbsp;ID:'.$row['v_id'];
 		echo '&nbsp;<font color=red>'.$row['v_name'].'</font>';
 		echo '&nbsp;评分:&nbsp;'.$score.'<br>';
@@ -900,9 +924,10 @@ elseif($action=="delByFrom")
 		$playdata = $row->body;
 		$playdata=str_replace('$$$$$$','$$$',str_replace('$$$$$$','$$$',ltrim(rtrim(ltrim(rtrim(preg_replace($regex,'',$playdata),'#'),'$'),'$$$'),'$$$')));
 		$dsql->ExecuteNoneQuery("update sea_playdata set body='$playdata' where v_id=".$row->v_id);
+		meili_sync_video($row->v_id, 'upsert');
 		echo "数据ID<font color='red' >".$row->v_id."</font>的<font color='red' >".$from."</font>来源删除成功<br/>";
 	}
-	echo "<br>暂停".$wtime."秒后继续<script language=\"javascript\">setTimeout(\"transNextPage();\",".$wtime."*1000);function transNextPage(){location.href='?action=delByFrom&page=".($page+1)."&TotalPage=".$TotalPage."&wtime=".$wtime."&from=".$from."&domain=".$domain."';}</script>";
+	echo "<br>暂停".$wtime."秒后继续<script language=\"javascript\">setTimeout(\"transNextPage();\",".$wtime."*1000);function transNextPage(){location.href='?action=delByFrom&page=".($page+1)."&TotalPage=".$TotalPage."&wtime=".$wtime."&from=".$from."&domain=".$domain."&csrf_token=".urlencode(admin_csrf_token())."';}</script>";
 }elseif($action=="checkfileperms")
 {
 	 $sp_testdirs = array(
@@ -979,10 +1004,12 @@ elseif($action=="downnewspic")
 			{
 				echo "数据<font color=red>".$n_name."</font>的图片水印完成<a target=_blank href='../".$picUrl."'>预览图片</a><br>";
 				$dsql->ExecNoneQuery("update sea_news set n_pic= '".$picUrl."#marked' where n_id = ".$n_id);
+				meili_sync_news($n_id, 'upsert');
 			}else 
 			{
 				echo "数据<font color=red>".$n_name."</font>的图片水印失败,错误号$errno<br>";
 				$dsql->ExecNoneQuery("update sea_news set n_pic= '".$picUrl."#error_".$errno."_marked' where n_id = ".$n_id);
+				meili_sync_news($n_id, 'upsert');
 			}
 		}
 		@ob_flush();
@@ -1036,7 +1063,7 @@ function echoFieldOptions()
 	$fieldOptionArray[39][0]="视频密码" ; $fieldOptionArray[39][1]="v_psd";
 	$fieldOptionArray[40][0]="试看时长" ; $fieldOptionArray[40][1]="v_try";
 	$fieldOptionArray[41][0]="收费积分" ; $fieldOptionArray[41][1]="v_money";	
-	$fieldOptionArray[41][0]="收费分集" ; $fieldOptionArray[41][1]="v_vip";	
+	$fieldOptionArray[42][0]="收费分集" ; $fieldOptionArray[42][1]="v_vip";	
 	$arrayLen=count($fieldOptionArray);
 	for ($i=0;$i<$arrayLen;$i++){
 		echo "<option value=\"".$fieldOptionArray[$i][1]."\">[".$fieldOptionArray[$i][0]."]</option>";
@@ -1271,8 +1298,6 @@ function ImageResize2($srcFile,$toW,$toH,$toFile="")
 			default:
 				return false;
 		}
-		imagedestroy($ni);
 	}
-	imagedestroy($im);
 	return true;
 }

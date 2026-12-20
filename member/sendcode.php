@@ -3,7 +3,6 @@
  * 前台验证码发送接口（JSON）
  * 入参：scene=register|findpwd  channel=sms|email  target=手机号/邮箱/用户名  validate=图形验证码
  */
-session_start();
 require_once(dirname(__DIR__) . '/include/common.php');
 require_once(sea_ROOT . '/include/messaging/service.php');
 
@@ -62,6 +61,11 @@ if ($channel === 'sms') {
     }
 }
 
+// 先校验图形验证码，避免未验证请求探测账号是否存在
+if (!msg_check_captcha($validate)) {
+    msg_json(1002, '图形验证码不正确');
+}
+
 $uid = 0;
 $sendTarget = $target;
 if ($scene === 'register') {
@@ -72,7 +76,7 @@ if ($scene === 'register') {
         $t = $dsql->realescape($target);
         $row = $dsql->GetOne("SELECT id FROM sea_member WHERE phone='$t'");
         if (is_array($row)) {
-            msg_json(1005, '该手机号已注册');
+            msg_json(1005, '该账号已注册');
         }
     } else {
         if (!filter_var($target, FILTER_VALIDATE_EMAIL)) {
@@ -81,7 +85,7 @@ if ($scene === 'register') {
         $t = $dsql->realescape($target);
         $row = $dsql->GetOne("SELECT id FROM sea_member WHERE email='$t'");
         if (is_array($row)) {
-            msg_json(1005, '该邮箱已注册');
+            msg_json(1005, '该账号已注册');
         }
     }
 } else {
@@ -102,10 +106,6 @@ if ($scene === 'register') {
         }
         $sendTarget = $row['email'];
     }
-}
-
-if (!msg_check_captcha($validate)) {
-    msg_json(1002, '图形验证码不正确');
 }
 
 $result = msg_send_verification($scene, $channel, $sendTarget, $uid);

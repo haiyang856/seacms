@@ -1,6 +1,7 @@
 <?php
 require_once(dirname(__FILE__)."/config.php");
 require_once(dirname(__FILE__)."/../include/ai.php");
+require_once(sea_INC."/meili_search.php");
 CheckPurview();
 
 /**
@@ -73,16 +74,35 @@ if ($action === 'search_credit') {
 	$kw = isset($_GET['kw']) ? trim($_GET['kw']) : '';
 	$list = array();
 	if ($kw !== '') {
-		$kwSql = $dsql->realescape($kw);
-		$dsql->SetQuery("select id,name,pic,type from `sea_credits` where ischeck=1 and name like '%$kwSql%' order by type asc,id desc limit 20");
-		$dsql->Execute('vm_credit_search');
-		while ($row = $dsql->GetObject('vm_credit_search')) {
-			$list[] = array(
-				'id' => intval($row->id),
-				'name' => $row->name,
-				'type' => intval($row->type),
-				'pic' => trim((string)$row->pic)
-			);
+		$meiliStart = microtime(true);
+		$meiliKeyword = stripslashes((string)$kw);
+		$meiliFilters = array(meili_filter_eq('ischeck', 1, true));
+		$meiliFilterSummary = 'ischeck = 1';
+		$meiliRes = meili_credit_search_rows($meiliKeyword, $meiliFilters, array('type:asc', 'id:desc'), 1, 20, 'id,name,pic,type', 'admin_credits', array('filter_summary' => $meiliFilterSummary));
+		if ($meiliRes['ok']) {
+			foreach ($meiliRes['rows'] as $row) {
+				$list[] = array(
+					'id' => intval($row['id']),
+					'name' => $row['name'],
+					'type' => intval($row['type']),
+					'pic' => trim((string)$row['pic'])
+				);
+			}
+		} else {
+			$kwSql = $dsql->realescape($kw);
+			$dsql->SetQuery("select id,name,pic,type from `sea_credits` where ischeck=1 and name like '%$kwSql%' order by type asc,id desc limit 20");
+			$dsql->Execute('vm_credit_search');
+			while ($row = $dsql->GetObject('vm_credit_search')) {
+				$list[] = array(
+					'id' => intval($row->id),
+					'name' => $row->name,
+					'type' => intval($row->type),
+					'pic' => trim((string)$row->pic)
+				);
+			}
+			if (!empty($meiliRes['attempted'])) {
+				meili_record_fallback('admin_credits', $meiliKeyword, $meiliFilterSummary, $meiliRes, count($list), $meiliStart);
+			}
 		}
 	}
 	vm_json($list);
@@ -172,7 +192,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($action === 'save' || $action === 
 		} else {
 			$now = time();
 			$dsql->ExecuteNoneQuery("insert into `sea_credits`(name,uniqname,ename,type,sex,area,birthday,pic,intro,ischeck,addtime) values('$newActorSql','$newActorSql','',1,0,'','','','',1,$now)");
-			$c_id = $dsql->GetLastID();
+			$c_id = intval($dsql->GetLastID());
+			if ($c_id > 0) meili_sync_credit($c_id, 'upsert');
 		}
 	} else {
 		$c_id = intval($c_id_raw);
@@ -264,7 +285,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'ai_import') {
 				$c_id = intval($credit['id']);
 			} else {
 				$dsql->ExecuteNoneQuery("insert into `sea_credits`(name,uniqname,ename,type,sex,area,birthday,pic,intro,ischeck,addtime) values('$actorSql','$actorSql','',1,0,'','','','',1,$now)");
-				$c_id = $dsql->GetLastID();
+				$c_id = intval($dsql->GetLastID());
+				if ($c_id > 0) meili_sync_credit($c_id, 'upsert');
 			}
 			$role_id = 0;
 			if ($role !== '') {

@@ -25,7 +25,7 @@
     </form>
     <div class="member-header-links">
       <a href="/"><i class="icon iconfont icon-home"></i> 网站首页</a>
-      {if:{member:loggedin}==1}<a href="exit.php"><i class="icon iconfont icon-setting"></i> 退出账户</a>{end if}
+      {if:{member:loggedin}==1}<form method="post" action="exit.php" style="display:inline">{member:csrf_logout}<button type="submit" style="border:0;background:none;color:inherit;cursor:pointer"><i class="icon iconfont icon-setting"></i> 退出账户</button></form>{end if}
       {if:{member:loggedin}==0}<a href="login.php"><i class="icon iconfont icon-member1"></i> 会员登录</a>{end if}
     </div>
   </div>

@@ -182,7 +182,8 @@ if ($member_action == 'chgpwdsubmit') {
     $spwd = $dsql->GetOne("SELECT * FROM sea_member where id=$uid");
     $spwd = is_array($spwd) ? $spwd : array();
     $storedPwd = $spwd['password'] ?? '';
-    $pwdOk = (strlen($storedPwd) === 20 && hash_equals($storedPwd, substr(md5($oldpwd), 5, 20))) || (strlen($storedPwd) > 20 && password_verify($oldpwd, $storedPwd));
+    $needsRehashOld = false;
+    $pwdOk = sea_password_check($oldpwd, $storedPwd, $needsRehashOld);
     if (!$pwdOk) {
         ShowMsg('旧密码错误', '-1');
         exit();
@@ -197,7 +198,11 @@ if ($member_action == 'chgpwdsubmit') {
     }
 
     $path2 = '';
-    $oldpic = (string)($_POST['oldpic'] ?? '');
+    // 仅信任数据库中的当前头像，忽略客户端提交的 oldpic，避免任意写入与越权删除
+    $oldpic = trim((string)($spwd['pic'] ?? ''));
+    if ($oldpic !== '' && strlen($oldpic) > 255) {
+        $oldpic = '';
+    }
     if (isset($_FILES['image']['name']) && $_FILES['image']['name'] != "" && $cfg_upic == '1') {
         $file_size = intval($_FILES['image']['size']);
         $file_tmp = $_FILES['image']['tmp_name'];
@@ -227,10 +232,10 @@ if ($member_action == 'chgpwdsubmit') {
         }
         $ym = date('Y-n', time());
         $dir = "uploads/user/" . $ym . "/";
-        $path2 = $dir . $uid . "_" . time() . "." . $file_ext;
+        $path2 = $dir . $uid . "_" . time() . "_" . bin2hex(random_bytes(4)) . "." . $file_ext;
         $updir = sea_ROOT . "/" . $dir;
         if (!is_dir($updir)) {
-            @mkdir($updir, 0777, true);
+            @mkdir($updir, 0755, true);
         }
         if (!move_uploaded_file($file_tmp, sea_ROOT . "/" . $path2)) {
             $path2 = "";
@@ -244,27 +249,46 @@ if ($member_action == 'chgpwdsubmit') {
             // 头像统一路由到对象存储（未启用时保持本地路径）
             $stored = SeaUploadService::storeLocalFile(sea_ROOT . "/" . $path2, $path2);
             $path2 = $stored['url'];
-            if ($oldpic != 'uploads/user/a.png' && $oldpic != '' && strpos($oldpic, '..') === false && preg_match('#^uploads/user/[0-9A-Za-z_\-./]+$#', $oldpic)) {
-                $oldReal = realpath(sea_ROOT . '/' . $oldpic);
-                $userBase = realpath(sea_ROOT . '/uploads/user');
-                if ($oldReal !== false && $userBase !== false && strpos($oldReal, $userBase . '/') === 0) {
-                    @unlink($oldReal);
+            $oldPicOwned = false;
+            $uidPattern = intval($uid) . '_[A-Za-z0-9._-]+$';
+            if ($oldpic !== '' && $oldpic !== 'uploads/user/a.png') {
+                if (SeaStorageManager::isLocalPath($oldpic)) {
+                    if (strpos($oldpic, '..') === false
+                        && preg_match('#^uploads/user/(?:\d{4}-\d{1,2}/)?' . $uidPattern . '#', ltrim($oldpic, '/'))) {
+                        $oldPicOwned = true;
+                    }
+                } elseif (SeaStorageManager::isOwnUrl($oldpic)) {
+                    $oldPath = (string)parse_url($oldpic, PHP_URL_PATH);
+                    if (preg_match('#/uploads/user/(?:\d{4}-\d{1,2}/)?' . $uidPattern . '#', $oldPath)) {
+                        $oldPicOwned = true;
+                    }
                 }
-                SeaUploadService::deleteFile($oldpic);
-            } elseif ($oldpic != '' && preg_match('#^https?://#i', $oldpic)) {
-                SeaUploadService::deleteFile($oldpic);
+            }
+            if ($oldPicOwned) {
+                if (SeaStorageManager::isLocalPath($oldpic)) {
+                    $oldReal = realpath(sea_ROOT . '/' . ltrim($oldpic, '/'));
+                    $userBase = realpath(sea_ROOT . '/uploads/user');
+                    if ($oldReal !== false && $userBase !== false && strpos($oldReal, $userBase . DIRECTORY_SEPARATOR) === 0) {
+                        @unlink($oldReal);
+                    }
+                } else {
+                    SeaUploadService::deleteFile($oldpic);
+                }
             }
         }
     }
     if ($path2 == "") {
         $path2 = $oldpic;
     }
+    if (strlen($path2) > 255) {
+        $path2 = 'uploads/user/a.png';
+    }
 
     $emailDb = addslashes(cn_substr(RemoveXSS(stripslashes($email)), 100));
     $phoneSql = $phone === '' ? 'NULL' : "'" . $dsql->realescape($phone) . "'";
     $pathDb = addslashes($path2);
 
-    $pwd = empty($newpwd) ? $spwd['password'] : password_hash($newpwd, PASSWORD_DEFAULT);
+    $pwd = empty($newpwd) ? ($needsRehashOld ? password_hash($oldpwd, PASSWORD_DEFAULT) : $spwd['password']) : password_hash($newpwd, PASSWORD_DEFAULT);
     $dsql->ExecuteNoneQuery("update `sea_member` set password = '$pwd',email = '$emailDb',phone = $phoneSql,pic='$pathDb' where id= '$uid'");
     ShowMsg('个人信息修改成功', 'index.php?action=settings');
     exit();

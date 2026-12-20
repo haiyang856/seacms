@@ -1,7 +1,7 @@
 <?php
 /**
  * 在线充值支付回调统一入口
- * 访问方式：/include/netpay/notify.php?channel=alipay|wechat|mazfu|usdt|stripe|paypal
+ * 访问方式：/include/netpay/notify.php?channel=alipay|alipay_face|wechat|mazfu|usdt|stripe|paypal
  */
 @ini_set('display_errors', '0');
 error_reporting(E_ALL & ~E_WARNING & ~E_NOTICE & ~E_DEPRECATED);
@@ -10,7 +10,7 @@ require_once(dirname(dirname(__FILE__)) . '/common.php');
 require_once(dirname(__FILE__) . '/order.php');
 
 $channel = isset($_GET['channel']) ? strtolower(trim((string)$_GET['channel'])) : '';
-if (!in_array($channel, array('alipay', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal'), true)) {
+if (!in_array($channel, array('alipay', 'alipay_face', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal'), true)) {
     http_response_code(400);
     echo 'invalid channel';
     exit;
@@ -34,11 +34,11 @@ function netpay_notify_handle($result, $channel)
     return false;
 }
 
-if ($channel === 'alipay') {
+if ($channel === 'alipay' || $channel === 'alipay_face') {
     header('Content-Type: text/plain; charset=utf-8');
     require_once(dirname(__FILE__) . '/alipay.php');
     $result = netpay_alipay_verify_notify($_POST);
-    echo netpay_notify_handle($result, 'alipay') ? 'success' : 'fail';
+    echo netpay_notify_handle($result, $channel) ? 'success' : 'fail';
     exit;
 }
 

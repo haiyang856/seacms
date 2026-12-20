@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/session_runtime.php';
+sea_front_session_start();
 
 //获取随机字符
 $rndstring = '';

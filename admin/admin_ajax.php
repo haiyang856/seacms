@@ -1,6 +1,7 @@
 <?php 
 require_once(dirname(__FILE__)."/config.php");
 require_once(sea_INC."/charset.func.php");
+require_once(sea_INC."/meili_search.php");
 AjaxHead();
 if(empty($action))
 {
@@ -28,6 +29,7 @@ elseif($action=="submittopicdes")
 	{
 		echo "err";
 	}else{
+		if (function_exists('sea_bump_topic_cache')) { sea_bump_topic_cache(); }
 		echo "ok";
 	}
 }
@@ -37,6 +39,7 @@ elseif($action=="submitstate")
 	if(!$dsql->ExecuteNoneQuery($upquery)){
 		echo "err";
 	}else{
+		meili_sync_video($id, 'upsert');
 		echo "submitok";
 	}
 }
@@ -51,6 +54,7 @@ elseif($action=="submittopic")
 	if(!$dsql->ExecuteNoneQuery($upquery)){
 		echo "err";
 	}else{
+		meili_sync_video($id, 'upsert');
 		echo "submitok";
 	}
 }
@@ -63,6 +67,7 @@ elseif($action=='commend'){
 	{
 		echo "err";
 	}else{
+		if (!$type) meili_sync_video($id, 'upsert');
 		echo "submitok";
 	}
 }
@@ -99,15 +104,72 @@ elseif($action=="checkuser")
 }
 elseif($action=="updatecache")
 {
-	cache_clear(sea_ROOT.'/data/cache');
+	$fileOk = cache_clear(sea_ROOT.'/data/cache');
 	require_once(sea_ROOT.'/data/config.cache.inc.php');
-	if($cfg_cachetype=='redis'){
-	$redis = new Redis();
-	$redis->connect($cfg_redishost,$cfg_redisport);
-	if($cfg_redispsw !=""){$redis->auth($cfg_redispsw);}
-	$redis->flushall();
+	// 清理缓存：文件缓存与 Redis 缓存同步清理，不依赖当前前台缓存类型配置
+	$redisOk = true;
+	$redisErr = '';
+	if (class_exists('Redis')) {
+		try {
+			$redisHost = isset($cfg_redishost) && trim((string)$cfg_redishost) !== '' ? trim((string)$cfg_redishost) : '127.0.0.1';
+			$redisPort = isset($cfg_redisport) ? intval($cfg_redisport) : 6379;
+			if ($redisPort <= 0) {
+				$redisPort = 6379;
+			}
+			$redisPsw = isset($cfg_redispsw) ? (string)$cfg_redispsw : '';
+			$redis = new Redis();
+			if (!@$redis->connect($redisHost, $redisPort, 0.5)) {
+				$redisOk = false;
+				$redisErr = 'Redis 连接失败';
+			} else {
+				if ($redisPsw !== '' && !@$redis->auth($redisPsw)) {
+					$redisOk = false;
+					$redisErr = 'Redis 认证失败';
+				} else {
+					// 仅按本站缓存前缀精确清理，避免 flushall 误删同实例其他应用数据
+					if (function_exists('redis_cache_prefix')) {
+						$prefix = redis_cache_prefix();
+					} else {
+						$mark = isset($cfg_cachemark) ? preg_replace('/[^a-zA-Z0-9_.\-]/', '', trim((string)$cfg_cachemark)) : '';
+						if ($mark === '') $mark = 'seacms';
+						$prefix = rtrim($mark, ':') . ':';
+					}
+					$pattern = $prefix . '*';
+					$iterator = null;
+					$loops = 0;
+					while ($loops++ < 100000) {
+						$keys = @$redis->scan($iterator, $pattern, 500);
+						if ($keys === false) {
+							$redisOk = false;
+							$redisErr = 'Redis 扫描缓存键失败';
+							break;
+						}
+						if (!empty($keys)) {
+							if (@$redis->del($keys) === false) {
+								$redisOk = false;
+								$redisErr = 'Redis 删除缓存键失败';
+								break;
+							}
+						}
+						if ($iterator === 0 || $iterator === null) {
+							break;
+						}
+					}
+				}
+				@$redis->close();
+			}
+		} catch (Throwable $e) {
+			$redisOk = false;
+			$redisErr = 'Redis 清理失败: ' . $e->getMessage();
+		}
 	}
-	echo "ok";
+	if (!$fileOk) {
+		echo 'err: 文件缓存清理失败，请检查 data/cache 目录写权限';
+	} elseif (!$redisOk) {
+		echo 'err: ' . preg_replace('/[\r\n]+/', ' ', $redisErr);
+	} else {
+		echo 'ok';
+	}
 }
 elseif($action=="clearColHis")
 {
@@ -116,10 +178,9 @@ elseif($action=="clearColHis")
 }
 elseif($action=="locks")
 {
-	$row=$dsql->GetOne("select password as dd from sea_admin where name='$uname'");
-	$row=is_array($row)?$row:array(); $spwd=$row['dd'];
-	$upwd = substr(md5($upwd),5,20);
-	if($spwd==$upwd){echo "ok";}else{echo "err";}
+	$row=$dsql->GetOne("select password as dd from sea_admin where name='".addslashes(stripslashes((string)$uname))."'");
+	$row=is_array($row)?$row:array(); $spwd=(string)($row['dd'] ?? '');
+	if($spwd!=='' && sea_password_check(stripslashes((string)$upwd), $spwd)){echo "ok";}else{echo "err";}
 }
 else
 {

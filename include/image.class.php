@@ -237,17 +237,17 @@ $ps = explode('/',$picUrl);}
 			@imagecopymerge($src_im, $water_im, $posx, $posy, 0, 0, $photo_wwidth, $photo_wheight,$photo_diaphaneity);
 			if ($replace) {
 	  		switch($src_info[2]) {
-				case 1:@imagegif ($src_im, $filePath,$photo_marktrans);break;
+				case 1:@imagegif ($src_im, $filePath);break;
 				case 2:@imagejpeg($src_im, $filePath,$photo_marktrans);break;
-				case 3:@imagepng ($src_im, $filePath,$photo_marktrans);break;
+				case 3:@imagepng ($src_im, $filePath,max(0, min(9, intval(round((100 - intval($photo_marktrans)) / 10)))));break;
 				case 18:@imagewebp ($src_im, $filePath,$photo_marktrans);break;
 				default:return false;
 			}
 			} else {
 			switch($src_info[2]) {
-				case 1:@imagegif ($src_im, $filePath.'.new.gif',$photo_marktrans);break;
+				case 1:@imagegif ($src_im, $filePath.'.new.gif');break;
 				case 2:@imagejpeg($src_im, $filePath.'.new.jpg',$photo_marktrans);break;
-				case 3:@imagepng ($src_im, $filePath.'.new.png',$photo_marktrans);break;
+				case 3:@imagepng ($src_im, $filePath.'.new.png',max(0, min(9, intval(round((100 - intval($photo_marktrans)) / 10)))));break;
 				case 18:@imagewebp ($src_im, $filePath.'.new.webp',$photo_marktrans);break;
 				default:return false;
 				 }
@@ -322,9 +322,9 @@ $ps = explode('/',$picUrl);}
 			@imagealphablending($src_im, true);
 			@imagestring($src_im,$photo_fontsize, $posx, $posy,$photo_watertext,imagecolorallocate ( $src_im , $R , $G , $B ) );
 	  		switch($src_info[2]) {
-				case 1:@imagegif ($src_im, $filePath,$photo_marktrans);break;
+				case 1:@imagegif ($src_im, $filePath);break;
 				case 2:@imagejpeg($src_im, $filePath,$photo_marktrans);break;
-				case 3:@imagepng ($src_im, $filePath,$photo_marktrans);break;
+				case 3:@imagepng ($src_im, $filePath,max(0, min(9, intval(round((100 - intval($photo_marktrans)) / 10)))));break;
 				case 18:@imagewebp ($src_im, $filePath,$photo_marktrans);break;
 				default:return false;
 	  		}

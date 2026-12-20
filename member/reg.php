@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once(dirname(__DIR__)."/include/common.php");
 //前置跳转start
 $cs=$_SERVER["REQUEST_URI"];
@@ -23,7 +22,7 @@ $action = isset($action) ? trim($action) : '';
 if($action=='reg')
 {
 	
-$checkmail="/([a-z0-9\-_\.]+@[a-z0-9]+\.[a-z0-9\-_\.]+)+/i";
+$checkmail="/^[a-z0-9\-_\.]+@[a-z0-9]+\.[a-z0-9\-_\.]+$/i";
 if(!preg_match($checkmail,$email)||!$email)
 {
 ShowMsg('请正确填写邮箱!','-1');
@@ -35,9 +34,10 @@ $dtime = time();
 if($cfg_feedback_ck=='1')
 {
 $validate = empty($validate) ? '' : strtolower(trim($validate));
-if($validate=='' || $validate != $svali)
+$vdOk = $validate !== '' && is_scalar($svali) && (string)$svali !== '' && hash_equals(strtolower((string)$svali), $validate);
+ResetVdValue();
+if(!$vdOk)
 	{
-		ResetVdValue();
 		ShowMsg('验证码不正确!','-1');
 		exit();
 	}
@@ -108,15 +108,27 @@ if($smsVerify || $mailVerify)
 	}
 }
 
-if(trim($m_pwd)<>trim($m_pwd2) || trim($m_pwd)=='')
+$rawPwd = isset($_POST['m_pwd']) && is_string($_POST['m_pwd']) ? $_POST['m_pwd'] : (string)$m_pwd;
+$rawPwd2 = isset($_POST['m_pwd2']) && is_string($_POST['m_pwd2']) ? $_POST['m_pwd2'] : (string)$m_pwd2;
+if(trim($rawPwd)<>trim($rawPwd2) || trim($rawPwd)=='')
 	{
 		ShowMsg('两次输入密码不一致或密码为空','-1');
 		exit();
 	}
+if(mb_strlen(trim($rawPwd),'UTF-8') < 6)
+	{
+		ShowMsg('密码长度不能少于6位','-1');
+		exit();
+	}
 	
 $username = $m_user;
-$username = RemoveXSS(stripslashes(trim($username)));
-$username = addslashes(cn_substr($username,200));
+$username = RemoveXSS(stripslashes(trim((string)$username)));
+$usernameLen = mb_strlen($username, 'UTF-8');
+if ($usernameLen < 3 || $usernameLen > 20 || !preg_match('/^[A-Za-z0-9_\x{4e00}-\x{9fa5}]+$/u', $username)) {
+	ShowMsg('用户名需为3-20位的中英文、数字或下划线','-1');
+	exit();
+}
+$username = $dsql->realescape($username);
 $email = RemoveXSS(stripslashes($email));
 $email = addslashes(cn_substr($email,200));
 
@@ -159,7 +171,7 @@ if ($distRef !== '') {
 	}
 }
 
-	$pwd = password_hash($m_pwd, PASSWORD_DEFAULT);
+	$pwd = password_hash($rawPwd, PASSWORD_DEFAULT);
 	$ip = GetIP();
 	$phoneSql = ($regPhone === '') ? 'NULL' : "'" . $dsql->realescape($regPhone) . "'";
 	
@@ -172,6 +184,7 @@ if ($distRef !== '') {
 		$newRow = $dsql->GetOne("select id from sea_member where username='$username'");
 		$newUid = is_array($newRow) ? intval($newRow['id']) : 0;
 		if ($newUid > 0) {
+			if (function_exists('meili_sync_member')) meili_sync_member($newUid, 'upsert');
 			if ($regpoints > 0) {
 				netpay_log_points($newUid, 6, 'reg', $regpoints, '注册赠送积分');
 			}
@@ -187,12 +200,14 @@ if ($distRef !== '') {
 		$row=is_array($row)?$row:array(); $uid=$row['id'];
 		$_SESSION['sea_user_id'] = $uid;
 		$_SESSION['sea_user_name'] = $username;
-		$lifeTime = 2592000;
-		setcookie(session_name(), session_id(), time() + $lifeTime, "/");
 		$_SESSION['sea_user_group'] = 2;
 		$front='front';
 		$hashstr=md5($cfg_dbpwd.$cfg_dbname.$cfg_dbuser.$front);//构造session安全码
 		$_SESSION['hashstr']=$hashstr;
+		session_regenerate_id(true);
+		sea_member_auth_revoke(false);
+		sea_member_auth_issue($uid);
+		sea_member_session_persist_cookie();
 		$dsql->ExecuteNoneQuery("UPDATE `sea_member` set logincount=logincount+1 where id='$uid'");
 		ShowMsg("注册成功，正在转向会员中心！","index.php",0,3000);exit;
 		exit;

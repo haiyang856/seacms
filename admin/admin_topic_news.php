@@ -1,6 +1,7 @@
 <?php 
 require_once(dirname(__FILE__)."/config.php");
 require_once(sea_DATA."/config.user.inc.php");
+require_once(sea_INC."/meili_search.php");
 
 
 if(empty($action))
@@ -34,6 +35,7 @@ if($action=="topicadd")
 	$usql = "update sea_topic set news='$zinfo' where id='$tid'";
 	if(!$dsql->ExecuteNoneQuery($usql))
 	{echo "'alert('插入数据失败')";}
+	if (function_exists('sea_bump_topic_cache')) { sea_bump_topic_cache(); }
 	header("Location: admin_topic_news.php?tid=$tid"); 
 	exit;
 }
@@ -47,6 +49,7 @@ elseif($action=="topicdel")
 	$sql = "update sea_topic set news='$del' where id='$tid'";
 	if(!$dsql->ExecuteNoneQuery($sql))
 	{echo "'alert('插入数据失败')";}
+	if (function_exists('sea_bump_topic_cache')) { sea_bump_topic_cache(); }
 	header("Location: admin_topic_news.php?tid=$tid"); 
 	exit;
 }
@@ -71,6 +74,7 @@ if($action=="topicaddall")
 	$usql = "update sea_topic set news='$all' where id='$tid'";
 	if(!$dsql->ExecuteNoneQuery($usql))
 	{echo "'alert('插入数据失败')";}
+	if (function_exists('sea_bump_topic_cache')) { sea_bump_topic_cache(); }
 	header("Location: admin_topic_news.php?tid=$tid"); 
 	exit;	
 }
@@ -81,6 +85,7 @@ elseif($action=="topicdelall")
 	$dallsql = "update sea_topic set news='0' where id='$tid'";
 	if(!$dsql->ExecuteNoneQuery($dallsql))
 	{echo "'alert('失败')";}
+	if (function_exists('sea_bump_topic_cache')) { sea_bump_topic_cache(); }
 	header("Location: admin_topic_news.php?tid=$tid"); 
 	exit;
 }
@@ -149,6 +154,7 @@ elseif($action=="save")
 			if($dsql->ExecuteNoneQuery($insertSql))
 			{
 				$n_id = $dsql->GetLastID();
+				meili_sync_news($n_id, 'upsert');
 				addtags($n_keyword,$n_id);
 				clearTypeCache();
 				selectMsg("添加成功,是否继续添加","admin_news.php?action=add","admin_news.php");
@@ -171,6 +177,7 @@ elseif($action=="save")
 				ShowMsg('更新文章出错，请检查',-1);
 				exit();
 			}
+			meili_sync_news($n_id, 'upsert');
 			if($cfg_runmode2=='0'){
 				$trow = $dsql->GetOne("select ishidden from sea_type where tid=".$tid);
 				$trow=is_array($trow)?$trow:array(); if($trow['ishidden']==1){
@@ -202,6 +209,7 @@ elseif($action=="del")
 		if(is_dir($vFolder)) delFolder($vFolder);
 	}
 	$dsql->ExecuteNoneQuery("delete from sea_news where n_id=".$id);
+	meili_sync_news($id, 'delete');
 	clearTypeCache();
 	ShowMsg("文章删除成功",$back);
 	exit();
@@ -217,6 +225,7 @@ elseif($action=="restoreall")
 	$ids = implode(',',$e_id);
 	$sqlStr="update sea_news set n_recycled=0 where n_id in(".$ids.")";
 	$dsql->ExecuteNoneQuery($sqlStr);
+	meili_sync_news_many(array_map('intval',(array)$e_id), 'upsert');
 	ShowMsg("还原操作成功",$back);
 	exit();
 
@@ -232,6 +241,7 @@ elseif($action=="delall")
 	}
 	$ids = implode(',',$e_id);
 	$dsql->ExecuteNoneQuery("delete from sea_news where n_id in(".$ids.")");
+	meili_sync_news_many(array_map('intval',(array)$e_id), 'delete');
 	clearTypeCache();
 	ShowMsg("文章删除成功",$back);
 	exit();
@@ -246,6 +256,7 @@ elseif($action=="psettype")
 	}
 	$ids = implode(',',$e_id);
 	$dsql->ExecuteNoneQuery("update sea_news set tid=".$movetype." where n_id in(".$ids.")");
+	meili_sync_news_many(array_map('intval',(array)$e_id), 'upsert');
 	ShowMsg("批量移动文章成功",$back);
 	exit();
 }
@@ -253,7 +264,12 @@ elseif($action=="deltypedata")
 {
 	$back=$Pirurl;
 	$movetype = isset($movetype) && is_numeric($movetype) ? $movetype : 0;
+	$delNewsIds = array();
+	foreach(meili_db_fetch_all("select n_id from sea_news where tid=".$movetype) as $__row) {
+		if(isset($__row['n_id'])) $delNewsIds[] = intval($__row['n_id']);
+	}
 	$dsql->ExecuteNoneQuery("delete from sea_news where tid=".$movetype);
+	if($delNewsIds) meili_sync_news_many($delNewsIds, 'delete');
 	ShowMsg("删除分类数据成功",$back);
 	exit();
 }
@@ -266,6 +282,7 @@ elseif($action=="hide")
 		exit();
 	}
 	$dsql->ExecuteNoneQuery("update sea_news set n_recycled=1 where n_id=".$id);
+	meili_sync_news($id, 'upsert');
 	ShowMsg("隐藏文章成功",$back);
 	exit();
 	
@@ -280,6 +297,7 @@ elseif($action=="restore")
 		exit();
 	}
 	$dsql->ExecuteNoneQuery("update sea_news set n_recycled=0 where n_id=".$id);
+	meili_sync_news($id, 'upsert');
 	ShowMsg("还原文章成功",$back);
 	exit();	
 }
@@ -292,7 +310,7 @@ else
 function makeRankSelect($selectName,$strSelect,$rankId)
 {
 	global $dsql,$cfg_iscache;
-	$sql="select rank,membername from sea_arcrank order by id asc";
+	$sql="select `rank`,membername from sea_arcrank order by id asc";
 	if($cfg_iscache){
 	$mycachefile=md5('array_Rank_Lists_all');
 	setCache($mycachefile,$sql);
@@ -321,6 +339,10 @@ function makeRankSelect($selectName,$strSelect,$rankId)
 
 function clearTypeCache()
 {
+	if (function_exists('sea_clear_type_cache')) {
+		sea_clear_type_cache();
+		return;
+	}
 	global $cfg_iscache,$cfg_cachemark;
 	if($cfg_iscache)
 	{

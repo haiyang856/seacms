@@ -140,7 +140,7 @@ function ai_rec_map_row($r)
         $pic = '/'.$cfg_cmspath.ltrim($pic, '/');
     }
 
-    $scorenum = intval($r['v_scorenum']);
+    $scorenum = sea_score_effective_num($r['v_score'], $r['v_scorenum']);
     $score = $scorenum > 0 ? round(floatval($r['v_score']) / $scorenum, 1) : 0;
 
     $genre = trim($r['v_jq']);

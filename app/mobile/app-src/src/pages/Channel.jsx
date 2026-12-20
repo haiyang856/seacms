@@ -83,8 +83,8 @@ export default function Channel() {
     setParams(value ? { type: value, order } : { order })
   }
 
-  const head = feed.items.slice(0, 9)
-  const rest = feed.items.slice(9)
+  const head = useMemo(() => feed.items.slice(0, 9), [feed.items])
+  const rest = useMemo(() => feed.items.slice(9), [feed.items])
   const showRank = feed.items.length > 9
 
   return (
@@ -118,7 +118,7 @@ export default function Channel() {
         {head.length ? (
           <div className="grid grid--3">
             {head.map((item) => (
-              <PosterCard key={item.id} video={item} />
+              <PosterCard key={item.id} video={item} returnToken={`channel-head-${item.id}`} />
             ))}
           </div>
         ) : null}
@@ -167,7 +167,7 @@ export default function Channel() {
             <SectionHeader title="更多影片" />
             <div className="grid grid--3">
               {rest.map((item) => (
-                <PosterCard key={item.id} video={item} />
+                <PosterCard key={item.id} video={item} returnToken={`channel-more-${item.id}`} />
               ))}
             </div>
           </section>
@@ -175,6 +175,11 @@ export default function Channel() {
       ) : null}
 
       {!feed.loading && !feed.items.length ? <p className="state">没有找到符合条件的影片</p> : null}
+      {feed.loading && feed.items.length ? (
+        <div className="section section--tight">
+          <PosterSkeleton count={6} />
+        </div>
+      ) : null}
       <div ref={sentinelRef} className="sentinel">
         {feed.loading && feed.items.length ? '正在加载更多…' : null}
         {!feed.hasMore && feed.items.length ? '已经到底啦' : null}

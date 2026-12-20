@@ -6,6 +6,7 @@ if(empty($action))
 	$action = '';
 }
 $id = isset($id) ? intval($id) : 0;
+$username = isset($username) ? trim((string)$username) : '';
 
 if($action=="add")
 {
@@ -27,10 +28,9 @@ if($action=="add")
 	}
 	$groupid = $groupid ? intval($groupid) : 2;
 	if(!in_array($groupid,array(1,2,3))) $groupid = 2;
-	$mpwd = md5($pwd);
-	$pwd = substr(md5($pwd),5,20);
+	$pwdHash = addslashes(password_hash($pwd, PASSWORD_DEFAULT));
 
-	$inquery = "Insert Into `sea_admin`(password,name,groupid,state) values('$pwd','$username',$groupid,1)";
+	$inquery = "Insert Into `sea_admin`(password,name,groupid,state) values('$pwdHash','$username',$groupid,1)";
 	$dsql->ExecuteNoneQuery($inquery);
 	ShowMsg('成功增加一个用户！','admin_manager.php');
 	exit();
@@ -49,16 +49,31 @@ elseif($action=="save")
 		ShowMsg("密码和确认密码不一样，请返回修改！","-1",0,3000);
 		exit();
 	}
+	$dupRow = $dsql->GetOne("Select count(*) as dd from `sea_admin` where name='$username' and id<>'$id' ");
+	$dupRow = is_array($dupRow) ? $dupRow : array();
+	if(!empty($dupRow['dd']))
+	{
+		ShowMsg('用户名已存在！','-1');
+		exit();
+	}
 	$pwdm = '';
+	$pwdChanged = ($pwd != '');
 	if($pwd!='')
 	{
-		$pwdm = ",pwd='".md5($pwd)."'";
-		$pwd = ",password='".substr(md5($pwd),5,20)."'";
+		$pwdm = ",pwd=''";
+		$pwd = ",password='".addslashes(password_hash($pwd, PASSWORD_DEFAULT))."'";
 	}
 	$groupid = $groupid ? intval($groupid) : 2;
 	if(!in_array($groupid,array(1,2,3))) $groupid = 2;
+	$stateVal = intval($state);
+	$oldRow = $dsql->GetOne("Select groupid,state from `sea_admin` where id='$id'");
+	$oldRow = is_array($oldRow) ? $oldRow : array();
 	$query = "Update `sea_admin` set name='$username',groupid='$groupid',state='$state' $pwd where id='$id'";
 	$dsql->ExecuteNoneQuery($query);
+	if($pwdChanged || $stateVal !== 1 || intval($oldRow['groupid'] ?? 0) !== $groupid)
+	{
+		sea_admin_auth_revoke_all($id);
+	}
 	ShowMsg("成功更改一个帐户！","admin_manager.php");
 	exit();
 }
@@ -67,6 +82,7 @@ elseif($action=="del")
 	$rs = $dsql->ExecuteNoneQuery2("delete from `sea_admin` where id='$id' And id<>1 And id<>'".$cuserLogin->getUserID()."'");
 	if($rs>0)
 	{
+		sea_admin_auth_revoke_all($id);
 		header("Location:admin_manager.php");
 	}
 	else
@@ -82,8 +98,24 @@ elseif($action=="delall")
 		ShowMsg("请选择需要删除的链接","-1");
 		exit();
 	}
-	$ids = implode(',',$e_id);
+	$deletedIds = array();
+	foreach((array)$e_id as $eid)
+	{
+		$eid = intval($eid);
+		if($eid > 0) $deletedIds[] = $eid;
+	}
+	$deletedIds = array_unique($deletedIds);
+	if(empty($deletedIds))
+	{
+		ShowMsg("请选择需要删除的链接","-1");
+		exit();
+	}
+	$ids = implode(',',$deletedIds);
 	$dsql->ExecuteNoneQuery("delete from `sea_admin` where id in ($ids) And id<>1 And id<>'".$cuserLogin->getUserID()."'");
+	foreach($deletedIds as $eid)
+	{
+		sea_admin_auth_revoke_all($eid);
+	}
 	header("Location:admin_manager.php");
 	exit();
 }

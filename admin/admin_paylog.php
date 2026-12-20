@@ -1,6 +1,7 @@
 <?php
 require_once(dirname(__FILE__) . "/config.php");
 require_once(sea_INC . "/netpay/order.php");
+require_once(sea_INC . "/meili_search.php");
 CheckPurview();
 
 // 修改订单状态（已完成 / 已退款 / 待支付 / 未知）
@@ -60,7 +61,7 @@ if (!in_array($status, array('', '0', '1', '2', '4', '9'), true)) {
     $status = '';
 }
 $channel = isset($_GET['channel']) ? strtolower(trim((string)$_GET['channel'])) : '';
-if (!in_array($channel, array('', 'card', 'alipay', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal', 'sign', 'promo', 'reg'), true)) {
+if (!in_array($channel, array('', 'card', 'alipay', 'alipay_face', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal', 'sign', 'promo', 'reg'), true)) {
     $channel = '';
 }
 $uname = isset($_GET['uname']) ? trim((string)$_GET['uname']) : '';
@@ -164,19 +165,57 @@ $page = isset($page) ? intval($page) : 1;
 if ($page < 1) {
     $page = 1;
 }
-$rowTotal = $dsql->GetOne("SELECT COUNT(*) AS dd FROM sea_paylog WHERE {$where}");
-$TotalResult = is_array($rowTotal) ? intval($rowTotal['dd']) : 0;
-$TotalPage = max(1, intval(ceil($TotalResult / $numPerPage)));
-if ($page > $TotalPage) {
-    $page = $TotalPage;
-}
-$limitstart = ($page - 1) * $numPerPage;
 
 $rows = array();
-$dsql->SetQuery("SELECT * FROM sea_paylog WHERE {$where} ORDER BY id DESC limit {$limitstart},{$numPerPage}");
-$dsql->Execute('paylog_list');
-while ($row = $dsql->GetArray('paylog_list')) {
-    $rows[] = $row;
+$meiliUsed = false;
+if ($uname !== '' && !ctype_digit($uname) && $status !== '9') {
+    $meiliFilters = array();
+    if ($rtype > 0) {
+        $meiliFilters[] = meili_filter_eq('rtype', $rtype, true);
+    }
+    if ($channel !== '') {
+        $meiliFilters[] = meili_filter_eq('channel', $channel);
+    }
+    if ($status !== '') {
+        $meiliFilters[] = meili_filter_eq('status', intval($status), true);
+    }
+    if ($startdate !== '') {
+        $meiliFilters[] = 'addtime >= ' . intval(strtotime($startdate . ' 00:00:00'));
+    }
+    if ($enddate !== '') {
+        $meiliFilters[] = 'addtime <= ' . intval(strtotime($enddate . ' 23:59:59'));
+    }
+    $meiliRes = meili_generic_search_ids(meili_config_read(), 'paylog', $uname, $meiliFilters, array('id:desc'), $page, $numPerPage, array('channel' => 'admin_paylog', 'filter_summary' => implode(' AND ', $meiliFilters)));
+    if ($meiliRes['ok']) {
+        $TotalResult = intval($meiliRes['total']);
+        $TotalPage = max(1, intval(ceil($TotalResult / $numPerPage)));
+        if ($page > $TotalPage) {
+            $page = $TotalPage;
+            $meiliRes = meili_generic_search_ids(meili_config_read(), 'paylog', $uname, $meiliFilters, array('id:desc'), $page, $numPerPage, array('channel' => 'admin_paylog', 'filter_summary' => implode(' AND ', $meiliFilters)));
+            if ($meiliRes['ok']) {
+                $TotalResult = intval($meiliRes['total']);
+                $TotalPage = max(1, intval(ceil($TotalResult / $numPerPage)));
+            }
+        }
+        if (!empty($meiliRes['ids'])) {
+            $rows = meili_hydrate_rows_by_ids($meiliRes['ids'], '*', 'sea_paylog', 'id');
+        }
+        $meiliUsed = true;
+    }
+}
+if (!$meiliUsed) {
+    $rowTotal = $dsql->GetOne("SELECT COUNT(*) AS dd FROM sea_paylog WHERE {$where}");
+    $TotalResult = is_array($rowTotal) ? intval($rowTotal['dd']) : 0;
+    $TotalPage = max(1, intval(ceil($TotalResult / $numPerPage)));
+    if ($page > $TotalPage) {
+        $page = $TotalPage;
+    }
+    $limitstart = ($page - 1) * $numPerPage;
+    $dsql->SetQuery("SELECT * FROM sea_paylog WHERE {$where} ORDER BY id DESC limit {$limitstart},{$numPerPage}");
+    $dsql->Execute('paylog_list');
+    while ($row = $dsql->GetArray('paylog_list')) {
+        $rows[] = $row;
+    }
 }
 
 function paylog_amount_text($row)

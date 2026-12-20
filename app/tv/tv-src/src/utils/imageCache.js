@@ -14,6 +14,65 @@ let cleanupPromise = null
 let cacheEpoch = 0
 const pending = new Map()
 const listeners = new Set()
+// 内存副本：返回列表页时可直接同步生成本地图片地址，无需再读 IndexedDB 或回源。
+const memoryBlobs = new Map()
+const memoryUrls = new Map()
+const MEMORY_LIMIT = 180
+
+function rememberBlob(key, blob) {
+  if (!key || !blob) return
+  if (memoryBlobs.has(key)) memoryBlobs.delete(key)
+  memoryBlobs.set(key, blob)
+  while (memoryBlobs.size > MEMORY_LIMIT) memoryBlobs.delete(memoryBlobs.keys().next().value)
+}
+
+export function getMemoryImage(key) {
+  if (!key) return null
+  return memoryBlobs.get(key) || null
+}
+
+export function rememberImageUrl(key, url) {
+  if (!key || !url) return
+  const previous = memoryUrls.get(key)
+  if (previous === url) return
+  if (previous) {
+    memoryUrls.delete(key)
+    try { URL.revokeObjectURL(previous) } catch (error) { /* ignore */ }
+  }
+  memoryUrls.set(key, url)
+  while (memoryUrls.size > MEMORY_LIMIT) {
+    const [oldKey, oldUrl] = memoryUrls.entries().next().value
+    memoryUrls.delete(oldKey)
+    try { URL.revokeObjectURL(oldUrl) } catch (error) { /* ignore */ }
+  }
+}
+
+// 直接给出可用的本地图片地址：优先复用已创建的 blob 地址，其次用内存副本现建。
+export function imageUrlFor(key) {
+  if (!key) return ''
+  const known = memoryUrls.get(key)
+  if (known) return known
+  const blob = memoryBlobs.get(key)
+  return blob ? imageUrlFromBlob(key, blob) : ''
+}
+
+export function imageUrlFromBlob(key, blob) {
+  if (!key || !blob) return ''
+  let url = ''
+  try { url = URL.createObjectURL(blob) } catch (error) { return '' }
+  rememberImageUrl(key, url)
+  return url
+}
+
+export function forgetMemoryImage(key) {
+  if (!key) return
+  memoryBlobs.delete(key)
+  const url = memoryUrls.get(key)
+  if (url) {
+    memoryUrls.delete(key)
+    try { URL.revokeObjectURL(url) } catch (error) { /* ignore */ }
+  }
+}
 
 function supported() {
   return typeof window !== 'undefined' && 'indexedDB' in window && 'IDBKeyRange' in window
@@ -115,6 +174,7 @@ export async function getCachedImage(key) {
     deleteImage(key).catch(() => {})
     return null
   }
+  rememberBlob(key, blob)
   const now = Date.now()
   if (!meta.lastUsed || now - meta.lastUsed > TOUCH_INTERVAL) {
     const tx = db.transaction(META_STORE, 'readwrite')
@@ -153,6 +213,9 @@ export async function deleteImage(key) {
 export async function clearImageCache() {
   cacheEpoch += 1
   pending.clear()
+  memoryBlobs.clear()
+  memoryUrls.forEach((url) => { try { URL.revokeObjectURL(url) } catch (error) { /* ignore */ } })
+  memoryUrls.clear()
   window.clearTimeout(cleanupTimer)
   cleanupTimer = 0
   const db = await openDatabase()
@@ -183,6 +246,7 @@ async function putImage(key, blob) {
   tx.objectStore(BLOB_STORE).put({ key, blob })
   const ok = await transactionDone(tx)
   if (ok) {
+    rememberBlob(key, blob)
     if (usageBytes === null) await refreshImageCacheUsage()
     else usageBytes = Math.max(0, usageBytes - bytes(old?.size) + blob.size)
     notify()

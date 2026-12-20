@@ -38,6 +38,7 @@
 							</div>
 							<div class="myui-panel_bd clearfix">
 								<form id="f_leaveword" action="{gbook:action}" method="post" {if:{gbook:captcha}==1}onsubmit="return leaveWordgbook()"{else}onsubmit="return leaveWordgbook2()"{end if}>
+									{gbook:csrf}
 									<input type="hidden" value="{gbook:userid}" name="userid" />
 									<input type="hidden" value="{gbook:uname}" name="m_author" />
 									<div class="mt-gbook-form__editor">

@@ -64,8 +64,8 @@ export default function Register() {
       setNameState({ status: 'idle', msg: '' })
       return undefined
     }
-    if (value.length < 3 || value.length > 30) {
-      setNameState({ status: 'error', msg: '用户名长度需为3-30个字符' })
+    if (value.length < 3 || value.length > 20) {
+      setNameState({ status: 'error', msg: '用户名长度需为3-20个字符' })
       return undefined
     }
     if (!/^[a-zA-Z0-9_\u4e00-\u9fa5]+$/.test(value)) {
@@ -164,7 +164,7 @@ export default function Register() {
       <form className="auth-form" onSubmit={submit}>
         <label className="field">
           <span>用户名</span>
-          <input value={form.username} onChange={update('username')} placeholder="3-30位，支持中英文数字" autoComplete="username" />
+          <input value={form.username} onChange={update('username')} placeholder="3-20位，支持中英文数字" autoComplete="username" />
           {nameState.status !== 'idle' ? (
             <span
               className={`field-status${

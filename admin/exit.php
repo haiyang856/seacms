@@ -3,8 +3,9 @@ require_once(dirname(__FILE__).'/../include/common.php');
 require_once(sea_INC.'/check.admin.php');
 $cuserLogin = new userLogin();
 $cuserLogin->exitUser();
-session_unset();
-session_destroy();
+// 仅撤销后台设备令牌并销毁后台独立 Session，不影响前台会员登录态
+sea_admin_auth_revoke();
+sea_admin_session_destroy();
 if(empty($needclose))
 {
 	header('location:index.php');

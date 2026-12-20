@@ -1,0 +1,586 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<meta name="robots" content="noindex,nofollow" />
+<title>Redis 缓存优化 - 后台管理</title>
+<link href="img/style.css?v=20261213b" rel="stylesheet" type="text/css" />
+<script src="js/main.js" type="text/javascript"></script>
+<script src="js/common.js" type="text/javascript"></script>
+<style type="text/css">
+.meili-wrap{max-width:1280px;margin:0 auto;padding:14px 16px 24px;font-size:13px;line-height:1.55;color:#25324a}
+.meili-wrap *{box-sizing:border-box}
+.meili-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.meili-tabs a{display:inline-block;padding:8px 18px;border:1px solid #dce1e8;border-radius:6px;text-decoration:none;color:#5b6475;background:#fff;transition:background .18s,border-color .18s,color .18s}
+.meili-tabs a:hover{border-color:#b9c6d8;background:#f3f6fb;color:#263650;text-decoration:none}
+.meili-tabs a.on{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.meili-tabs a.on:hover{background:#245bca;border-color:#245bca;color:#fff}
+.meili-notice{margin:0 0 14px;padding:11px 14px;border:1px solid #dce9e5;border-left:4px solid #3b927b;border-radius:7px;background:#f1f8f5;color:#4f6861;line-height:20px}
+.meili-notice a{color:#2563eb;text-decoration:none}
+.meili-notice-warn{border-color:#f1e3c2;border-left-color:#d99a1b;background:#fdf8ec;color:#7a5a17}
+.meili-notice-error{border-color:#f3d0d0;border-left-color:#d14343;background:#fdf3f3;color:#8f2b2b}
+.meili-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.meili-card{border:1px solid #e2e8f1;border-radius:9px;background:#fff;padding:13px 15px;box-shadow:0 1px 2px rgba(25,42,70,.035)}
+.meili-card-label{color:#8794a8;font-size:12px;margin:0 0 6px}
+.meili-card-value{font-size:18px;font-weight:600;color:#25324a;line-height:1.3;word-break:break-all}
+.meili-card-value small{font-size:12px;font-weight:400;color:#8794a8}
+.meili-card-meta{font-size:12px;font-weight:400;color:#7d8a9c;line-height:1.6}
+.meili-panel{border:1px solid #e2e8f1;border-radius:9px;background:#fff;margin:0 0 14px;overflow:hidden;box-shadow:0 1px 2px rgba(25,42,70,.035)}
+.meili-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid #eef1f6;background:#f8fafd}
+.meili-panel-head h2{margin:0;font-size:14px;font-weight:600;color:#2c3c56}
+.meili-panel-body{padding:14px 16px}
+.meili-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:6px 14px;border:1px solid #cfd8e5;border-radius:6px;background:#fff;color:#46566f;font-size:13px;line-height:18px;font-family:inherit;text-decoration:none;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+.meili-btn:hover{background:#f3f6fb;border-color:#b9c6d8;color:#263650;text-decoration:none}
+.meili-btn-primary{border-color:#2f6fed;background:#2f6fed;color:#fff;font-weight:600}
+.meili-btn-primary:hover{border-color:#245bca;background:#245bca;color:#fff}
+.meili-btn-danger{border-color:#efcfcf;background:#fff;color:#b53030}
+.meili-btn-danger:hover{border-color:#dfaaaa;background:#fff5f5;color:#a52828}
+.meili-btn:disabled{opacity:.5;cursor:not-allowed}
+.meili-table{width:100%;border-collapse:collapse}
+.meili-table th,.meili-table td{padding:9px 12px;border-bottom:1px solid #edf0f4;text-align:left;vertical-align:middle}
+.meili-table th{background:#f6f8fb;color:#5d6c82;font-size:12px;font-weight:600;white-space:nowrap}
+.meili-table tr:last-child td{border-bottom:0}
+.meili-table .meili-nowrap{white-space:nowrap}
+.meili-muted{color:#98a3b3}
+.meili-badge{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;font-size:11px;line-height:18px;white-space:nowrap;background:#eef2f7;color:#5c6f8c}
+.meili-badge-ok{background:#e7f8ee;color:#0a7d32}
+.meili-badge-off{background:#f3f4f6;color:#7b8494}
+.meili-badge-warn{background:#fff4df;color:#a86400}
+.meili-badge-danger{background:#fdecec;color:#b42318}
+.meili-empty{padding:32px 16px;text-align:center;color:#98a3b3}
+.meili-form-row{display:grid;grid-template-columns:180px 1fr;gap:12px;align-items:start;padding:10px 0;border-bottom:1px dashed #eef1f6}
+.meili-form-row:last-child{border-bottom:0}
+.meili-form-row>label{padding-top:6px;text-align:right;color:#5d6c82}
+.meili-field{min-width:0}
+.meili-field input[type=text],.meili-field input[type=password],.meili-field input[type=number],.meili-field select{width:100%;max-width:520px;height:34px;padding:0 10px;border:1px solid #d5dde9;border-radius:6px;background:#fff;color:#25324a;font-size:13px;font-family:inherit;outline:none}
+.meili-field input:focus,.meili-field select:focus{border-color:#2f6fed;box-shadow:0 0 0 3px rgba(47,111,237,.12)}
+.meili-field input[type=number]{max-width:180px}
+.meili-field-hint{margin:5px 0 0;color:#8b97a9;font-size:12px;line-height:18px}
+.meili-check{display:inline-flex;align-items:center;gap:7px;min-height:34px;color:#46566f;cursor:pointer}
+.meili-check input{width:16px;height:16px;margin:0;accent-color:#2f6fed;cursor:pointer}
+.meili-filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.meili-filter input[type=text],.meili-filter select{height:32px;padding:0 8px;border:1px solid #d8dee8;border-radius:5px;background:#fff;font-size:13px}
+.meili-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0 0 12px}
+.meili-toolbar-left,.meili-toolbar-right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.meili-savebar{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid #eef1f6}
+.meili-clip{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meili-check-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 14px}
+.meili-switch-group{border:1px solid #e6ecf5;border-radius:7px;background:#fbfcfe;padding:10px 12px}
+.meili-switch-group .meili-check-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.meili-details{margin:8px 0;border:1px solid #e6ecf5;border-radius:7px;background:#f9fbfd;overflow:hidden}
+.meili-details>summary{padding:9px 12px;cursor:pointer;color:#3c4f6b;font-weight:600}
+.meili-details-body{padding:0 12px 10px;background:#fff}
+.meili-subhead{margin:14px 0 8px;font-size:13px;font-weight:600;color:#3c4f6b}
+.meili-inline-code{font-family:Menlo,Consolas,monospace;font-size:12px;color:#3b5b8a}
+@media (max-width:900px){.meili-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.meili-form-row{grid-template-columns:1fr}.meili-form-row>label{text-align:left;padding-top:0}.meili-check-grid,.meili-switch-group .meili-check-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<script type="text/JavaScript">if(parent && parent.$ && parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;首页&nbsp;&raquo;&nbsp;Redis';</script>
+<div class="container" id="cpcontainer">
+<div class="meili-wrap">
+  <nav class="meili-tabs">
+    <a href="?tab=dashboard" class="<?php echo $tab === 'dashboard' ? 'on' : ''; ?>">看板</a>
+    <a href="?tab=settings" class="<?php echo $tab === 'settings' ? 'on' : ''; ?>">设置</a>
+  </nav>
+<?php
+$renderFeatureBadge = function ($state) {
+    if (!empty($state['active'])) {
+        return '<span class="meili-badge meili-badge-ok">已生效</span>';
+    }
+    if (!empty($state['configured'])) {
+        return '<span class="meili-badge meili-badge-warn">已配置未生效</span>';
+    }
+    return '<span class="meili-badge meili-badge-off">未启用</span>';
+};
+$cacheOn = isset($cacheCfg['cfg_iscache']) && (string)$cacheCfg['cfg_iscache'] === '1';
+$uptime = intval($redisDashboard['uptime_seconds']);
+$uptimeDays = floor($uptime / 86400);
+$uptimeHours = floor(($uptime % 86400) / 3600);
+$uptimeMins = floor(($uptime % 3600) / 60);
+$uptimeText = $uptimeDays > 0 ? $uptimeDays . ' 天 ' . $uptimeHours . ' 小时' : ($uptimeHours > 0 ? $uptimeHours . ' 小时 ' . $uptimeMins . ' 分钟' : $uptimeMins . ' 分钟');
+$maxMemText = intval($redisDashboard['maxmemory']) > 0 ? admin_redis_format_bytes($redisDashboard['maxmemory']) : '不限制';
+$channelText = '';
+if ($enabledChannels) {
+    $parts = array();
+    foreach (array_keys($enabledChannels) as $chKey) {
+        $parts[] = isset($channelOptions[$chKey]) ? $channelOptions[$chKey] : $chKey;
+    }
+    $channelText = implode('、', $parts);
+} else {
+    $channelText = '未开启';
+}
+$optEnabledText = $optEnabled ? '开启' : '关闭';
+$modeLabels = array('off' => '关闭', 'ids' => '仅缓存 ID', 'full' => '缓存 ID + 完整结果');
+$meiliModeKey = isset($optCfg['meili_cache_mode']) ? $optCfg['meili_cache_mode'] : 'full';
+$meiliModeLabel = isset($modeLabels[$meiliModeKey]) ? $modeLabels[$meiliModeKey] : $meiliModeKey;
+?>
+<?php if ($tab === 'dashboard') { ?>
+  <?php if (!$configWritable) { ?>
+  <div class="meili-notice meili-notice-warn">配置文件 data/config.cache.inc.php 或 data/admin/redis.php 当前不可写，保存设置前请检查写入权限。</div>
+  <?php } ?>
+  <?php if (!$cacheMasterEnabled) { ?>
+  <div class="meili-notice meili-notice-warn">缓存总开关未开启，当前站点未启用缓存。可前往 <a href="admin_config.php" onclick="if(parent&&parent.addTab){parent.addTab('admin_config.php','网站设置');return false;}">系统 - 网站设置 - 性能效率</a> 开启。</div>
+  <?php } elseif ($cacheType !== 'redis') { ?>
+  <div class="meili-notice meili-notice-warn">当前缓存方式为“文件缓存”，Redis 尚未接管页面缓存。可前往 <a href="admin_config.php" onclick="if(parent&&parent.addTab){parent.addTab('admin_config.php','网站设置');return false;}">系统 - 网站设置 - 性能效率</a> 切换为 Redis 缓存。</div>
+  <?php } elseif (!$optEnabled) { ?>
+  <div class="meili-notice meili-notice-warn">Redis 优化总开关已关闭，缓存驱动仍使用 Redis，但 Meilisearch 热点缓存、列表缓存、限流等增强能力不会生效。</div>
+  <?php } ?>
+  <?php if (!$redisOnline) { ?>
+  <div class="meili-notice meili-notice-error">无法连接 Redis：<?php echo meili_e($redisDashboard['error'] !== '' ? $redisDashboard['error'] : '未知错误'); ?>。所有缓存与优化能力会自动回退，页面不会报错。</div>
+  <?php if ((($optCfg['rate_limit_enabled'] ?? 'off') === 'on')) { ?>
+  <div class="meili-notice meili-notice-warn">搜索接口限流已配置，但 Redis 当前不可用，限流将失效（fail-open），请尽快恢复 Redis 服务。</div>
+  <?php } ?>
+  <?php } elseif (!$redisActive) { ?>
+  <div class="meili-notice">Redis 服务运行正常（耗时 <?php echo intval($redisDashboard['elapsed_ms']); ?> ms），但尚未同时满足“缓存总开关开启 + 缓存方式为 Redis + 优化总开关开启”，增强能力未生效。</div>
+  <?php } else { ?>
+  <div class="meili-notice">Redis 服务运行正常，健康检查耗时 <?php echo intval($redisDashboard['elapsed_ms']); ?> ms；缓存与优化能力已生效，连接失败时会自动回退文件缓存。</div>
+  <?php } ?>
+
+  <div class="meili-cards">
+    <div class="meili-card">
+      <div class="meili-card-label">服务状态</div>
+      <div class="meili-card-value">
+        <?php if ($redisOnline) { ?><span class="meili-badge meili-badge-ok">在线</span><?php if (!$redisActive) { ?> <span class="meili-badge meili-badge-warn">未接入缓存</span><?php } ?>
+        <?php } else { ?><span class="meili-badge meili-badge-danger">连接失败</span><?php } ?>
+      </div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">Redis 版本</div>
+      <div class="meili-card-value"><?php echo $redisDashboard['version'] !== '' ? meili_e($redisDashboard['version']) : '<span class="meili-muted">—</span>'; ?></div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">内存使用 / 上限</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($redisOnline) { ?>
+          <?php echo meili_e($redisDashboard['used_memory_human']); ?> / <?php echo meili_e($maxMemText); ?>
+          <br /><small>策略：<?php echo meili_e($redisDashboard['maxmemory_policy'] !== '' ? $redisDashboard['maxmemory_policy'] : '—'); ?></small>
+        <?php } else { ?><span class="meili-muted">—</span><?php } ?>
+      </div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">缓存命中率</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($redisOnline) { ?>
+          <?php echo meili_e($redisDashboard['hit_rate']); ?>%
+          <br /><small>命中 <?php echo intval($redisDashboard['hits']); ?> / 未命中 <?php echo intval($redisDashboard['misses']); ?></small>
+        <?php } else { ?><span class="meili-muted">—</span><?php } ?>
+      </div>
+    </div>
+  </div>
+
+  <div class="meili-cards">
+    <div class="meili-card">
+      <div class="meili-card-label">连接数</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($redisOnline) { ?>
+          <?php echo intval($redisDashboard['connected_clients']); ?>
+          <br /><small>阻塞 <?php echo intval($redisDashboard['blocked_clients']); ?></small>
+        <?php } else { ?><span class="meili-muted">—</span><?php } ?>
+      </div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">实时 Ops / 总命令</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($redisOnline) { ?>
+          <?php echo intval($redisDashboard['ops_per_sec']); ?> ops/s
+          <br /><small>累计 <?php echo intval($redisDashboard['total_commands']); ?></small>
+        <?php } else { ?><span class="meili-muted">—</span><?php } ?>
+      </div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">当前 Keys</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($redisOnline) { ?>
+          <?php echo intval($redisDashboard['keys']); ?>
+          <br /><small>过期 <?php echo intval($redisDashboard['expired_keys']); ?> / 淘汰 <?php echo intval($redisDashboard['evicted_keys']); ?></small>
+        <?php } else { ?><span class="meili-muted">—</span><?php } ?>
+      </div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">运行时间</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($redisOnline) { ?>
+          <?php echo meili_e($uptimeText); ?>
+          <br /><small>phpredis <?php echo class_exists('Redis') ? meili_e(phpversion('redis')) : '未加载'; ?></small>
+        <?php } else { ?><span class="meili-muted">—</span><?php } ?>
+      </div>
+    </div>
+  </div>
+
+  <div class="meili-cards">
+    <div class="meili-card">
+      <div class="meili-card-label">缓存总开关 / 方式</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($cacheOn) { ?><span class="meili-badge meili-badge-ok">缓存开启</span><?php } else { ?><span class="meili-badge meili-badge-off">缓存关闭</span><?php } ?>
+        <span class="meili-badge <?php echo $cacheType === 'redis' ? 'meili-badge-ok' : 'meili-badge-off'; ?>"><?php echo $cacheType === 'redis' ? 'Redis 驱动' : '文件驱动'; ?></span>
+        <br /><small>由网站设置-性能效率维护</small>
+      </div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">优化总开关</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($optEnabled) { ?><span class="meili-badge meili-badge-ok">开启</span><?php } else { ?><span class="meili-badge meili-badge-off">关闭</span><?php } ?>
+        <br /><small>连接超时 <?php echo intval($optCfg['connect_timeout_ms'] ?? 300); ?> ms · 读超时 <?php echo intval($optCfg['read_timeout_ms'] ?? 500); ?> ms</small>
+      </div>
+    </div>
+    <div class="meili-card">
+      <div class="meili-card-label">Meilisearch 熔断状态</div>
+      <div class="meili-card-value meili-card-meta">
+        <?php if ($circuitOpen) { ?><span class="meili-badge meili-badge-danger">熔断中</span><?php } else { ?><span class="meili-badge meili-badge-ok">正常</span><?php } ?>
+        <br /><small>连续失败 <?php echo intval($circuit['fail'] ?? 0); ?> 次<?php if (!empty($circuit['last_error'])) { ?> · <?php echo meili_e(mb_substr((string)$circuit['last_error'], 0, 40, 'UTF-8')); ?><?php } ?></small>
+      </div>
+    </div>
+  </div>
+
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>缓存配置与联动</h2>
+      <a class="meili-btn" href="admin_config.php" onclick="if(parent&&parent.addTab){parent.addTab('admin_config.php','网站设置');return false;}">前往网站设置 - 性能效率</a>
+    </div>
+    <div class="meili-panel-body">
+      <p class="meili-field-hint" style="margin-top:0">缓存总开关与缓存方式统一在后台“系统 - 网站设置 - 性能效率”中维护，本页仅显示当前状态；Redis 地址与密码统一在本页维护。</p>
+      <table class="meili-table">
+        <thead><tr><th>配置项</th><th>当前值</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>缓存总开关</td><td><?php echo $cacheOn ? '<span class="meili-badge meili-badge-ok">开启</span>' : '<span class="meili-badge meili-badge-off">关闭</span>'; ?></td><td>cfg_iscache，由网站设置维护</td></tr>
+          <tr><td>缓存方式</td><td><code><?php echo meili_e($cacheType); ?></code></td><td>file = 文件缓存，redis = Redis 缓存（异常时自动回退文件）</td></tr>
+          <tr><td>Redis 地址</td><td><code><?php echo meili_e((string)($cacheCfg['cfg_redishost'] ?? '127.0.0.1')); ?>:<?php echo intval($cacheCfg['cfg_redisport'] ?? 6379); ?></code></td><td>cfg_redishost / cfg_redisport</td></tr>
+          <tr><td>Redis 密码</td><td><?php echo (isset($cacheCfg['cfg_redispsw']) && (string)$cacheCfg['cfg_redispsw'] !== '') ? '<span class="meili-badge meili-badge-warn">已设置</span>' : '<span class="meili-badge meili-badge-off">未设置</span>'; ?></td><td>cfg_redispsw，为空表示无密码</td></tr>
+          <tr><td>统一缓存前缀</td><td><code><?php echo meili_e($cacheMarkValue . ':'); ?></code></td><td>由网站设置 cfg_cachemark 维护，传统缓存与 Meili/列表/计数/版本号/锁/限流均使用此前缀</td></tr>
+          <tr><td>缓存过期时间</td><td><code><?php echo intval($cacheTimeMinutes); ?> 分钟</code></td><td>由网站设置 cfg_cachetime 维护；分层实际 TTL：元数据 <?php echo intval($tierTtl['meta']); ?>s / 页面 <?php echo intval($tierTtl['page']); ?>s / 计数 <?php echo intval($tierTtl['count']); ?>s / 搜索 <?php echo intval($tierTtl['search']); ?>s</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>Redis 优化功能</h2>
+      <a class="meili-btn" href="?tab=dashboard">刷新状态</a>
+    </div>
+    <table class="meili-table">
+      <thead><tr><th>功能</th><th>状态</th><th>配置</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="meili-nowrap">Meilisearch 热点结果缓存</td>
+          <td><?php echo $renderFeatureBadge($features['meili']); ?></td>
+          <td>模式：<?php echo meili_e($meiliModeLabel); ?> · TTL：<?php echo intval($tierTtl['search']); ?> 秒（跟随网站设置分层）<br />内容：<?php echo meili_e($channelText); ?> · 完整结果上限：<?php echo intval($optCfg['meili_cache_max_bytes'] ?? 131072); ?> 字节</td>
+          <td>仅缓存已开启内容、非深分页的成功结果；同步钩子自动递增版本号失效；失败/熔断结果不缓存。</td>
+        </tr>
+        <tr>
+          <td class="meili-nowrap">列表页结果缓存</td>
+          <td><?php echo $renderFeatureBadge($features['list']); ?></td>
+          <td>TTL：<?php echo intval($tierTtl['page']); ?> 秒（跟随网站设置基准）</td>
+          <td>缓存频道列表、视频内容页、播放页、新闻内容页与专题页最终内容；仅游客访问命中，登录态、播放密码、VIP/购买等场景始终动态渲染，评分/评论数/收藏数等动态字段实时替换。</td>
+        </tr>
+        <tr>
+          <td class="meili-nowrap">频道计数缓存</td>
+          <td><?php echo $renderFeatureBadge($features['count']); ?></td>
+          <td>TTL：<?php echo intval($tierTtl['count']); ?> 秒（跟随网站设置分层）</td>
+          <td>缓存频道视频总数 COUNT 查询，视频同步版本号变化时自动失效。</td>
+        </tr>
+        <tr>
+          <td class="meili-nowrap">分布式锁</td>
+          <td><?php echo $renderFeatureBadge($features['lock']); ?></td>
+          <td>Redis SET NX + token 校验释放</td>
+          <td>保护 Meilisearch Worker 的 setup / reindex / reconcile 防并发；Redis 不可用时自动放行。</td>
+        </tr>
+        <tr>
+          <td class="meili-nowrap">共享熔断状态</td>
+          <td><?php echo $renderFeatureBadge($features['circuit']); ?></td>
+          <td><?php echo $circuitOpen ? '<span class="meili-badge meili-badge-danger">熔断中</span>' : '<span class="meili-badge meili-badge-ok">正常</span>'; ?> · 失败 <?php echo intval($circuit['fail'] ?? 0); ?> 次</td>
+          <td>开启后多进程共享 Meilisearch 熔断状态；Redis 异常时回退本地文件熔断。</td>
+        </tr>
+        <tr>
+          <td class="meili-nowrap">搜索接口限流</td>
+          <td><?php echo $renderFeatureBadge($features['rate']); ?></td>
+          <td>每 IP 每 <?php echo intval($optCfg['rate_limit_window'] ?? 60); ?> 秒最多 <?php echo intval($optCfg['rate_limit_max'] ?? 120); ?> 次</td>
+          <td>作用于 search.php、API 搜索类接口与 TV 搜索；超限返回 429 友好提示，Redis 异常时放行。</td>
+        </tr>
+        <tr>
+          <td class="meili-nowrap">同步队列通知</td>
+          <td><?php echo $renderFeatureBadge($features['queue']); ?></td>
+          <td>Redis 待通知 <?php echo intval($queueNotifyLength); ?> 条 · MySQL 待处理 <?php echo $queuePending === null ? '—' : intval($queuePending); ?> 条</td>
+          <td>MySQL 队列表仍为持久化事实来源；Redis 列表用于 worker 快速消费通知，消费前校验 MySQL 行。</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="meili-panel-body" style="border-top:1px solid #eef1f6">
+      <h3 class="meili-subhead" style="margin-top:0">缓存版本号</h3>
+      <?php if (!$redisOnline) { ?>
+        <span class="meili-muted">Redis 离线，暂无版本号数据</span>
+      <?php } else { ?>
+        <?php foreach (array('videos' => '视频', 'news' => '新闻', 'topics' => '专题', 'credits' => '演职人员', 'danmaku' => '弹幕', 'comments' => '评论') as $scope => $scopeLabel) { ?>
+          <span class="meili-badge" style="margin-right:8px"><?php echo meili_e($scopeLabel); ?> v<?php echo meili_e(isset($versions[$scope]) ? $versions[$scope] : '1'); ?></span>
+        <?php } ?>
+      <?php } ?>
+    </div>
+  </div>
+
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>键空间与缓存清理</h2>
+      <span class="meili-muted">仅统计当前前缀下的键</span>
+    </div>
+    <div class="meili-panel-body">
+      <?php if (!$redisOnline) { ?>
+      <div class="meili-empty">Redis 未连接，无法读取键空间</div>
+      <?php } else { ?>
+        <?php if ($keyspace) { ?>
+        <h3 class="meili-subhead" style="margin-top:0">数据库分布</h3>
+        <table class="meili-table" style="margin-bottom:14px">
+          <thead><tr><th>DB</th><th>Keys</th><th>带过期 Keys</th><th>平均 TTL</th></tr></thead>
+          <tbody>
+          <?php foreach ($keyspace as $dbInfo) { ?>
+            <tr><td><code><?php echo meili_e($dbInfo['db']); ?></code></td><td><?php echo intval($dbInfo['keys']); ?></td><td><?php echo intval($dbInfo['expires']); ?></td><td><?php echo intval($dbInfo['avg_ttl']); ?> ms</td></tr>
+          <?php } ?>
+          </tbody>
+        </table>
+        <?php } else { ?>
+        <p class="meili-field-hint" style="margin-top:0">当前 Redis 暂无任何键。</p>
+        <?php } ?>
+        <h3 class="meili-subhead">缓存键统计（SCAN 最多 2000 个）</h3>
+        <table class="meili-table" style="margin-bottom:14px">
+          <thead><tr><th>类型</th><th>数量</th><th>匹配模式</th></tr></thead>
+          <tbody>
+          <?php foreach ($redisKeyStats as $stat) { ?>
+            <tr>
+              <td class="meili-nowrap"><?php echo meili_e($stat['label']); ?></td>
+              <td><?php echo intval($stat['count']) . ($stat['capped'] ? '+' : ''); ?></td>
+              <td><code><?php echo meili_e($stat['pattern']); ?></code></td>
+            </tr>
+          <?php } ?>
+          </tbody>
+        </table>
+      <?php } ?>
+      <div class="meili-toolbar" style="margin:0">
+        <div class="meili-toolbar-left">
+          <form method="post" action="?action=clear_cache" onsubmit="return confirm('确定按前缀清理 Redis 缓存键？此操作不会执行 FLUSHDB。');">
+            <?php echo admin_csrf_field(); ?>
+            <button type="submit" class="meili-btn meili-btn-danger">清理缓存键</button>
+          </form>
+        </div>
+        <div class="meili-toolbar-right">
+          <a class="meili-btn" href="admin_meiliserach.php" onclick="if(parent&&parent.addTab){parent.addTab('admin_meiliserach.php','Meilisearch');return false;}">前往 Meilisearch 看板</a>
+        </div>
+      </div>
+      <p class="meili-field-hint" style="margin-top:10px">清理仅按前缀 SCAN 删除 meili / list / ver 以及当前页面缓存前缀下的键，不会清空整个 Redis 数据库。</p>
+    </div>
+  </div>
+
+<?php } elseif ($tab === 'settings') { ?>
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>Redis 缓存与优化设置</h2>
+      <span class="meili-badge <?php echo $redisActive ? 'meili-badge-ok' : 'meili-badge-warn'; ?>"><?php echo $redisActive ? '当前已生效' : '当前未完全生效'; ?></span>
+    </div>
+    <div class="meili-panel-body">
+      <?php if (!$configWritable) { ?>
+      <div class="meili-notice meili-notice-warn">配置文件不可写：请检查 data/config.cache.inc.php 与 data/admin/redis.php（或 data/admin 目录）写入权限。</div>
+      <?php } ?>
+      <div class="meili-notice">
+        当前缓存总开关：<?php echo $cacheOn ? '<span class="meili-badge meili-badge-ok">开启</span>' : '<span class="meili-badge meili-badge-off">关闭</span>'; ?>
+        &nbsp;&nbsp;当前缓存方式：<strong><?php echo $cacheType === 'redis' ? 'Redis 缓存' : '文件缓存'; ?></strong>。
+        缓存总开关与缓存方式请在 <a href="admin_config.php" onclick="if(parent&&parent.addTab){parent.addTab('admin_config.php','网站设置');return false;}">系统 - 网站设置 - 性能效率</a> 中修改。
+      </div>
+      <form method="post" id="redisTestForm" action="?action=test_connection" style="display:none"><?php echo admin_csrf_field(); ?></form>
+      <form method="post" action="?action=save_settings">
+        <?php echo admin_csrf_field(); ?>
+
+        <h3 class="meili-subhead" style="margin-top:0">Redis 连接配置</h3>
+        <div class="meili-form-row">
+          <label for="redis_host">Redis 主机</label>
+          <div class="meili-field">
+            <input type="text" id="redis_host" name="redishost" value="<?php echo meili_e($cacheCfg['cfg_redishost'] ?? '127.0.0.1'); ?>" placeholder="127.0.0.1" />
+            <p class="meili-field-hint">cfg_redishost，Redis 连接配置统一在此维护；建议仅监听 127.0.0.1。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="redis_port">Redis 端口</label>
+          <div class="meili-field">
+            <input type="number" id="redis_port" name="redisport" min="1" max="65535" value="<?php echo intval($cacheCfg['cfg_redisport'] ?? 6379); ?>" />
+            <p class="meili-field-hint">cfg_redisport，默认 6379。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="redis_psw">Redis 密码</label>
+          <div class="meili-field">
+            <input type="password" id="redis_psw" name="redispsw" value="<?php echo meili_e($cacheCfg['cfg_redispsw'] ?? ''); ?>" autocomplete="new-password" placeholder="为空表示无密码" />
+            <p class="meili-field-hint">cfg_redispsw，Redis 连接配置统一在此维护；修改后请保存并测试连接。</p>
+          </div>
+        </div>
+
+        <h3 class="meili-subhead">Redis 连接与容错</h3>
+        <div class="meili-form-row">
+          <label>启用 Redis 优化</label>
+          <div class="meili-field">
+            <label class="meili-check"><input type="checkbox" name="opt_enabled" value="on" <?php echo $optEnabled ? 'checked' : ''; ?> /> 启用统一连接封装与优化能力</label>
+            <p class="meili-field-hint">关闭后缓存驱动仍按当前缓存方式工作，但 Meili 热点缓存、列表/计数缓存、限流、锁等增强能力停用。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="redis_connect_timeout">连接超时（毫秒）</label>
+          <div class="meili-field">
+            <input type="number" id="redis_connect_timeout" name="connect_timeout_ms" min="50" max="5000" value="<?php echo intval($optCfg['connect_timeout_ms'] ?? 300); ?>" />
+            <p class="meili-field-hint">范围 50–5000，默认 300 ms；连接失败立即降级。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="redis_read_timeout">读超时（毫秒）</label>
+          <div class="meili-field">
+            <input type="number" id="redis_read_timeout" name="read_timeout_ms" min="50" max="5000" value="<?php echo intval($optCfg['read_timeout_ms'] ?? 500); ?>" />
+            <p class="meili-field-hint">范围 50–5000，默认 500 ms；单次请求内复用连接，失败后快速回退。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label>持久连接</label>
+          <div class="meili-field">
+            <label class="meili-check"><input type="checkbox" name="persistent" value="on" <?php echo (($optCfg['persistent'] ?? 'off') === 'on') ? 'checked' : ''; ?> /> 使用 phpredis 持久连接（pconnect）</label>
+            <p class="meili-field-hint">默认关闭；开启可减少连接开销，但需注意连接复用与超时配置。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label>统一缓存前缀 / 过期时间</label>
+          <div class="meili-field">
+            <p class="meili-field-hint">由“系统 - 网站设置 - 性能效率”统一维护：缓存标识 <code><?php echo meili_e($cacheMarkValue . ':'); ?></code>，基准过期时间 <code><?php echo intval($cacheTimeMinutes); ?> 分钟</code>。实际分层 TTL：元数据 <?php echo intval($tierTtl['meta']); ?> 秒 / 页面 <?php echo intval($tierTtl['page']); ?> 秒 / 计数 <?php echo intval($tierTtl['count']); ?> 秒 / 搜索 <?php echo intval($tierTtl['search']); ?> 秒。<a href="admin_config.php" onclick="if(parent&&parent.addTab){parent.addTab('admin_config.php','网站设置');return false;}">前往网站设置 - 性能效率</a></p>
+          </div>
+        </div>
+
+        <h3 class="meili-subhead">Meilisearch 热点结果缓存</h3>
+        <div class="meili-form-row">
+          <label>启用 Meili 热点缓存</label>
+          <div class="meili-field">
+            <label class="meili-check"><input type="checkbox" name="meili_cache_enabled" value="on" <?php echo (($optCfg['meili_cache_enabled'] ?? 'on') === 'on') ? 'checked' : ''; ?> /> 缓存热点搜索 ID / 完整结果</label>
+            <p class="meili-field-hint">仅当缓存总开关开启、缓存方式为 Redis 且优化总开关开启时生效。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="redis_meili_mode">缓存模式</label>
+          <div class="meili-field">
+            <select id="redis_meili_mode" name="meili_cache_mode">
+              <option value="off" <?php echo $meiliModeKey === 'off' ? 'selected' : ''; ?>>关闭（off）</option>
+              <option value="ids" <?php echo $meiliModeKey === 'ids' ? 'selected' : ''; ?>>仅缓存 ID 列表（ids）</option>
+              <option value="full" <?php echo $meiliModeKey === 'full' ? 'selected' : ''; ?>>缓存 ID + 完整结果（full）</option>
+            </select>
+            <p class="meili-field-hint">full 模式会额外缓存 MySQL 回填后的行数据，适合手机端 / TV 端等热点请求。</p>
+          </div>
+        </div>
+
+        <div class="meili-form-row">
+          <label>内容开关</label>
+          <div class="meili-field">
+            <div class="meili-switch-group">
+              <div class="meili-check-grid">
+                <?php foreach ($channelOptions as $chKey => $chLabel) { ?>
+                <label class="meili-check"><input type="checkbox" name="meili_cache_channels[]" value="<?php echo meili_e($chKey); ?>" <?php echo isset($enabledChannels[$chKey]) ? 'checked' : ''; ?> /> <?php echo meili_e($chLabel); ?></label>
+                <?php } ?>
+              </div>
+            </div>
+            <p class="meili-field-hint">仅勾选的内容且页码 1–5、每页 ≤100 的前台成功结果会被缓存，失败/熔断结果不缓存。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="redis_meili_max_bytes">完整结果上限（字节）</label>
+          <div class="meili-field">
+            <input type="number" id="redis_meili_max_bytes" name="meili_cache_max_bytes" min="1024" max="2097152" value="<?php echo intval($optCfg['meili_cache_max_bytes'] ?? 131072); ?>" />
+            <p class="meili-field-hint">范围 1024–2097152，默认 131072（约 128 KB）；超过上限的完整结果不写入缓存，避免大 key。</p>
+          </div>
+        </div>
+
+        <h3 class="meili-subhead">列表页与频道计数缓存</h3>
+        <div class="meili-form-row">
+          <label>列表页结果缓存</label>
+          <div class="meili-field">
+            <label class="meili-check"><input type="checkbox" name="list_cache_enabled" value="on" <?php echo (($optCfg['list_cache_enabled'] ?? 'on') === 'on') ? 'checked' : ''; ?> /> 启用列表页与内容页最终内容缓存</label>
+            <p class="meili-field-hint">覆盖频道列表、视频内容页、播放页、新闻内容页、专题内容页与专题列表页；仅缓存游客访问结果，保留会员占位符，输出前按当前会员状态替换。</p>
+          </div>
+        </div>
+
+        <div class="meili-form-row">
+          <label>频道计数缓存</label>
+          <div class="meili-field">
+            <label class="meili-check"><input type="checkbox" name="count_cache_enabled" value="on" <?php echo (($optCfg['count_cache_enabled'] ?? 'on') === 'on') ? 'checked' : ''; ?> /> 启用频道视频总数 COUNT 缓存</label>
+            <p class="meili-field-hint">列表页未命中最终内容缓存时使用，减少 COUNT(*) 查询。</p>
+          </div>
+        </div>
+
+
+        <h3 class="meili-subhead">增强能力</h3>
+        <div class="meili-form-row">
+          <label>Redis 同步队列通知</label>
+          <div class="meili-field">
+            <label class="meili-check"><input type="checkbox" name="queue_enabled" value="on" <?php echo (($optCfg['queue_enabled'] ?? 'off') === 'on') ? 'checked' : ''; ?> /> 启用 Redis 队列通知</label>
+            <p class="meili-field-hint">默认关闭；MySQL 同步队列仍为持久化事实来源，Redis 仅存放通知，Worker 消费前会校验 MySQL 行。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label>共享熔断状态</label>
+          <div class="meili-field">
+            <label class="meili-check"><input type="checkbox" name="circuit_shared" value="on" <?php echo (($optCfg['circuit_shared'] ?? 'off') === 'on') ? 'checked' : ''; ?> /> 使用 Redis 共享 Meilisearch 熔断状态</label>
+            <p class="meili-field-hint">默认关闭；开启后多进程共享熔断计数与冷却时间，Redis 异常时自动回退本地文件熔断。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label>搜索接口限流</label>
+          <div class="meili-field">
+            <label class="meili-check"><input type="checkbox" name="rate_limit_enabled" value="on" <?php echo (($optCfg['rate_limit_enabled'] ?? 'off') === 'on') ? 'checked' : ''; ?> /> 启用 Redis 限流</label>
+            <p class="meili-field-hint">默认关闭；作用于 search.php、API 搜索类接口与 TV 搜索，按 IP 维度固定窗口计数，Redis 异常时放行。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="redis_rate_max">限流阈值（次数）</label>
+          <div class="meili-field">
+            <input type="number" id="redis_rate_max" name="rate_limit_max" min="1" max="100000" value="<?php echo intval($optCfg['rate_limit_max'] ?? 120); ?>" />
+            <p class="meili-field-hint">范围 1–100000，默认 120；仅在启用限流时生效。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label for="redis_rate_window">限流窗口（秒）</label>
+          <div class="meili-field">
+            <input type="number" id="redis_rate_window" name="rate_limit_window" min="1" max="3600" value="<?php echo intval($optCfg['rate_limit_window'] ?? 60); ?>" />
+            <p class="meili-field-hint">范围 1–3600，默认 60 秒。</p>
+          </div>
+        </div>
+        <div class="meili-form-row">
+          <label>分布式锁</label>
+          <div class="meili-field">
+            <label class="meili-check"><input type="checkbox" name="lock_enabled" value="on" <?php echo (($optCfg['lock_enabled'] ?? 'on') === 'on') ? 'checked' : ''; ?> /> 启用 Worker 分布式锁</label>
+            <p class="meili-field-hint">保护 setup / reindex / reconcile / sync 防并发执行；Redis 不可用或关闭时自动放行。</p>
+          </div>
+        </div>
+
+        <div class="meili-savebar">
+          <input type="submit" value="保存设置" class="meili-btn meili-btn-primary" />
+          <button type="submit" form="redisTestForm" class="meili-btn">测试连接</button>
+          <a class="meili-btn" href="?tab=settings">重置</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="meili-panel">
+    <div class="meili-panel-head">
+      <h2>运维操作</h2>
+    </div>
+    <div class="meili-panel-body">
+      <div class="meili-toolbar" style="margin:0">
+        <div class="meili-toolbar-left">
+          <form method="post" action="?action=clear_cache" onsubmit="return confirm('确定按前缀清理 Redis 缓存键？此操作不会执行 FLUSHDB。');">
+            <?php echo admin_csrf_field(); ?>
+            <button type="submit" class="meili-btn meili-btn-danger">清理缓存键</button>
+          </form>
+          <a class="meili-btn" href="admin_meiliserach.php" onclick="if(parent&&parent.addTab){parent.addTab('admin_meiliserach.php','Meilisearch');return false;}">Meilisearch 看板</a>
+          <a class="meili-btn" href="admin_config.php" onclick="if(parent&&parent.addTab){parent.addTab('admin_config.php','网站设置');return false;}">网站设置 - 性能效率</a>
+        </div>
+      </div>
+      <p class="meili-field-hint" style="margin-top:10px">配置文件：<code>data/config.cache.inc.php</code>（缓存开关/方式由网站设置维护，Redis 连接由本页维护）与 <code>data/admin/redis.php</code>（优化参数）。清理缓存仅按前缀 SCAN 删除缓存键，不影响其他数据。</p>
+    </div>
+  </div>
+<?php } ?>
+
+</div>
+</div>
+<?php viewFoot(); ?>
+</body>
+</html>

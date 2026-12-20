@@ -1,6 +1,7 @@
 <?php 
 error_reporting(0);
-session_start();
+require_once dirname(__DIR__, 2) . '/include/session_runtime.php';
+sea_admin_session_start();
 
 
 function CheckPurview()

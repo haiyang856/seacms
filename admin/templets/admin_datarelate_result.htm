@@ -110,7 +110,7 @@
       <tr>
     </table>
     <td height="30" colspan="11" class="td_border"><div class="cuspages">
-        <div class="pages">页次：<?php echo $pageval;?>/<?php echo $zongye;?> 每页<?php echo $pagesize;?> 总收录数据<?php echo $num;?>条
+        <div class="pages">页<?php echo $pageval;?>/<?php echo $zongye;?> 数<?php echo $pagesize;?>/<?php echo $num;?>
         <?php 
     if($pageval<=1){
 ?>
@@ -124,7 +124,7 @@
 	}
 ?>
           <?php
-          $pgLen = min(10, intval($zongye));
+          $pgLen = min(3, intval($zongye));
           $pgBefore = intval(ceil($pgLen / 2) - 1);
           if (intval($pageval) - $pgBefore < 1) { $pgBegin = 1; $pgEnd = $pgLen; }
           elseif (intval($pageval) - $pgBefore + $pgLen > intval($zongye)) { $pgBegin = intval($zongye) - $pgLen + 1; $pgEnd = intval($zongye); }

@@ -73,6 +73,18 @@ export function stripHtml(html) {
     .trim()
 }
 
+// 管理员回复被追加在 msg 末尾的 <span>管理员回复： …</span> 中，拆出来单独换行渲染
+const ADMIN_REPLY_RE = /<span>\s*管理员回复：\s*([\s\S]*?)<\/span>/g
+export function splitAdminReply(raw) {
+  const replies = []
+  const content = String(raw || '').replace(ADMIN_REPLY_RE, (match, body) => {
+    const text = stripHtml(body).replace(/\n{2,}/g, '\n').trim()
+    if (text) replies.push(text)
+    return ''
+  })
+  return { content, replies }
+}
+
 export function timeAgo(ts) {
   const time = Number(ts) || 0
   if (!time) return ''

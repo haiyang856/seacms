@@ -60,7 +60,7 @@ function Testlists($listconfig,$coding='gb2312',$sock=0)
 				$link = GetHtmlarray($html,$linkrulex);
 				foreach($link as $key=>$s)
 				{
-					$links[$key][url] = FillUrl($dourl,$s);
+					$links[$key]['url'] = FillUrl($dourl,$s);
 				}
 			}
 			if(trim($picmode)==1 && trim($pica) !='' && trim($picb) != '' )
@@ -70,7 +70,7 @@ function Testlists($listconfig,$coding='gb2312',$sock=0)
 				foreach($piclink as $key=>$s)
 				{
 					if(!empty($pic_trim)) $s=Gettrimvalue($pic_trim,$s);
-					$links[$key][pic] = FillUrl($dourl,$s);
+					$links[$key]['pic'] = FillUrl($dourl,$s);
 				}
 			}
 		}
@@ -533,7 +533,7 @@ function Getplayurlarr2($html,$match_purl,$match_ptitle)
 	$urlarray=array();
 	if(isset($Getarrayvalue[0])){
 		foreach($Getarrayvalue as $k=>$uv){
-			$urlarray[$k][url]=$uv;
+			$urlarray[$k]['url']=$uv;
 		}
 	}
 	if($match_ptitle!='' && trim($match_ptitle)!='(.*)'){
@@ -542,7 +542,7 @@ function Getplayurlarr2($html,$match_purl,$match_ptitle)
 		$Getarrayvaluet=$saRt[1];
 		if(isset($Getarrayvaluet[0])){
 			foreach($Getarrayvaluet as $k=>$uvt){
-				$urlarray[$k][url]=$uvt;
+				$urlarray[$k]['url']=$uvt;
 			}
 		}
 	}

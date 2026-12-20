@@ -1,7 +1,11 @@
 <?php
-if(session_status()!==PHP_SESSION_ACTIVE){@session_start();}
+require_once __DIR__ . '/session_runtime.php';
 if (! defined ( 'sea_INC' )) {
 	exit ( "Request Error!" );
+}
+require_once(dirname(__FILE__) . '/template_expr.php');
+if (! function_exists ( 'meili_news_search_ids' )) {
+	require_once (dirname ( __FILE__ ) . '/meili_search.php');
 }
 $cfg_mskin ='1';$cfg_df_mstyle='old';
 $t1 = ExecTime ();
@@ -724,7 +728,7 @@ class MainClass_Template {
 							$tmp = str_replace ( "[arealist:typename]", $tagHas [$j], $tmp );
 							$row = array ();
 							if (strpos ( $tmp, "[arealist:count]" ) > 0) {
-								$row = $this->dsql->GetOne ( "SELECT COUNT(*) as dd FROM sea_data WHERE v_name LIKE '%" . $tagHas [$j] . "%' OR m_actor like '%" . $tagHas [$j] . "%' OR  m_director like '%" . $tagHas ( j ) . "%'" );
+								$row = $this->dsql->GetOne ( "SELECT COUNT(*) as dd FROM sea_data WHERE v_name LIKE '%" . $tagHas [$j] . "%' OR v_actor like '%" . $tagHas [$j] . "%' OR  v_director like '%" . $tagHas [$j] . "%'" );
 							}
 							$tmp = str_replace ( "[arealist:count]", $row ['dd'], $tmp );
 							$tmp = str_replace ( "[arealist:link]", "/" . $GLOBALS ['cfg_cmspath'] . "search.php?searchword=" . $tagHas [$j], $tmp );
@@ -990,6 +994,54 @@ class MainClass_Template {
 				$whereStr = str_replace ( "where  and ", "where ", " where m.n_recycled=0" . $whereType . $whereLetter . $whereTime . $whereCommend . $whereId . $whereVtag );
 				if (trim ( $whereStr ) == "where")
 					$whereStr = "";
+				if (function_exists ( 'meili_news_search_ids' ) && $vorder != 'random' && intval ( $vstart ) <= 0) {
+					$mCfg = meili_config_read ();
+					$mFilters = array ('recycled' => 0);
+					if ($vtype != "all") {
+						$mTypeParts = array_values ( array_filter ( array_map ( 'intval', explode ( ',', (string)$vtypeStr ) ) ) );
+						if ($mTypeParts)
+							$mFilters ['type_ids'] = $mTypeParts;
+					}
+					if (! empty ( $vid )) {
+						$mNewsIds = array_values ( array_filter ( array_map ( 'intval', explode ( ',', (string)$vid ) ) ) );
+						if ($mNewsIds)
+							$mFilters ['n_id'] = $mNewsIds;
+					}
+					if (! empty ( $vtag ) and $vrel == "n")
+						$mFilters ['n_keyword'] = (string)$vtag;
+					if (! empty ( $vletter ))
+						$mFilters ['letter'] = strtoupper ( (string)$vletter );
+					if (! empty ( $vcommend )) {
+						$cv = trim ( (string)$vcommend );
+						if ($cv === 'all') {
+							$mFilters ['commend_gt'] = 0;
+						} elseif (strpos ( $cv, ',' ) !== false) {
+							$mFilters ['commend_in'] = array_values ( array_filter ( array_map ( 'intval', explode ( ',', $cv ) ) ) );
+						} else {
+							$mFilters ['commend'] = intval ( $cv );
+						}
+					}
+					if ($vtime === 'day' || $vtime === 'week' || $vtime === 'month') {
+						$mNow = gmmktime ( 0, 0, 0, gmdate ( 'm' ), gmdate ( 'd' ), gmdate ( 'Y' ) );
+						$mDays = $vtime === 'day' ? 1 : ($vtime === 'week' ? 7 : 30);
+						$mFilters ['time_after'] = $mNow - ($mDays * 24 * 3600);
+					}
+					$mFilterList = meili_build_news_filters ( $mFilters );
+					$mOrder = in_array ( $vorder, array ('id', 'hit', 'hot', 'time', 'commend', 'digg' ), true ) ? (string)$vorder : 'time';
+					$mRes = meili_news_search_ids ( $mCfg, '', $mFilterList, $mOrder, 1, max ( 1, intval ( $vnum ) ), array ('channel' => 'news_list', 'cache_channel' => 'news_list', 'filter_summary' => 'newslist:' . md5 ( implode ( '|', $mFilterList ) ) ) );
+					if ($mRes ['ok']) {
+						$mIds = is_array ( $mRes ['ids'] ) ? array_values ( array_filter ( array_map ( 'intval', $mRes ['ids'] ) ) ) : array ();
+						if ($mIds) {
+							$whereStr = ' where m.n_id in (' . implode ( ',', $mIds ) . ')';
+							$orderStr = ' order by FIELD(m.n_id,' . implode ( ',', $mIds ) . ')';
+						} else {
+							$whereStr = ' where 1=0';
+							$orderStr = '';
+						}
+						$vstart = 0;
+						$vnum = max ( 1, count ( $mIds ) );
+					}
+				}
 				$sql = "select m.* from sea_news m " . $whereStr . $orderStr . " LIMIT $vstart,$vnum";
 				if ($cfg_issqlcache) {
 					$mycachefile = md5 ( 'videolist' . $whereStr . $orderStr . $vstart . $vnum );
@@ -1183,10 +1235,10 @@ class MainClass_Template {
 								$loopstrVlistNew = str_replace ( $matchfieldvalue, $row->n_score, $loopstrVlistNew );
 								break;
 							case "scorenumer" :
-								$loopstrVlistNew = str_replace ( $matchfieldvalue, $row->n_scorenum, $loopstrVlistNew );
+								$loopstrVlistNew = str_replace ( $matchfieldvalue, sea_score_effective_num ( $row->n_score, $row->n_scorenum ), $loopstrVlistNew );
 								break;
 							case "score" :
-								$score = $row->n_scorenum > 0 ? number_format ( $row->n_score / $row->n_scorenum, 1 ) : '0.0';
+								$score = sea_score_average ( $row->n_score, $row->n_scorenum );
 								$loopstrVlistNew = str_replace ( $matchfieldvalue, $score, $loopstrVlistNew );
 								break;
 						}
@@ -1699,9 +1751,8 @@ class MainClass_Template {
 								$loopstrVlistNew = str_replace ( $matchfieldvalue, $playlink_str, $loopstrVlistNew );
 								break;
 							case "favLink" :
-								if(session_status()!==PHP_SESSION_ACTIVE){@session_start ();}
-								if (isset ( $_SESSION ['sea_user_auth'] ) || $GLOBALS ['cfg_user'] == 1) {
-									$uid = $_SESSION ['sea_user_id'];
+																if (isset ( $_SESSION ['sea_user_auth'] ) || $GLOBALS ['cfg_user'] == 1) {
+									$uid = $_SESSION ['sea_user_id'] ?? '';
 									$favLink_str = "javascript:AddFav('" . $row->v_id . "','$uid')";
 								} else {
 									$favLink_str = "#";
@@ -1814,10 +1865,10 @@ class MainClass_Template {
 								$loopstrVlistNew = str_replace ( $matchfieldvalue, $row->v_score, $loopstrVlistNew );
 								break;
 							case "scorenumer" :
-								$loopstrVlistNew = str_replace ( $matchfieldvalue, $row->v_scorenum, $loopstrVlistNew );
+								$loopstrVlistNew = str_replace ( $matchfieldvalue, sea_score_effective_num ( $row->v_score, $row->v_scorenum ), $loopstrVlistNew );
 								break;
 							case "score" :
-								$score = $row->v_scorenum > 0 ? number_format ( $row->v_score / $row->v_scorenum, 1 ) : '0.0';
+								$score = sea_score_average ( $row->v_score, $row->v_scorenum );
 								$loopstrVlistNew = str_replace ( $matchfieldvalue, $score, $loopstrVlistNew );
 								break;
 							case "from" :
@@ -2341,9 +2392,8 @@ class MainClass_Template {
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $playlink_str, $loopstrChannelNew );
 								break;
 							case "favLink" :
-								if(session_status()!==PHP_SESSION_ACTIVE){@session_start ();}
-								if (isset ( $_SESSION ['sea_user_auth'] ) || $GLOBALS ['cfg_user'] == 1) {
-									$uid = $_SESSION ['sea_user_id'];
+																if (isset ( $_SESSION ['sea_user_auth'] ) || $GLOBALS ['cfg_user'] == 1) {
+									$uid = $_SESSION ['sea_user_id'] ?? '';
 									$favLink_str = "javascript:AddFav('" . $row->v_id . "','$uid')";
 								} else {
 									$favLink_str = "#";
@@ -2369,10 +2419,10 @@ class MainClass_Template {
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $row->v_score, $loopstrChannelNew );
 								break;
 							case "scorenumer" :
-								$loopstrChannelNew = str_replace ( $matchfieldvalue, $row->v_scorenum, $loopstrChannelNew );
+								$loopstrChannelNew = str_replace ( $matchfieldvalue, sea_score_effective_num ( $row->v_score, $row->v_scorenum ), $loopstrChannelNew );
 								break;
 							case "score" :
-								$score = $row->v_scorenum > 0 ? number_format ( $row->v_score / $row->v_scorenum, 1 ) : '0.0';
+								$score = sea_score_average ( $row->v_score, $row->v_scorenum );
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $score, $loopstrChannelNew );
 								break;
 							case "keyword" :
@@ -2507,13 +2557,56 @@ class MainClass_Template {
 				
 					break;
 			}
+			$meiliNewsUsed = false;
+			if (function_exists ( 'meili_news_search_ids' )) {
+				if ($pageListType === 'newspage') {
+					$mCfg = meili_config_read ();
+					$mTypeIds = array_values ( array_filter ( array_map ( 'intval', explode ( ',', (string)$typeId ) ) ) );
+					$mFilters = meili_build_news_filters ( array ('recycled' => 0, 'type_ids' => $mTypeIds ) );
+					$mOrder = $vorder === 'id' ? 'id' : ($vorder === 'name' ? 'name' : ($vorder === 'digg' ? 'digg' : ($vorder === 'letter' ? 'letter' : ($vorder === 'hit' || $vorder === 'hot' ? 'hit' : 'time'))));
+					$mRes = meili_news_search_ids ( $mCfg, '', $mFilters, $mOrder, $currentPage, $vsize, array ('channel' => 'news_list', 'cache_channel' => 'news_list', 'filter_summary' => 'newspage:' . implode ( ',', $mTypeIds ) ) );
+					if ($mRes ['ok']) {
+						$mIds = is_array ( $mRes ['ids'] ) ? array_values ( array_filter ( array_map ( 'intval', $mRes ['ids'] ) ) ) : array ();
+						if ($mIds) {
+							$whereStr = ' where n_id in (' . implode ( ',', $mIds ) . ')';
+							$orderStr = ' order by FIELD(n_id,' . implode ( ',', $mIds ) . ')';
+						} else {
+							$whereStr = ' where 1=0';
+							$orderStr = '';
+						}
+						$limitstart = 0;
+						$row = max ( 1, count ( $mIds ) );
+						$TotalResult = intval ( $mRes ['total'] );
+						$meiliNewsUsed = true;
+					}
+				} elseif ($pageListType === 'newssearch' && ! empty ( $GLOBALS ['meili_news_result'] ) && is_array ( $GLOBALS ['meili_news_result'] ) && empty ( $GLOBALS ['meili_news_result_used'] )) {
+					$mn = $GLOBALS ['meili_news_result'];
+					if ((isset ( $mn ['type'] ) ? $mn ['type'] : '') === 'newssearch') {
+						$mIds = isset ( $mn ['ids'] ) && is_array ( $mn ['ids'] ) ? array_values ( array_filter ( array_map ( 'intval', $mn ['ids'] ) ) ) : array ();
+						if ($mIds) {
+							$whereStr = ' where n_id in (' . implode ( ',', $mIds ) . ')';
+							$orderStr = ' order by FIELD(n_id,' . implode ( ',', $mIds ) . ')';
+						} else {
+							$whereStr = ' where 1=0';
+							$orderStr = '';
+						}
+						$limitstart = 0;
+						$row = max ( 1, count ( $mIds ) );
+						$TotalResult = intval ( isset ( $mn ['total'] ) ? $mn ['total'] : 0 );
+						$meiliNewsUsed = true;
+						$GLOBALS ['meili_news_result_used'] = true;
+					}
+				}
+			}
 			$sql = "select * from sea_news " . $whereStr . " " . $orderStr . " limit $limitstart,$row";
-			$cquery = "Select count(*) as dd From `sea_news` " . $whereStr;
-			$row = $this->dsql->GetOne ( $cquery );
-			if (is_array ( $row )) {
-				$TotalResult = $row ['dd'];
-			} else {
-				$TotalResult = 0;
+			if (! $meiliNewsUsed) {
+				$cquery = "Select count(*) as dd From `sea_news` " . $whereStr;
+				$row = $this->dsql->GetOne ( $cquery );
+				if (is_array ( $row )) {
+					$TotalResult = $row ['dd'];
+				} else {
+					$TotalResult = 0;
+				}
 			}
 			$TotalPage = ceil ( $TotalResult / $vsize );
 			$labelRuleField = buildregx ( $labelRuleField, "is" );
@@ -2642,7 +2735,7 @@ class MainClass_Template {
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $row->n_digg, $loopstrChannelNew );
 								break;
 							case "score" :
-								$score = $row->n_scorenum > 0 ? number_format ( $row->n_score / $row->n_scorenum, 1 ) : '0.0';
+								$score = sea_score_average ( $row->n_score, $row->n_scorenum );
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $score, $loopstrChannelNew );
 								break;
 							case "tread" :
@@ -2652,7 +2745,7 @@ class MainClass_Template {
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $row->n_score, $loopstrChannelNew );
 								break;
 							case "scorenumer" :
-								$loopstrChannelNew = str_replace ( $matchfieldvalue, $row->n_scorenum, $loopstrChannelNew );
+								$loopstrChannelNew = str_replace ( $matchfieldvalue, sea_score_effective_num ( $row->n_score, $row->n_scorenum ), $loopstrChannelNew );
 								break;
 							case "typename" :
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, getNewsTypeNameOnCache ( $row->tid ), $loopstrChannelNew );
@@ -3590,101 +3683,49 @@ class MainClass_Template {
 			return $content;
 		}
 	}
-	function parseStrIf($strIf) {
-		// FIX: 安全替换 = → ==, 避免误伤 <=、>=、!=、<> 中的 =
-		if ((strpos ( $strIf, '==' ) === false) && (strpos ( $strIf, '=' ) > 0)) {
-			$strIf = preg_replace ( '/(?<![=!<>])=(?!=)/', '==', $strIf );
-		}
-		// 剥离模板标签符号,统一在所有路径上执行
-		$strIf = str_replace ( array ( '{', '}', ':', '[', ']' ), '', $strIf );
-		if (strpos ( $strIf, '==' ) === false) {
-			return $this->quoteBareIdents ( $strIf );
-		}
-		$strIfArr = explode ( '==', $strIf );
-		return $this->quoteBareIdents ( $strIfArr [0] ) . "==" . $this->quoteBareIdents ( isset ( $strIfArr [1] ) ? $strIfArr [1] : '' );
-	}
 	/**
-	 * PHP 8+ 兼容:模板 {if:} 条件中的裸标识符在 PHP 7 中被当作同名字符串处理,
-	 * PHP 8 起未定义常量为致命错误。
-	 *
-	 * 白名单拆为两组以解决"枚举值等于函数名"的歧义:
-	 * - 纯 PHP 关键字 (true/false/null/.../isset/array):无条件原样保留
-	 * - 函数名白名单 (time/date/trim/count/...):**仅当后跟括号**(真函数调用)
-	 *   时原样保留;**裸出现**(不跟括号)时视为字符串枚举值,自动加引号
-	 *   (如 {if:{searchpage:ordername}==time} → 'time'=='time')。
-	 * 其他裸标识符自动加引号,完整复刻 PHP 7 语义。
+	 * 规范化 {if:} 条件表达式：剥离模板标签符号（引号内不处理）。
+	 * 条件不再拼接为 PHP 代码执行，而是交给 SeaTemplateExpr 安全求值。
 	 */
-	function quoteBareIdents($expr) {
-		$expr = ( string ) $expr;
-		if ( $expr === '' ) return 'NULL';
-		// 纯 PHP 关键字/语言内建, 无条件原样保留
-		$keywords = array ( 'true', 'false', 'null', 'and', 'or', 'xor', 'not', 'empty', 'isset', 'array' );
-		// 允许调用的函数名白名单 -- 仅后跟括号时保留, 裸出现视为字符串枚举值
-		$callables = array ( 'time', 'date', 'trim', 'count', 'in_array', 'intval', 'floatval', 'strval', 'defined', 'substr', 'strlen', 'strtolower', 'strtoupper', 'abs', 'cn_substr', 'ceil', 'floor' );
+	function parseStrIf($strIf) {
+		$strIf = ( string ) $strIf;
 		$out = '';
-		$i = 0;
-		$n = strlen ( $expr );
-		while ( $i < $n ) {
-			$c = $expr [$i];
-			if ( $c === "'" || $c === '"' ) {
-				$q = $c;
+		$len = strlen ( $strIf );
+		$quote = '';
+		for($i = 0; $i < $len; $i ++) {
+			$c = $strIf [$i];
+			if ($quote !== '') {
 				$out .= $c;
-				$i++;
-				while ( $i < $n ) {
-					if ( $expr [$i] === '\\' && $i + 1 < $n ) {
-						$out .= $expr [$i] . $expr [$i + 1];
-						$i += 2;
-						continue;
-					}
-					$out .= $expr [$i];
-					$isEnd = ( $expr [$i] === $q );
-					$i++;
-					if ( $isEnd ) break;
-				}
-				continue;
-			}
-			if ( preg_match ( '/^[A-Za-z_][A-Za-z0-9_\x80-\xFF]*/', substr ( $expr, $i ), $m ) ) {
-				$word = $m [0];
-				$after = substr ( $expr, $i + strlen ( $word ) );
-				$lc = strtolower ( $word );
-				$isParen = preg_match ( '/^\s*\(/', $after );
-				if ( in_array ( $lc, $keywords, true ) ) {
-					$out .= $word;
-				} elseif ( in_array ( $lc, $callables, true ) ) {
-					// 函数名白名单:后跟括号 → 真调用;否则 → 字符串枚举值,加引号
-					$out .= $isParen ? $word : "'" . $word . "'";
-				} elseif ( $isParen ) {
-					// 未知裸词后跟括号 → 原样保留, 交给 PHP 报错
-					$out .= $word;
-				} else {
-					$out .= "'" . $word . "'";
-				}
-				$i += strlen ( $word );
-				continue;
-			}
-			if ( ord ( $c ) >= 128 ) {
-				if ( preg_match ( '/^[\x80-\xFF]+/', substr ( $expr, $i ), $m ) ) {
-					$word = $m [0];
-					$out .= "'" . $word . "'";
-					$i += strlen ( $word );
+				if ($c === '\\' && $i + 1 < $len) {
+					$out .= $strIf [++ $i];
 					continue;
 				}
+				if ($c === $quote) {
+					$quote = '';
+				}
+				continue;
+			}
+			if ($c === "'" || $c === '"') {
+				$quote = $c;
+				$out .= $c;
+				continue;
+			}
+			if ($c === '{' || $c === '}' || $c === ':' || $c === '[' || $c === ']') {
+				continue;
 			}
 			$out .= $c;
-			$i++;
 		}
-		return $out;
+		return trim ( $out );
 	}
 	/**
-	 * 模板 eval() 安全网: try/catch 捕获 parseIf/parseSubIf 中未定义常量/函数错误,
-	 * 防止 PHP 8+ 致命错误中断页面输出。失败时 error_log 记录,返回 false 降级。
+	 * 模板条件安全求值：不使用 eval()，仅支持白名单表达式与函数。
+	 * 解析失败或表达式非法时记录日志并降级为条件不成立。
 	 */
 	function safeEval($expr) {
 		try {
-			eval('$_sefResult = (' . $expr . ');');
-			return (bool)($_sefResult ?? false);
+			return (bool) SeaTemplateExpr::evaluate ( $expr );
 		} catch (Throwable $e) {
-			error_log("[SeaCMS main2.parseIf] eval() 失败: " . $e->getMessage() . " | expr=" . $expr);
+			error_log("[SeaCMS parseIf] 条件求值失败: " . $e->getMessage() . " | expr=" . $expr);
 			return false;
 		}
 	}
@@ -3696,6 +3737,7 @@ class MainClass_Template {
 			$labelRule2 = "{elseif";
 			$labelRule3 = "{else}";
 			preg_match_all ( $labelRule, $content, $iar );
+			$iarok = array();
 			foreach ( $iar as $v ) {
 				$iarok [] = str_ireplace ( array (
 						'$_GET',
@@ -3704,11 +3746,10 @@ class MainClass_Template {
 						'$_REQUEST',
 						'$_SESSION',
 						'$_SERVER'
-				), 'seacms', $v);
+				), 'seacms', $v );
 			}
 			$iar = $iarok;
 			$arlen = count ( $iar [0] );
-			$elseIfFlag = false;
 			for($m = 0; $m < $arlen; $m ++) {
 				$strIf = $iar [1] [$m];
 				$strIf = $this->parseStrIf ( $strIf );
@@ -3718,49 +3759,50 @@ class MainClass_Template {
 					if (strpos ( $strThen, $labelRule3 ) >= 0) {
 						$elsearray = explode ( $labelRule3, $strThen );
 						$strThen1 = $elsearray [0];
-						$strElse1 = $elsearray [1];
-						$ifFlag = $this->safeEval ( $strIf );
-						//echo "if(" . $strIf . "){\$ifFlag=true;}else{\$ifFlag=false;}" ;
-						if ($ifFlag) {
+						$strElse1 = isset ( $elsearray [1] ) ? $elsearray [1] : '';
+						if ($this->safeEval ( $strIf )) {
 							$content = str_replace ( $iar [0] [$m], $strThen1, $content );
 						} else {
 							$content = str_replace ( $iar [0] [$m], $strElse1, $content );
 						}
 					} else {
-						$ifFlag = $this->safeEval ( $strIf );
-						if ($ifFlag)
+						if ($this->safeEval ( $strIf )) {
 							$content = str_replace ( $iar [0] [$m], $strThen, $content );
-						else
+						} else {
 							$content = str_replace ( $iar [0] [$m], "", $content );
+						}
 					}
 				} else {
 					$elseIfArray = explode ( $labelRule2, $strThen );
 					$elseIfArrayLen = count ( $elseIfArray );
 					$elseIfSubArray = explode ( $labelRule3, $elseIfArray [$elseIfArrayLen - 1] );
-					$resultStr = $elseIfSubArray [1];
-					// FIX: 短路 $matched 标志，确保多分支真正互斥
+					$resultStr = isset ( $elseIfSubArray [1] ) ? $elseIfSubArray [1] : '';
 					$matched = false;
 					$then0 = $elseIfArray [0];
-					try { eval ( "if($strIf){ \$resultStr = " . var_export($then0, true) . "; \$matched = true; }" ); } catch (Throwable $e) { error_log("[SeaCMS main2] elseIf eval 失败: ".$e->getMessage()); }
+					if ($this->safeEval ( $strIf )) {
+						$resultStr = $then0;
+						$matched = true;
+					}
 					for($elseIfLen = 1; $elseIfLen < $elseIfArrayLen; $elseIfLen ++) {
 						$strElseIf = getSubStrByFromAndEnd ( $elseIfArray [$elseIfLen], ":", "}", "" );
-						$strElseIf = $this->parseStrIf ( $strElseIf );
 						$strElseIfThen = getSubStrByFromAndEnd ( $elseIfArray [$elseIfLen], "}", "", "start" );
 						$_posElse = strpos ( $strElseIfThen, "{else" );
-						if ($_posElse !== false) $strElseIfThen = substr ( $strElseIfThen, 0, $_posElse );
-						try { eval ( "if(!\$matched && (" . $strElseIf . ")){ \$resultStr = " . var_export($strElseIfThen, true) . "; \$matched = true; }" ); } catch (Throwable $e) { error_log("[SeaCMS main2] elseif eval 失败: " . $e->getMessage()); }
+						if ($_posElse !== false) {
+							$strElseIfThen = substr ( $strElseIfThen, 0, $_posElse );
+						}
+						$strElseIf = $this->parseStrIf ( $strElseIf );
+						if (! $matched && $this->safeEval ( $strElseIf )) {
+							$resultStr = $strElseIfThen;
+							$matched = true;
+						}
 					}
 					$strElseIf0 = getSubStrByFromAndEnd ( $elseIfSubArray [0], ":", "}", "" );
 					$strElseIfThen0 = getSubStrByFromAndEnd ( $elseIfSubArray [0], "}", "", "start" );
-					if (strpos ( $strElseIf0, '==' ) === false && strpos ( $strElseIf0, '=' ) > 0)
-						$strElseIf0 = preg_replace ( '/(?<![=!<>])=(?!=)/', '==', $strElseIf0 );
-					if (strpos ( $strElseIf0, '{' ) > 0)$strElseIf0 = str_replace ( '{', '', $strElseIf0 );
-					if (strpos ( $strElseIf0, '}' ) > 0)$strElseIf0 = str_replace ( '}', '', $strElseIf0 );
-					if (strpos ( $strElseIf0, ':' ) > 0)$strElseIf0 = str_replace ( ':', '', $strElseIf0 );
-					if (strpos ( $strElseIf0, '[' ) > 0)$strElseIf0 = str_replace ( '[', '', $strElseIf0 );
-					if (strpos ( $strElseIf0, ']' ) > 0)$strElseIf0 = str_replace ( ']', '', $strElseIf0 );
-					$strElseIf0 = $this->quoteBareIdents ( $strElseIf0 );
-					try { eval ( "if(!\$matched && (" . $strElseIf0 . ")){ \$resultStr = " . var_export($strElseIfThen0, true) . "; \$matched = true; }" ); } catch (Throwable $e) { error_log("[SeaCMS main2] else eval 失败: " . $e->getMessage()); }
+					$strElseIf0 = $this->parseStrIf ( $strElseIf0 );
+					if (! $matched && $this->safeEval ( $strElseIf0 )) {
+						$resultStr = $strElseIfThen0;
+						$matched = true;
+					}
 					$content = str_replace ( $iar [0] [$m], $resultStr, $content );
 				}
 			}
@@ -3775,6 +3817,7 @@ class MainClass_Template {
 			$labelRule2 = "{elseif";
 			$labelRule3 = "{else}";
 			preg_match_all ( $labelRule, $content, $iar );
+			$iarok = array();
 			foreach ( $iar as $v ) {
 				$iarok [] = str_ireplace ( array (
 						'$_GET',
@@ -3783,11 +3826,10 @@ class MainClass_Template {
 						'$_REQUEST',
 						'$_SESSION',
 						'$_SERVER'
-				), 'seacms', $v);
+				), 'seacms', $v );
 			}
 			$iar = $iarok;
 			$arlen = count ( $iar [0] );
-			$elseIfFlag = false;
 			for($m = 0; $m < $arlen; $m ++) {
 				$strIf = $iar [1] [$m];
 				$strIf = $this->parseStrIf ( $strIf );
@@ -3797,41 +3839,50 @@ class MainClass_Template {
 					if (strpos ( $strThen, $labelRule3 ) >= 0) {
 						$elsearray = explode ( $labelRule3, $strThen );
 						$strThen1 = $elsearray [0];
-						$strElse1 = $elsearray [1];
-						$ifFlag = $this->safeEval ( $strIf );
-						if ($ifFlag) {
+						$strElse1 = isset ( $elsearray [1] ) ? $elsearray [1] : '';
+						if ($this->safeEval ( $strIf )) {
 							$content = str_replace ( $iar [0] [$m], $strThen1, $content );
 						} else {
 							$content = str_replace ( $iar [0] [$m], $strElse1, $content );
 						}
 					} else {
-						$ifFlag = $this->safeEval ( $strIf );
-						if ($ifFlag)
+						if ($this->safeEval ( $strIf )) {
 							$content = str_replace ( $iar [0] [$m], $strThen, $content );
-						else
+						} else {
 							$content = str_replace ( $iar [0] [$m], "", $content );
+						}
 					}
 				} else {
 					$elseIfArray = explode ( $labelRule2, $strThen );
 					$elseIfArrayLen = count ( $elseIfArray );
 					$elseIfSubArray = explode ( $labelRule3, $elseIfArray [$elseIfArrayLen - 1] );
-					$resultStr = $elseIfSubArray [1];
-					// FIX: 短路 $matched 标志
+					$resultStr = isset ( $elseIfSubArray [1] ) ? $elseIfSubArray [1] : '';
 					$matched = false;
 					$then0 = $elseIfArray [0];
-					try { eval ( "if($strIf){ \$resultStr = " . var_export($then0, true) . "; \$matched = true; }" ); } catch (Throwable $e) { error_log("[SeaCMS main2] elseIf eval 失败: ".$e->getMessage()); }
+					if ($this->safeEval ( $strIf )) {
+						$resultStr = $then0;
+						$matched = true;
+					}
 					for($elseIfLen = 1; $elseIfLen < $elseIfArrayLen; $elseIfLen ++) {
 						$strElseIf = getSubStrByFromAndEnd ( $elseIfArray [$elseIfLen], ":", "}", "" );
 						$strElseIfThen = getSubStrByFromAndEnd ( $elseIfArray [$elseIfLen], "}", "", "start" );
 						$_posElse = strpos ( $strElseIfThen, "{else" );
-						if ($_posElse !== false) $strElseIfThen = substr ( $strElseIfThen, 0, $_posElse );
+						if ($_posElse !== false) {
+							$strElseIfThen = substr ( $strElseIfThen, 0, $_posElse );
+						}
 						$strElseIf = $this->parseStrIf ( $strElseIf );
-						try { eval ( "if(!\$matched && (" . $strElseIf . ")){ \$resultStr = " . var_export($strElseIfThen, true) . "; \$matched = true; }" ); } catch (Throwable $e) { error_log("[SeaCMS main2] elseif eval 失败: " . $e->getMessage()); }
+						if (! $matched && $this->safeEval ( $strElseIf )) {
+							$resultStr = $strElseIfThen;
+							$matched = true;
+						}
 					}
 					$strElseIf0 = getSubStrByFromAndEnd ( $elseIfSubArray [0], ":", "}", "" );
 					$strElseIfThen0 = getSubStrByFromAndEnd ( $elseIfSubArray [0], "}", "", "start" );
 					$strElseIf0 = $this->parseStrIf ( $strElseIf0 );
-					try { eval ( "if(!\$matched && (" . $strElseIf0 . ")){ \$resultStr = " . var_export($strElseIfThen0, true) . "; \$matched = true; }" ); } catch (Throwable $e) { error_log("[SeaCMS main2] else eval 失败: " . $e->getMessage()); }
+					if (! $matched && $this->safeEval ( $strElseIf0 )) {
+						$resultStr = $strElseIfThen0;
+						$matched = true;
+					}
 					$content = str_replace ( $iar [0] [$m], $resultStr, $content );
 				}
 			}
@@ -3851,6 +3902,7 @@ class MainClass_Template {
 		$content = str_replace ( "{playpage:reporterr}", "<a  href=\"javascript:viod()\" onclick=\"reportErr({playpage:id})\">报错</a>", $content );
 		$content = str_replace ( "{playpage:digg}", "<span id=\"digg_num\">{playpage:diggnum}</span><a  href=\"javascript:viod()\" onclick=\"diggVideo({playpage:id},'digg_num')\">顶一下</a>", $content );
 		$content = str_replace ( "{playpage:tread}", "<span id=\"tread_num\">{playpage:treadnum}</span><a  href=\"javascript:viod()\" onclick=\"treadVideo({playpage:id},'tread_num')\">踩一下</a>", $content );
+		$content = str_replace ( "{playpage:commentenabled}", ((string)($GLOBALS ['cfg_gbookstart'] ?? '1') !== '0') ? '1' : '0', $content );
 		$content = str_replace ( "{playpage:comment}", "<div  id=\"comment_list\">评论加载中...</div><script>viewComment(\"/" . $GLOBALS ['cfg_cmspath'] . "comment.php?id={playpage:id}&type=0\",\"\")</script>", $content );
 		$content = str_replace ( "{playpage:hit}", "<span id=\"hit\">加载中...</span><script>getVideoHit('{playpage:id}')</script>", $content );
 		return $content;
@@ -3989,7 +4041,7 @@ class MainClass_Template {
 			if ($vtype == "news" || $vtype === "1")
 				$typeVal = 1;
 			$whereType = " and c.m_type=" . $typeVal;
-			$whereStr = " where c.ischeck=1" . $whereType;
+			$whereStr = " where c.ischeck=1 and c.report_hidden=0" . $whereType;
 			if ($vvid !== "") {
 				$vidArray = array ();
 				foreach ( explode ( ",", $vvid ) as $vidItem ) {
@@ -4062,6 +4114,10 @@ class MainClass_Template {
 					$videoCols [] = 'm.v_addtime';
 					$videoCols [] = 'm.v_enname';
 				}
+				if (in_array ( 'vscore', $usedTags ) || in_array ( 'vscorenum', $usedTags )) {
+					$videoCols [] = 'm.v_score';
+					$videoCols [] = 'm.v_scorenum';
+				}
 				$videoCols = array_unique ( $videoCols );
 				$selectArr = array_merge ( $selectArr, $videoCols );
 				$joinStr .= " left join `sea_data` m on m.v_id=c.v_id and c.m_type=0 ";
@@ -4071,6 +4127,10 @@ class MainClass_Template {
 				foreach ( $usedTags as $usedTag ) {
 					if (isset ( $newsTagMap [$usedTag] ))
 						$newsCols [] = 'n.' . $newsTagMap [$usedTag];
+				}
+				if (in_array ( 'nscore', $usedTags ) || in_array ( 'nscorenum', $usedTags )) {
+					$newsCols [] = 'n.n_score';
+					$newsCols [] = 'n.n_scorenum';
 				}
 				$newsCols = array_unique ( $newsCols );
 				$selectArr = array_merge ( $selectArr, $newsCols );
@@ -4201,12 +4261,14 @@ class MainClass_Template {
 								$v_face = "uploads/user/a.png";
 							if (strpos ( ' ' . $v_face, '://' ) === false)
 								$v_face = '/' . $GLOBALS ['cfg_cmspath'] . ltrim ( $v_face, '/' );
+							$v_face = seacms_tpl_escape ( $v_face );
 							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_face, $loopstrCommentNew );
 							break;
 						case "nickname" :
 							$v_nick = (string) $row->username;
 							if ($fieldAttrVal != "" && strlen ( $v_nick ) > intval ( $fieldAttrVal ))
 								$v_nick = trimmed_title ( $v_nick, intval ( $fieldAttrVal ) );
+							$v_nick = seacms_tpl_escape ( $v_nick );
 							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_nick, $loopstrCommentNew );
 							break;
 						case "ulevel" :
@@ -4288,9 +4350,13 @@ class MainClass_Template {
 							$loopstrCommentNew = str_replace ( $matchfieldvalue, $timeStr, $loopstrCommentNew );
 							break;
 						case "vscore" :
-							$v_scorenum = isset ( $row->v_scorenum ) ? intval ( $row->v_scorenum ) : 0;
-							$v_score = $v_scorenum > 0 ? number_format ( floatval ( $row->v_score ) / $v_scorenum, 1 ) : "0.0";
+							$v_scorenum = isset ( $row->v_scorenum ) ? $row->v_scorenum : 0;
+							$v_score = sea_score_average ( $row->v_score, $v_scorenum );
 							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_score, $loopstrCommentNew );
+							break;
+						case "vscorenum" :
+							$v_score_num = sea_score_effective_num ( $row->v_score, $row->v_scorenum );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $v_score_num, $loopstrCommentNew );
 							break;
 						case "vlink" :
 							$loopstrCommentNew = str_replace ( $matchfieldvalue, getContentLink ( $row->tid, $row->v_id, "link", date ( 'Y-n', $row->v_addtime ), $row->v_enname ), $loopstrCommentNew );
@@ -4321,7 +4387,7 @@ class MainClass_Template {
 						case "vplnum" :
 							$cacheVid = intval ( $row->v_id );
 							if (! isset ( $plnumCache [$cacheVid] )) {
-								$plRow = $this->dsql->GetOne ( "select count(*) as dd from `sea_comment` where v_id=$cacheVid and ischeck=1" );
+								$plRow = $this->dsql->GetOne ( "select count(*) as dd from `sea_comment` where v_id=$cacheVid and ischeck=1 and report_hidden=0" );
 								$plnumCache [$cacheVid] = is_array ( $plRow ) ? intval ( $plRow ['dd'] ) : 0;
 							}
 							$loopstrCommentNew = str_replace ( $matchfieldvalue, $plnumCache [$cacheVid], $loopstrCommentNew );
@@ -4408,9 +4474,13 @@ class MainClass_Template {
 							$loopstrCommentNew = str_replace ( $matchfieldvalue, $n_val, $loopstrCommentNew );
 							break;
 						case "nscore" :
-							$n_scorenum = isset ( $row->n_scorenum ) ? intval ( $row->n_scorenum ) : 0;
-							$n_val = $n_scorenum > 0 ? number_format ( floatval ( $row->n_score ) / $n_scorenum, 1 ) : "0.0";
+							$n_scorenum = isset ( $row->n_scorenum ) ? $row->n_scorenum : 0;
+							$n_val = sea_score_average ( $row->n_score, $n_scorenum );
 							$loopstrCommentNew = str_replace ( $matchfieldvalue, $n_val, $loopstrCommentNew );
+							break;
+						case "nscorenum" :
+							$n_score_num = sea_score_effective_num ( $row->n_score, $row->n_scorenum );
+							$loopstrCommentNew = str_replace ( $matchfieldvalue, $n_score_num, $loopstrCommentNew );
 							break;
 						case "nlink" :
 							$loopstrCommentNew = str_replace ( $matchfieldvalue, getArticleLink ( $row->tid, $row->v_id, '' ), $loopstrCommentNew );
@@ -4715,7 +4785,8 @@ class MainClass_Template {
 										$wval = getTypeNameOnCache ( $workRow->tid );
 										break;
 									case "workscore" :
-										$wval = intval ( $workRow->v_scorenum ) > 0 ? round ( $workRow->v_score / $workRow->v_scorenum, 1 ) : "0.0";
+										$w_scorenum = sea_score_effective_num ( $workRow->v_score, $workRow->v_scorenum );
+										$wval = $w_scorenum > 0 ? round ( $workRow->v_score / $w_scorenum, 1 ) : "0.0";
 										break;
 									case "workhit" :
 										$wval = $workRow->v_hit;
@@ -5488,12 +5559,14 @@ class MainClass_Template {
 								$g_face = "uploads/user/a.png";
 							if (strpos ( ' ' . $g_face, '://' ) === false)
 								$g_face = '/' . $GLOBALS ['cfg_cmspath'] . ltrim ( $g_face, '/' );
+							$g_face = seacms_tpl_escape ( $g_face );
 							$loopstrGbookNew = str_replace ( $matchfieldvalue, $g_face, $loopstrGbookNew );
 							break;
 						case "nickname" :
 							$g_nick = (string) $row->uname;
 							if ($fieldAttrVal != "" && strlen ( $g_nick ) > intval ( $fieldAttrVal ))
 								$g_nick = trimmed_title ( $g_nick, intval ( $fieldAttrVal ) );
+							$g_nick = seacms_tpl_escape ( $g_nick );
 							$loopstrGbookNew = str_replace ( $matchfieldvalue, $g_nick, $loopstrGbookNew );
 							break;
 						case "ulevel" :
@@ -5580,6 +5653,7 @@ class MainClass_Template {
 		}
 		$content = str_replace ( "{news:digg}", "<span id=\"digg_num\">{news:diggnum}</span><a href=\"javascript:void(0)\" onclick=\"diggNews({news:id},'digg_num')\">顶一下</a>", $content );
 		$content = str_replace ( "{news:tread}", "<span id=\"tread_num\">{news:treadnum}</span><a href=\"javascript:void(0)\" onclick=\"treadNews({news:id},'tread_num')\">踩一下</a>", $content );
+		$content = str_replace ( "{news:commentenabled}", ((string)($GLOBALS ['cfg_gbookstart'] ?? '1') !== '0') ? '1' : '0', $content );
 		$content = str_replace ( "{news:comment}", "<div  id=\"comment_list\">评论加载中..</div><script>viewComment(\"/" . $GLOBALS ['cfg_cmspath'] . "comment.php?id={news:id}&type=1\",\"\")</script>", $content );
 		$content = str_replace ( "{news:hit}", "<span id=\"hit\">加载中</span><script type='text/javascript'>getNewsHit('{news:id}')</script>", $content );
 		return $content;
@@ -6104,9 +6178,8 @@ class MainClass_Template {
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $playlink_str, $loopstrChannelNew );
 								break;
 							case "favLink" :
-								if(session_status()!==PHP_SESSION_ACTIVE){@session_start ();}
-								if (isset ( $_SESSION ['sea_user_auth'] ) || $GLOBALS ['cfg_user'] == 1) {
-									$uid = $_SESSION ['sea_user_id'];
+																if (isset ( $_SESSION ['sea_user_auth'] ) || $GLOBALS ['cfg_user'] == 1) {
+									$uid = $_SESSION ['sea_user_id'] ?? '';
 									$favLink_str = "javascript:AddFav('" . $row->v_id . "','$uid')";
 								} else {
 									$favLink_str = "#";
@@ -6132,10 +6205,10 @@ class MainClass_Template {
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $row->v_score, $loopstrChannelNew );
 								break;
 							case "scorenumer" :
-								$loopstrChannelNew = str_replace ( $matchfieldvalue, $row->v_scorenum, $loopstrChannelNew );
+								$loopstrChannelNew = str_replace ( $matchfieldvalue, sea_score_effective_num ( $row->v_score, $row->v_scorenum ), $loopstrChannelNew );
 								break;
 							case "score" :
-								$score = $row->v_scorenum > 0 ? number_format ( $row->v_score / $row->v_scorenum, 1 ) : '0.0';
+								$score = sea_score_average ( $row->v_score, $row->v_scorenum );
 								$loopstrChannelNew = str_replace ( $matchfieldvalue, $score, $loopstrChannelNew );
 								break;
 							case "keyword" :

@@ -101,10 +101,16 @@ exit();
 function clearTypeCache()
 {
 	global $cfg_iscache,$cfg_cachemark;
+	if (function_exists('sea_cache_delete')) {
+		sea_cache_delete('obj_get_jqtype_list_0');
+		sea_cache_delete('obj_get_jqtype_list_1');
+	}
 	if($cfg_iscache)
 	{
 		$TypeCacheFile=sea_DATA."/cache/".$cfg_cachemark."obj_get_jqtype_list_0.inc";
 		if(is_file($TypeCacheFile)) unlink($TypeCacheFile);
+		$TypeCacheFile1=sea_DATA."/cache/".$cfg_cachemark."obj_get_jqtype_list_1.inc";
+		if(is_file($TypeCacheFile1)) unlink($TypeCacheFile1);
 	}
 }
 
@@ -174,7 +180,7 @@ function typeList($topId,$separateStr,$span="")
                 <?php  makeTypeOptionSelected(0,"&nbsp;|&nbsp;&nbsp;","",$row->upid,0);?>
               </select>
 			 </td>
-            <td height="30" align="center" bgcolor="#FFFFFF" class="td_border"><?php  if($row->ishidden==0){?><input type="button" value="隐藏"  onClick="location.href='?action=hide&id=<?php  echo $row->tid;?>';" class="rb1"><?php  }else{?> <input type="button" value="取消隐藏"  onClick="location.href='?action=nohide&id=<?php  echo $row->tid;?>';" class="rb1"><?php  }?> <input type="button" value="删除" onclick="del(<?php  echo $row->tid;?>)" class="rb1"></td>
+            <td height="30" align="center" bgcolor="#FFFFFF" class="td_border"><?php  if($row->ishidden==0){?><input type="button" value="隐藏"  onClick="location.href='?action=hide&id=<?php  echo $row->tid;?>&csrf_token=<?php echo urlencode(admin_csrf_token());?>';" class="rb1"><?php  }else{?> <input type="button" value="取消隐藏"  onClick="location.href='?action=nohide&id=<?php  echo $row->tid;?>&csrf_token=<?php echo urlencode(admin_csrf_token());?>';" class="rb1"><?php  }?> <input type="button" value="删除" onclick="del(<?php  echo $row->tid;?>)" class="rb1"></td>
 	</tr>
 <?php 
 		

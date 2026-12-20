@@ -108,7 +108,6 @@ abstract class SeaStorageBase implements SeaStorageInterface
         $resp = curl_exec($ch);
         $err = curl_error($ch);
         $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
-        curl_close($ch);
         return array('code' => $code, 'body' => $resp === false ? '' : $resp, 'error' => $err, 'headers' => $respHeaders);
     }
 
@@ -159,7 +158,6 @@ abstract class SeaStorageBase implements SeaStorageInterface
         $resp = curl_exec($ch);
         $err = curl_error($ch);
         $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
-        curl_close($ch);
         fclose($fh);
         return array('code' => $code, 'body' => $resp === false ? '' : $resp, 'error' => $err, 'headers' => $respHeaders);
     }

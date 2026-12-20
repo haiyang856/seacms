@@ -1,16 +1,16 @@
 <?php 
 
-//ÑéÖ¤ÊÇ·ñÊ¹ÓÃÄ¬ÈÏÃÜÂëºÍÄ¬ÈÏÑéÖ¤Ëæ»úÂë
+//éªŒè¯æ˜¯å¦ä½¿ç”¨é»˜è®¤å¯†ç å’Œé»˜è®¤éªŒè¯éšæœºç 
 function Ebak_CheckIsDefPass($add){
 	global $set_password,$set_loginrnd;
-	//Ä¬ÈÏÃÜÂë
+	//é»˜è®¤å¯†ç 
 	$defpass='14e1b600b1fd579f47433b88e8d85291';
 	$newpass=$add['adminpassword']?md5(md5($add['adminpassword'])):$set_password;
 	if($newpass==$defpass)
 	{
 		printerror("NotToUseDefPass","history.go(-1)");
 	}
-	//Ä¬ÈÏÑéÖ¤Ëæ»úÂë
+	//é»˜è®¤éªŒè¯éšæœºç 
 	$defloginrnd='EmpireCMS-EmpireBak-EmpireDown';
 	$newloginrnd=$add['adminloginrnd'];
 	if($newloginrnd==$defloginrnd)
@@ -19,7 +19,7 @@ function Ebak_CheckIsDefPass($add){
 	}
 }
 
-//²âÊÔÊı¾İ¿âÁ´½Ó
+//æµ‹è¯•æ•°æ®åº“é“¾æ¥
 function Ebak_CheckConnectDbServer($add,$ecms=0){
 	global $link,$empire,$phome_db_ver,$phome_db_password,$defphome_db_password;
 	$serverid=$add['checkdbserverid'];
@@ -65,7 +65,7 @@ function Ebak_CheckConnectDbServer($add,$ecms=0){
 		printerror("CheckFailDbuser","history.go(-1)",$pr);
 	}
 	$empire=new mysqlquery();
-	//Ä¬ÈÏÊı¾İ¿â
+	//é»˜è®¤æ•°æ®åº“
 	if($dbname)
 	{
 		$usedb=do_dbquery_common("use `".$dbname."`");
@@ -78,7 +78,7 @@ function Ebak_CheckConnectDbServer($add,$ecms=0){
 	$phome_db_ver=$thisdbver;
 	if($thisdbver)
 	{
-		if($thisdbver<>$dbver&&$dbver<>'auto')
+		if($thisdbver<>$dbver&&$dbver<>'auto'&&!($thisdbver>='5.0'&&$dbver>='5.0'))
 		{
 			printerror("CheckErrorDbVer","history.go(-1)",$pr);
 		}
@@ -89,7 +89,7 @@ function Ebak_CheckConnectDbServer($add,$ecms=0){
 	}
 }
 
-//·µ»Ø¶à·şÎñÆ÷¼¯ºÏ
+//è¿”å›å¤šæœåŠ¡å™¨é›†åˆ
 function Ebak_ReturnUpdateMoreDbServer($add){
 	$mdbver=$add['moredbver'];
 	$mdbhost=$add['moredbhost'];
@@ -99,7 +99,7 @@ function Ebak_ReturnUpdateMoreDbServer($add){
 	$mdbname=$add['moredbname'];
 	$mdbtbpre=$add['moredbtbpre'];
 	$mdbchar=$add['moredbchar'];
-	//¼¯ºÏ
+	//é›†åˆ
 	$rexp='|ebak|';
 	$fexp='!ebak!';
 	$count=count($mdbver);
@@ -121,7 +121,7 @@ function Ebak_ReturnUpdateMoreDbServer($add){
 	return $alldbserver;
 }
 
-//·µ»ØËæ»ú×Ö·û
+//è¿”å›éšæœºå­—ç¬¦
 function Ebak_CkrndReturnVar($post){
 	global $ebak_set_ckrndvar,$ebak_set_ckrndval,$ebak_set_ckrndvaltwo,$ebak_set_ckrndvalthree,$ebak_set_ckrndvalfour,$set_username,$set_loginrnd,$phome_cookievarpre;
 	$changernd=0;
@@ -160,10 +160,10 @@ function Ebak_CkrndReturnVar($post){
 	return $r;
 }
 
-//²ÎÊıÉèÖÃ
+//å‚æ•°è®¾ç½®
 function Ebak_SetDb($add){
 	global $phome_db_password,$set_password,$phome_db_dbname,$link,$empire,$defphome_db_password;
-	//ÑéÖ¤ÊÇ·ñÊ¹ÓÃÄ¬ÈÏÃÜÂëÓëÄ¬ÈÏÑéÖ¤Ëæ»úÂë
+	//éªŒè¯æ˜¯å¦ä½¿ç”¨é»˜è®¤å¯†ç ä¸é»˜è®¤éªŒè¯éšæœºç 
 	Ebak_CheckIsDefPass($add);
 	$addrnd_r=Ebak_CkrndReturnVar($_POST);
 	if(strstr($add['ebmapath'],'/')||strstr($add['ebmapath'],"\\")||strstr($add['ebmapath'],':'))
@@ -174,7 +174,7 @@ function Ebak_SetDb($add){
 	{
 		$add['outtime']=60;
 	}
-	//ĞŞ¸ÄÃÜÂë
+	//ä¿®æ”¹å¯†ç 
 	if(empty($add['dbpassword']))
 	{
 		$add['dbpassword']=$defphome_db_password;
@@ -184,7 +184,7 @@ function Ebak_SetDb($add){
 		$add['dbpassword']='';
 	}
 	$dblocalhost=$add['dbhost'];
-	//¶Ë¿Ú
+	//ç«¯å£
 	if($add['dbport'])
 	{
 		$dblocalhost.=":".$add['dbport'];
@@ -195,7 +195,7 @@ function Ebak_SetDb($add){
 		printerror("FailDbuser","history.go(-1)");
 	}
 	$empire=new mysqlquery();
-	//Ä¬ÈÏÊı¾İ¿â
+	//é»˜è®¤æ•°æ®åº“
 	if($add['dbname'])
 	{
 		if($add['dbname']!=$phome_db_dbname)
@@ -207,7 +207,7 @@ function Ebak_SetDb($add){
 			}
 		}
 	}
-	//mysql°æ±¾
+	//mysqlç‰ˆæœ¬
 	if($add['mysqlver']=='auto')
 	{
 		$add['mysqlver']=Ebak_GetMysqlVerForDb(1);
@@ -216,7 +216,7 @@ function Ebak_SetDb($add){
 			printerror("NotAutoDbVer","history.go(-1)");
 		}
 	}
-	//ĞŞ¸ÄÃÜÂë
+	//ä¿®æ”¹å¯†ç 
 	if($add['adminpassword'])
 	{
 		if($add['adminpassword']<>$add['adminrepassword'])
@@ -230,7 +230,7 @@ function Ebak_SetDb($add){
 	{
 		$add['adminpassword']=$set_password;
 	}
-	//Ä¿Â¼
+	//ç›®å½•
 	if(empty($add['sbakpath']))
 	{
 		$add['sbakpath']="bdata";
@@ -247,13 +247,13 @@ function Ebak_SetDb($add){
 	{
 		printerror("NotZippath","history.go(-1)");
 	}
-	//COOKIEÇ°×º
+	//COOKIEå‰ç¼€
 	if($add['ckvarpre']=='ebak_')
 	{
 		$rndpre=strtolower(make_password_zm(6));
 		$add['ckvarpre']=$rndpre.'_';
 	}
-	//¶à·şÎñÆ÷
+	//å¤šæœåŠ¡å™¨
 	$moredbservers=Ebak_ReturnUpdateMoreDbServer($add);
 	if(empty($add['sebaklang']))
 	{
@@ -330,7 +330,7 @@ HeaderIeChar();
 	printerror("SetDbSuccess","SetDb.php");
 }
 
-//ĞŞ¸´±í
+//ä¿®å¤è¡¨
 function Ebak_Rep($tablename,$dbname){
 	global $empire;
 	$dbname=RepPostVar($dbname);
@@ -347,7 +347,7 @@ function Ebak_Rep($tablename,$dbname){
 	printerror("RepairTbSuccess","ChangeTable.php?act=y&mydbname=$dbname");
 }
 
-//ÓÇ»¯±í
+//å¿§åŒ–è¡¨
 function Ebak_Opi($tablename,$dbname){
 	global $empire;
 	$dbname=RepPostVar($dbname);
@@ -364,7 +364,7 @@ function Ebak_Opi($tablename,$dbname){
 	printerror("OptimizeTbSuccess","ChangeTable.php?act=y&mydbname=$dbname");
 }
 
-//É¾³ıÊı¾İ±í
+//åˆ é™¤æ•°æ®è¡¨
 function Ebak_Drop($tablename,$dbname){
 	global $empire;
 	$dbname=RepPostVar($dbname);
@@ -390,7 +390,7 @@ function Ebak_Drop($tablename,$dbname){
 	printerror("DelTbSuccess","ChangeTable.php?mydbname=$dbname");
 }
 
-//É¾³ıÊı¾İ¿â
+//åˆ é™¤æ•°æ®åº“
 function Ebak_DropDb($dbname){
 	global $empire;
 	$dbname=RepPostVar($dbname);
@@ -407,7 +407,7 @@ function Ebak_DropDb($dbname){
 	{printerror("DbError","history.go(-1)");}
 }
 
-//½¨Á¢Êı¾İ¿â
+//å»ºç«‹æ•°æ®åº“
 function Ebak_CreatDb($dbname,$dbchar=''){
 	global $empire,$phome_db_ver;
 	$dbname=RepPostVar($dbname);
@@ -429,7 +429,7 @@ function Ebak_CreatDb($dbname,$dbchar=''){
 	{printerror("DbError","history.go(-1)");}
 }
 
-//Çå¿Õ±í
+//æ¸…ç©ºè¡¨
 function Ebak_EmptyTable($tablename,$dbname){
 	global $empire;
 	$dbname=RepPostVar($dbname);
@@ -444,7 +444,7 @@ function Ebak_EmptyTable($tablename,$dbname){
 	printerror("TruncateTbSuccess","ChangeTable.php?mydbname=$dbname");
 }
 
-//ÅúÁ¿Ìæ»»±íÃû
+//æ‰¹é‡æ›¿æ¢è¡¨å
 function Ebak_ReplaceTable($tablename,$oldpre,$newpre,$dbname){
 	global $empire;
 	if(!$oldpre)
@@ -466,7 +466,7 @@ function Ebak_ReplaceTable($tablename,$oldpre,$newpre,$dbname){
 	printerror("ReplaceTbSuccess","ChangeTable.php?mydbname=$dbname");
 }
 
-//±£´æÉèÖÃ
+//ä¿å­˜è®¾ç½®
 function Ebak_SaveSeting($add){
 	$savename=$add['savename'];
 	if(strstr($savename,'.')||strstr($savename,'/')||strstr($savename,"\\"))
@@ -482,7 +482,7 @@ function Ebak_SaveSeting($add){
 	$beover=(int)$add['beover'];
 	$add['waitbaktime']=(int)$add['waitbaktime'];
 	$bakdatatype=(int)$add['bakdatatype'];
-	//±íÁĞ±í
+	//è¡¨åˆ—è¡¨
 	$tblist="";
 	$tablename=$add['tablename'];
 	$count=count($tablename);
@@ -518,7 +518,7 @@ function Ebak_SaveSeting($add){
 	printerror("SetSaveSuccess","history.go(-1)");
 }
 
-//É¾³ıÉèÖÃ
+//åˆ é™¤è®¾ç½®
 function Ebak_DelSeting($add){
 	$savename=$add['savename'];
 	if(strstr($savename,'.')||strstr($savename,'/')||strstr($savename,"\\"))
@@ -530,7 +530,7 @@ function Ebak_DelSeting($add){
 	printerror("DelSaveSetSuccess","ListSetbak.php?mydbname=$add[mydbname]&change=$add[change]");
 }
 
-//É¾³ı±¸·İÄ¿Â¼
+//åˆ é™¤å¤‡ä»½ç›®å½•
 function Ebak_DelBakpath($path){
 	global $bakpath;
 	if(strstr($path,".."))
@@ -546,7 +546,7 @@ function Ebak_DelBakpath($path){
 	printerror("DelPathSuccess","ChangePath.php?change=".$_GET['change']);
 }
 
-//É¾³ıÑ¹Ëõ°ü
+//åˆ é™¤å‹ç¼©åŒ…
 function Ebak_DelZip($file){
 	global $bakzippath;
 	if(strstr($file,".."))
@@ -564,7 +564,7 @@ function Ebak_DelZip($file){
 	printerror("DelZipSuccess","history.go(-1)",9);
 }
 
-//Ö´ĞĞSQLÓï¾ä
+//æ‰§è¡ŒSQLè¯­å¥
 function Ebak_DoExecSql($add){
 	global $empire,$phome_db_dbname,$phome_db_ver,$phome_db_char;
 	$query=$add['query'];
@@ -572,12 +572,12 @@ function Ebak_DoExecSql($add){
 	{
 		printerror("EmptyRunSql","history.go(-1)");
     }
-	//Êı¾İ¿â
+	//æ•°æ®åº“
 	if($add['mydbname'])
 	{
 		$empire->query("use `".$add['mydbname']."`");
 	}
-	//±àÂë
+	//ç¼–ç 
 	if($add['mydbchar'])
 	{
 		DoSetDbChar($add['mydbchar']);
@@ -587,19 +587,19 @@ function Ebak_DoExecSql($add){
 	printerror("RunSqlSuccess","DoSql.php");
 }
 
-//ÉÏ´«Ö´ĞĞSQL
+//ä¸Šä¼ æ‰§è¡ŒSQL
 function Ebak_DoTranExecSql($file,$file_name,$file_type,$file_size,$add){
 	global $empire,$phome_db_dbname,$phome_db_ver,$phome_db_char;
 	if(!$file_name||!$file_size)
 	{
 		printerror("NotChangeSQLFile","history.go(-1)");
 	}
-	$filetype=GetFiletype($file_name);//È¡µÃÀ©Õ¹Ãû
+	$filetype=GetFiletype($file_name);//å–å¾—æ‰©å±•å
 	if($filetype!=".sql")
 	{
 		printerror("NotTranSQLFile","history.go(-1)");
 	}
-	//ÉÏ´«ÎÄ¼ş
+	//ä¸Šä¼ æ–‡ä»¶
 	$newfile='tmp/uploadsql'.time().'.sql';
 	$cp=Ebak_DoTranFile($file,$newfile);
 	if(empty($cp))
@@ -612,12 +612,12 @@ function Ebak_DoTranExecSql($file,$file_name,$file_type,$file_size,$add){
 	{
 		printerror("EmptyRunSql","history.go(-1)");
     }
-	//Êı¾İ¿â
+	//æ•°æ®åº“
 	if($add['mydbname'])
 	{
 		$empire->query("use `".$add['mydbname']."`");
 	}
-	//±àÂë
+	//ç¼–ç 
 	if($add['mydbchar'])
 	{
 		DoSetDbChar($add['mydbchar']);
@@ -626,7 +626,7 @@ function Ebak_DoTranExecSql($file,$file_name,$file_type,$file_size,$add){
 	printerror("RunSqlSuccess","DoSql.php");
 }
 
-//Ìæ»»ÎÄ¼şÄÚÈİ
+//æ›¿æ¢æ–‡ä»¶å†…å®¹
 function Ebak_RepPathFiletext($add){
 	global $bakpath;
 	$mypath=trim($add['mypath']);

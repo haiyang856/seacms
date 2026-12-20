@@ -3,7 +3,7 @@
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
 <title>Rebuild_ViewPage</title>
-<link type="text/css" rel="stylesheet" href="images/style.css" />
+<link type="text/css" rel="stylesheet" href="images/style.css?v=20261220a" />
 <script type="text/javascript">window.SEA_AI_CHECK_URL = '../include/ai_censor_api.php';</script>
 <script type="text/javascript" src="../js/ai_censor.js"></script>
 <script type="text/javascript">
@@ -34,7 +34,7 @@ if(param.style)document.write('<link href="images/css/'+ style +'.css" rel="styl
       <input type="hidden" name="captcha" id="captcha" value="" />
       <input type="hidden" name="type" id="type" value="" />
       <div class="tc">
-        <textarea name="talkwhat" id="talkwhat" placeholder="说点什么吧..."></textarea>
+        <textarea name="talkwhat" id="talkwhat" maxlength="500" placeholder="说点什么吧...（2-500字）"></textarea>
       </div>
 <div id="post-pl">
 	  <span id="yzm-submit"> 
@@ -45,7 +45,7 @@ if(param.style)document.write('<link href="images/css/'+ style +'.css" rel="styl
 		</div>
                    
 	  </span>
-      <span id="yzmtips">最多可以输入300字</span> 
+      <span id="yzmtips">请输入2-500字</span> 
   
   </div>
 </div>
@@ -61,6 +61,6 @@ if(param.style)document.write('<link href="images/css/'+ style +'.css" rel="styl
 <div class="isad"></div>
 <div class="clean"></div>
 </div>
-<script type="text/javascript" src="js/base.js"></script>
+<script type="text/javascript" src="js/base.js?v=20261220a"></script>
 </body>
 </html>

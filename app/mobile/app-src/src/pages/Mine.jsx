@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiGet, apiPost } from '../api/client'
 import { useRemote } from '../api/hooks'
 import PosterCard from '../components/PosterCard'
 import SafeImage from '../components/SafeImage'
 import SectionHeader from '../components/SectionHeader'
-import { ChevronRight, ClockIcon, HeartIcon, UserIcon, AlertIcon } from '../components/Icons'
+import { ChevronRight, ClockIcon, HeartIcon, UserIcon, InfoIcon, LogoutIcon, PaletteIcon, CheckIcon, CloseIcon } from '../components/Icons'
 import InfoDialog from '../components/InfoDialog'
 import { clearHistory, getHistory, historyLabel, historyPlayLink, historyProgress } from '../utils/storage'
 import { initialOf } from '../utils/format'
+import { THEMES, applyTheme, getThemePreference, saveThemePreference } from '../utils/theme'
 import {
   clearAppCache,
   formatCacheSize,
@@ -25,7 +26,12 @@ export default function Mine() {
   const [cacheTip, setCacheTip] = useState('')
   const [aboutHtml, setAboutHtml] = useState(null)
   const [aboutBusy, setAboutBusy] = useState(false)
+  const [themeOpen, setThemeOpen] = useState(false)
+  const [themePreference, setThemePreference] = useState(() => getThemePreference())
+  const themeTriggerRef = useRef(null)
+  const themeCloseRef = useRef(null)
   const cacheSupported = isCacheSupported()
+  const activeTheme = THEMES.find((item) => item.id === themePreference) || THEMES[1]
   const { data: me, loading, reload } = useRemote(
     () =>
       apiGet('myinfo').catch((err) => {
@@ -48,6 +54,45 @@ export default function Mine() {
     refreshCacheUsage().catch(() => {})
     return subscribeCacheUsage(setCacheBytes)
   }, [cacheSupported])
+
+  useEffect(() => {
+    if (!themeOpen) return undefined
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const focusTimer = window.setTimeout(() => themeCloseRef.current?.focus(), 60)
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setThemeOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.clearTimeout(focusTimer)
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+      themeTriggerRef.current?.focus({ preventScroll: true })
+    }
+  }, [themeOpen])
+
+  const selectTheme = (id) => {
+    const next = saveThemePreference(id)
+    setThemePreference(next)
+    applyTheme(next)
+  }
+
+  const onThemeKeyDown = (event, index) => {
+    const columns = 4
+    let nextIndex = index
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % THEMES.length
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + THEMES.length) % THEMES.length
+    else if (event.key === 'ArrowDown') nextIndex = (index + columns) % THEMES.length
+    else if (event.key === 'ArrowUp') nextIndex = (index - columns + THEMES.length) % THEMES.length
+    else if (event.key === 'Home') nextIndex = 0
+    else if (event.key === 'End') nextIndex = THEMES.length - 1
+    else return
+    event.preventDefault()
+    const nextTheme = THEMES[nextIndex]
+    selectTheme(nextTheme.id)
+    document.getElementById(`theme-option-${nextTheme.id}`)?.focus()
+  }
 
   const clearCache = async () => {
     if (cacheBusy) return
@@ -253,22 +298,118 @@ export default function Mine() {
           留言板
           <ChevronRight size={15} />
         </Link>
-        {logged ? (
-          <button type="button" className="menu-row menu-row--danger" onClick={logout}>
-            退出登录
-          </button>
-        ) : null}
+        <button
+          ref={themeTriggerRef}
+          type="button"
+          className="menu-row theme-menu-row"
+          onClick={() => setThemeOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={themeOpen}
+        >
+          <span className="menu-row__icon">
+            <PaletteIcon size={17} />
+          </span>
+          主题颜色
+          <span className="theme-menu-row__value">{activeTheme.name}</span>
+          <ChevronRight size={15} />
+        </button>
         <button type="button" className="menu-row" onClick={openAbout} disabled={aboutBusy}>
           <span className="menu-row__icon">
-            <AlertIcon size={17} />
+            <InfoIcon size={17} />
           </span>
           关于
           <ChevronRight size={15} />
         </button>
+        {logged ? (
+          <button type="button" className="menu-row menu-row--danger" onClick={logout}>
+            <span className="menu-row__icon">
+              <LogoutIcon size={17} />
+            </span>
+            退出登录
+          </button>
+        ) : null}
       </section>
 
       {aboutHtml !== null ? (
         <InfoDialog title="关于" html={aboutHtml} onClose={() => setAboutHtml(null)} />
+      ) : null}
+
+      {themeOpen ? (
+        <div className="sheet theme-sheet" role="dialog" aria-modal="true" aria-labelledby="theme-sheet-title">
+          <button type="button" className="sheet__mask" aria-label="关闭主题选择" onClick={() => setThemeOpen(false)} />
+          <div className="sheet__panel">
+            <header className="sheet__head">
+              <div className="theme-sheet__heading">
+                <h3 id="theme-sheet-title">主题颜色</h3>
+                <p>点选即生效，选择会自动保存在本机</p>
+              </div>
+              <button
+                ref={themeCloseRef}
+                type="button"
+                className="theme-sheet__close"
+                aria-label="关闭"
+                onClick={() => setThemeOpen(false)}
+              >
+                <CloseIcon size={17} />
+              </button>
+            </header>
+            <div className="sheet__scroll">
+              <div className="theme-grid" role="radiogroup" aria-label="选择应用主题">
+                {THEMES.map((theme, index) => {
+                  const selected = themePreference === theme.id
+                  const previewBg =
+                    theme.id === 'system'
+                      ? 'linear-gradient(135deg, #101014 0 49%, #f4f6f8 51% 100%)'
+                      : theme.background
+                  return (
+                    <button
+                      key={theme.id}
+                      id={`theme-option-${theme.id}`}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      tabIndex={selected ? 0 : -1}
+                      className="theme-option"
+                      onClick={() => selectTheme(theme.id)}
+                      onKeyDown={(event) => onThemeKeyDown(event, index)}
+                    >
+                      <span
+                        className="theme-option__preview"
+                        aria-hidden="true"
+                        style={{
+                          '--preview-bg': previewBg,
+                          '--preview-glow': theme.colors[0],
+                          '--preview-c1': theme.colors[0],
+                          '--preview-c2': theme.colors[1],
+                          '--preview-c3': theme.colors[2]
+                        }}
+                      >
+                        <span className="theme-option__bar" />
+                        <span className="theme-option__colors">
+                          {theme.colors.map((color, index) => (
+                            <i key={`${theme.id}-${index}`} style={{ '--swatch': color }} />
+                          ))}
+                        </span>
+                        {selected ? (
+                          <span className="theme-option__check">
+                            <CheckIcon size={11} />
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="theme-option__name">{theme.name}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="theme-sheet__tip">跟随系统将自动切换深浅外观；播放器内部保持原有界面，播放页其他区域随主题变化。</p>
+            </div>
+            <div className="sheet__foot theme-sheet__foot">
+              <button type="button" className="btn btn--primary" onClick={() => setThemeOpen(false)}>
+                完成
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   )

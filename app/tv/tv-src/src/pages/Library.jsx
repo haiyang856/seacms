@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import useVideoFeed from '../hooks/useVideoFeed'
 import PosterCard from '../components/PosterCard'
 import { EmptyState, ErrorState, LoadingLine, PageSkeleton } from '../components/States'
-import { setPendingFocus } from '../utils/focus'
+import { focusByKey, revealFocusedElement, setPendingFocus, setWindowScrollY } from '../utils/focus'
+import { readLibraryReturn, saveLibraryReturn } from '../utils/navigation'
 
 const SORTS = [['hit', '最热'], ['time', '最新'], ['score', '高分']]
 
@@ -12,9 +13,37 @@ function FilterRow({ label, children }) {
   return <div className="filter-row"><span className="filter-label">{label}</span><div className="filter-options" role="group" aria-label={label}>{children}</div></div>
 }
 
+// 返回后不要求命中原卡片：优先取视口内第一张完整可见的卡片，其次第一张部分可见的。
+function firstVisibleCard() {
+  const header = document.querySelector('.tv-header')
+  const top = header ? header.getBoundingClientRect().bottom : 0
+  const workspace = document.querySelector('.workspace')
+  const bottomAd = workspace ? Number.parseFloat(getComputedStyle(workspace).getPropertyValue('--tv-bottom-ad')) || 0 : 0
+  const bottom = window.innerHeight - bottomAd
+  const cards = document.querySelectorAll('.library-page .video-grid [data-focus-key]')
+  let partial = null
+  for (const card of cards) {
+    const rect = card.getBoundingClientRect()
+    if (rect.width < 2 || rect.height < 2) continue
+    if (rect.top >= top && rect.bottom <= bottom) return card
+    if (!partial && rect.bottom > top && rect.top < bottom) partial = card
+  }
+  return partial
+}
+
 export default function Library() {
   const { types, filters, siteError, retrySite } = useApp()
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const navigationType = useNavigationType()
+  const entryKey = location.key || ''
+  const path = `${location.pathname}${location.search}`
+  const restoreRef = useRef(null)
+  if (!restoreRef.current) {
+    const saved = navigationType === 'POP' ? readLibraryReturn(path, entryKey) : null
+    restoreRef.current = saved ? { ...saved, returned: true } : { y: 0, page: 1, returned: false }
+  }
+  const restorePageRef = useRef(restoreRef.current.page || 1)
   const topId = params.get('type') || '0'
   const subId = params.get('subtype') || '0'
   const genre = params.get('jq') || '全部'
@@ -34,8 +63,88 @@ export default function Library() {
     lang: lang === '全部' ? '' : lang,
     order: sort
   }), [topId, subId, genre, area, year, lang, sort])
-  const feed = useVideoFeed(requestParams, 30)
+  // 筛选条件变化后是一份全新的结果集，不能继续沿用返回时的页码。
+  // 必须在渲染期间、调用 useVideoFeed 之前重置。
   const sentinelRef = useRef(null)
+  const scrollYRef = useRef(restoreRef.current.y || 0)
+  const restoredRef = useRef(false)
+  const loadMoreFocusRef = useRef(false)
+  const prevHasMoreRef = useRef(null)
+  const pageRef = useRef(restorePageRef.current)
+  const requestKey = JSON.stringify(requestParams)
+  const previousRequestKeyRef = useRef(requestKey)
+  if (previousRequestKeyRef.current !== requestKey) {
+    previousRequestKeyRef.current = requestKey
+    restorePageRef.current = 1
+    scrollYRef.current = 0
+    pageRef.current = 1
+  }
+  const feed = useVideoFeed(requestParams, 30, true, null, restorePageRef.current)
+  pageRef.current = feed.page || pageRef.current
+
+  useEffect(() => {
+    const rememberScroll = () => { scrollYRef.current = window.scrollY }
+    window.addEventListener('scroll', rememberScroll, { passive: true })
+    return () => window.removeEventListener('scroll', rememberScroll)
+  }, [])
+
+  useEffect(() => {
+    const save = () => {
+      saveLibraryReturn({ path, page: pageRef.current, y: scrollYRef.current }, entryKey)
+    }
+    window.addEventListener('pagehide', save)
+    return () => { save(); window.removeEventListener('pagehide', save) }
+  }, [path, entryKey])
+
+  useEffect(() => {
+    const saved = restoreRef.current
+    // 仅返回（POP）时接管一次；加载更多引起的 items 变化不得再次恢复。
+    if (!saved.returned || restoredRef.current || feed.loading) return undefined
+    if (!feed.items.length) {
+      restoredRef.current = true
+      focusByKey('filter-type-0')
+      return undefined
+    }
+    let attempts = 0
+    let timer = 0
+    let done = false
+    const restore = () => {
+      if (done) return
+      attempts += 1
+      setWindowScrollY(saved.y)
+      const target = firstVisibleCard() || (attempts >= 10 ? document.querySelector('.library-page .video-grid [data-focus-key]') : null)
+      if (target) {
+        done = true
+        restoredRef.current = true
+        const scrollX = window.scrollX
+        const scrollY = window.scrollY
+        target.focus({ preventScroll: true })
+        // 旧 WebView 不支持 preventScroll，聚焦后需保住已恢复的滚动位置。
+        if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY)
+        return
+      }
+      if (attempts < 10) timer = window.setTimeout(restore, 80)
+    }
+    timer = window.setTimeout(restore, 60)
+    return () => { done = true; window.clearTimeout(timer) }
+  }, [feed.loading, feed.items.length])
+
+  // 最后一页加载完成后按钮被"已到末尾"提示替换：焦点若仍在按钮上（或随卸载落到 body），
+  // 交接给最后一张卡片，避免焦点丢失。
+  useEffect(() => {
+    const had = prevHasMoreRef.current
+    prevHasMoreRef.current = feed.hasMore
+    if (had !== true || feed.hasMore) return
+    const active = document.activeElement
+    if (!loadMoreFocusRef.current && active !== document.body) return
+    loadMoreFocusRef.current = false
+    const cards = document.querySelectorAll('.library-page .video-grid [data-focus-key]')
+    const last = cards[cards.length - 1]
+    if (last) {
+      last.focus({ preventScroll: true })
+      revealFocusedElement(last)
+    }
+  }, [feed.hasMore])
 
   useEffect(() => {
     if (!feed.hasMore || feed.loadingMore || feed.loading) return undefined
@@ -54,7 +163,8 @@ export default function Library() {
     if (next.toString() !== params.toString()) {
       setPendingFocus(focusKey)
       setParams(next)
-      window.scrollTo({ top: 0, behavior: 'auto' })
+      // 滚动位置由 App 路由 effect 在新历史条目挂载后重置；
+      // 这里提前回顶会让旧历史条目的保存效果把原位置覆盖成 0。
     }
   }
 
@@ -94,7 +204,8 @@ export default function Library() {
     {feed.items.length ? <div className="video-grid">{feed.items.map((video, index) => <PosterCard key={`${video.id}-${index}`} video={video} context="library" />)}</div> : null}
     {!feed.loading && !feed.error && !feed.items.length ? <EmptyState title="没有找到匹配的影片" description="试试减少筛选条件，或切换到其他频道与年份。" actionLabel="重置全部筛选" onAction={() => { setPendingFocus('filter-type-0'); setParams({}); }} /> : null}
     {feed.items.length ? <div ref={sentinelRef} className="load-more-wrap">
-      {feed.hasMore ? <button className="btn btn-quiet focusable" type="button" onClick={feed.loadMore} disabled={feed.loadingMore} data-focus-key="load-more">{feed.loadingMore ? '正在加载…' : '加载更多影片'}</button> : <p className="list-end">已经浏览到本次筛选的末尾</p>}
+      {/* 加载期间不禁用按钮：disabled 会让浏览器移除焦点，loadMore 内部已防重入。 */}
+      {feed.hasMore ? <button className="btn btn-quiet focusable" type="button" onClick={feed.loadMore} onFocus={() => { loadMoreFocusRef.current = true }} onBlur={() => { loadMoreFocusRef.current = false }} aria-busy={feed.loadingMore} data-focus-key="load-more">{feed.loadingMore ? '正在加载…' : '加载更多影片'}</button> : <p className="list-end">已经浏览到本次筛选的末尾</p>}
       {feed.loadingMore ? <LoadingLine /> : null}
       {feed.error && feed.items.length ? <button className="text-button focusable" type="button" onClick={feed.loadMore}>加载失败，点击重试</button> : null}
     </div> : null}

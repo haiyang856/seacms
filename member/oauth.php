@@ -2,15 +2,9 @@
 /**
  * 三方登录统一入口（发起授权 / 回调登录）
  */
-ini_set('session.cookie_httponly', '1');
-$__memIsHttps = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off')
-    || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
-    || (!empty($_SERVER['REQUEST_SCHEME']) && strtolower($_SERVER['REQUEST_SCHEME']) === 'https')
-    || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'])[0])) === 'https');
-ini_set('session.cookie_secure', $__memIsHttps ? '1' : '0');
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../include/session_runtime.php';
+$__memIsHttps = sea_session_is_https();
+sea_front_session_start();
 require_once(dirname(__DIR__) . '/include/common.php');
 require_once(sea_ROOT . '/include/sso/config.php');
 require_once(sea_ROOT . '/include/sso/http.php');
@@ -35,8 +29,6 @@ if (!isset($map[$provider])) {
 if (!sso_provider_ready($provider)) {
     sso_fail('该登录方式尚未开启，请使用账号密码登录');
 }
-
-sso_ensure_table();
 
 $code = isset($_GET['code']) && is_string($_GET['code']) ? trim($_GET['code']) : (isset($_POST['code']) && is_string($_POST['code']) ? trim($_POST['code']) : '');
 $stateInput = isset($_GET['state']) && is_string($_GET['state']) ? trim($_GET['state']) : (isset($_POST['state']) && is_string($_POST['state']) ? trim($_POST['state']) : '');
@@ -226,7 +218,9 @@ function sso_member_login($uid)
     $_SESSION['sea_user_name'] = $row['username'];
     $_SESSION['sea_user_group'] = $gid;
     $_SESSION['hashstr'] = md5($cfg_dbpwd . $cfg_dbname . $cfg_dbuser . 'front');
-    setcookie(session_name(), session_id(), time() + 2592000, '/', '', !empty($__memIsHttps), true);
+    sea_member_auth_revoke(false);
+    sea_member_auth_issue($uid, '三方登录');
+    sea_member_session_persist_cookie();
     $dsql->ExecuteNoneQuery("UPDATE `sea_member` SET logincount=logincount+1 WHERE id=$uid");
 }
 
@@ -319,6 +313,9 @@ function sso_create_member($profile, $config)
     if ($points > 0) {
         require_once(sea_ROOT . '/include/netpay/order.php');
         netpay_log_points(intval($row['id']), 6, 'reg', $points, '注册赠送积分');
+    }
+    if (function_exists('meili_sync_member')) {
+        meili_sync_member(intval($row['id']), 'upsert');
     }
     return $row;
 }

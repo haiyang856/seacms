@@ -5,7 +5,6 @@ error_reporting(0);
 define('sea_ADMIN', preg_replace("|[/\\\]{1,}|",'/',dirname(__FILE__) ) );
 require_once(sea_ADMIN."/../include/common.php");
 require_once(sea_INC."/check.admin.php");
-require_once(sea_ADMIN."/coplugins/Snoopy.class.php");
 header("Cache-Control:private");
 
 $pkey = $cfg_cookie_encode; //采集授权密码，请修改为自己的密码，防止被恶意采集
@@ -453,7 +452,7 @@ function viewHead($str)
 <TITLE>海洋影视管理系统</TITLE>
 <link href="img/style.css" rel="stylesheet" type="text/css" />
 <script src="js/common.js" type="text/javascript"></script>
-<script src="js/main.js?v=20261118" type="text/javascript"></script>
+<script src="js/main.js?v=20261218" type="text/javascript"></script>
 </head>
 <body>
 <?php  }?>
@@ -628,12 +627,12 @@ if($action=="list")
       <tr>
         <th colspan="4"> <div class="cuspages" style="margin:0">
           <div class="pages" style="margin:0">
-          共 <?php  echo($totalcount)?> 条数据 每页 <?php  echo $pagesize; ?> 条 当前 <?php  echo $currentpage?>/<?php  echo $pagecount?> 
+          页 <?php  echo $currentpage?>/<?php  echo $pagecount?> 数 <?php  echo $pagesize; ?>/<?php  echo($totalcount)?> 
           页码
           <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=1&amp;url=<?php echo urlencode($var_url)?>">首页</a>
           <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($pg-1) ?>&amp;url=<?php echo urlencode($var_url)?>">上一页</a>
           <?php  
-		  	for($i=$pg-3;$i<($pg+4);$i++)
+		  	for($i=$pg-1;$i<($pg+2);$i++)
 			{
 				if($i<1){}
 				elseif($i>$pagecount){}
@@ -796,12 +795,12 @@ if($action=="list")
     <tr>
       <td colspan="4"><div class="cuspages" style="margin:0">
           <div class="pages" style="margin:0">
-          共 <?php  echo($totalcount)?> 条数据 每页 <?php  echo $pagesize; ?> 条 当前 <?php  echo $currentpage?>/<?php  echo $pagecount?> 
+          页 <?php  echo $currentpage?>/<?php  echo $pagecount?> 数 <?php  echo $pagesize; ?>/<?php  echo($totalcount)?> 
           页码
           <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=1&amp;url=<?php echo urlencode($var_url)?>">首页</a>
           <a href="?ac=list&amp;rid=<?php  echo $rid;?>&amp;t=<?php  echo $t ?>&amp;h=<?php  echo $h ?>&amp;wd=<?php  echo $wd ?>&amp;pg=<?php  echo ($pg-1) ?>&amp;url=<?php echo urlencode($var_url)?>">上一页</a>
           <?php  
-		  	for($i=$pg-3;$i<($pg+4);$i++)
+		  	for($i=$pg-1;$i<($pg+2);$i++)
 			{
 				if($i<1){}
 				elseif($i>$pagecount){}
@@ -1148,7 +1147,7 @@ function top()
 <link rel="stylesheet" type="text/css" href="img/res.css"/>
 <link href="img/admin.css" rel="stylesheet" type="text/css" />
 <script src="js/common.js"></script>
-<script src="js/main.js?v=20261118"></script>
+<script src="js/main.js?v=20261218"></script>
 <script src="js/e-admin.js"></script>
 <style type="text/css">
 	input{height:15px;}

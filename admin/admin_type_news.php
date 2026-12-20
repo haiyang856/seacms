@@ -1,5 +1,6 @@
 <?php 
 require_once(dirname(__FILE__)."/config.php");
+require_once(sea_INC."/meili_search.php");
 CheckPurview();
 if(empty($action))
 {
@@ -150,6 +151,9 @@ elseif($action=="movevideo")
 	}
 	$typePath = getTypePath($leftSelect,false,1);
 	$dsql->ExecuteNoneQuery("update sea_data set tid='".intval($rightSelect)."' where tid=".intval($leftSelect));
+	if (function_exists('meili_enqueue_all_videos')) {
+		meili_enqueue_all_videos();
+	}
 	if (!empty($typePath))
 	{
 		delFolder("../".$typePath);
@@ -171,6 +175,10 @@ exit();
 
 function clearTypeCache()
 {
+	if (function_exists('sea_clear_type_cache')) {
+		sea_clear_type_cache(1);
+		return;
+	}
 	global $cfg_iscache,$cfg_cachemark;
 	if($cfg_iscache)
 	{
@@ -252,7 +260,7 @@ if ($topId!=0){$span.=$separateStr;}else{$span="";}
             <td height="30" align="center" bgcolor="#FFFFFF" class="td_border"><input type="text" name="keyword<?php  echo $row->tid;?>" value="<?php  echo $row->keyword;?>"  size="15" /></td>
             <td height="30" align="center" bgcolor="#FFFFFF" class="td_border"><input type="text" name="description<?php  echo $row->tid;?>" value="<?php  echo $row->description;?>"  size="15" /></td>
             <td height="30" align="center" bgcolor="#FFFFFF" class="td_border"><input type="text" name="torder<?php  echo $row->tid;?>" value="<?php  echo $row->torder;?>" size="5" onkeyup="this.value=this.value.replace(/[^\d]/g,'')" onbeforepaste="clipboardData.setData('text',clipboardData.getData('text').replace(/[^\d]/g,''))"/></td>
-            <td height="30" align="center" bgcolor="#FFFFFF" class="td_border"><?php  if($row->ishidden==0){?><input type="button" value="隐藏"  onClick="location.href='?action=hide&id=<?php  echo $row->tid;?>';" class="rb1"><?php  }else{?> <input type="button" value="取消隐藏"  onClick="location.href='?action=nohide&id=<?php  echo $row->tid;?>';" class="rb1"><?php  }?> <input type="button" value="删除" onclick="del(<?php  echo $row->tid;?>)" class="rb1"></td>
+            <td height="30" align="center" bgcolor="#FFFFFF" class="td_border"><?php  if($row->ishidden==0){?><input type="button" value="隐藏"  onClick="location.href='?action=hide&id=<?php  echo $row->tid;?>&csrf_token=<?php echo urlencode(admin_csrf_token());?>';" class="rb1"><?php  }else{?> <input type="button" value="取消隐藏"  onClick="location.href='?action=nohide&id=<?php  echo $row->tid;?>&csrf_token=<?php echo urlencode(admin_csrf_token());?>';" class="rb1"><?php  }?> <input type="button" value="删除" onclick="del(<?php  echo $row->tid;?>)" class="rb1"></td>
 	</tr>
 <?php 
 		typeList($row->tid,$separateStr,$span);

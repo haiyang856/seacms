@@ -1,8 +1,12 @@
 <?php
-session_start();
+require_once __DIR__ . '/session_runtime.php';
 
 require_once(__DIR__."/common.php");
 require_once(sea_INC."/main.class.php");
+// 该端点以 <script> JSONP 方式被播放器加载，需声明 JavaScript 类型以兼容 nosniff 安全响应头
+if (!headers_sent()) {
+	header('Content-Type: application/javascript; charset=utf-8');
+}
 
 //参数过滤(FILTER_SANITIZE_STRING 已在 PHP 8 中移除,改用显式校验)
 $cb = preg_match('/^[A-Za-z0-9_]{1,100}$/', $_GET['cb'] ?? '') ? $_GET['cb'] : 'callback';
@@ -54,9 +58,13 @@ class SetQuerybyseacms
 	
 	$this->dsql = $dsql;
 	
-    $sql = "SELECT * FROM `sea_data` WHERE `v_name` like '%".$keyword."%'";
+	//转义 LIKE 通配符与反斜杠，再按当前数据库连接转义字符串，避免 SQL 注入
+	$likeKeyword = str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), (string)$keyword);
+	$likeKeyword = $this->dsql->realescape($likeKeyword);
+	
+    $sql = "SELECT * FROM `sea_data` WHERE `v_name` like '%".$likeKeyword."%'";
 
-    if (!is_null($num)) { $sql=$sql."LIMIT 0,".$num."";}
+    if (!is_null($num)) { $sql=$sql."LIMIT 0,".intval($num)."";}
 				
 	  //执行查询
 		 $this->dsql->SetQuery($sql);
@@ -149,9 +157,7 @@ class SetQuerybyseacms
 		}
 	}
 	
-$uid=0;
-$uid=$_SESSION['sea_user_id'];
-$uid = intval($uid);
+$uid = intval($_SESSION['sea_user_id'] ?? 0);
 
 	$dsql->SetQuery("SELECT vfrom FROM sea_buy where vid='$vid' and uid='$uid'");
 	$dsql->Execute('vipdel');

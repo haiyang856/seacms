@@ -194,8 +194,6 @@ class SeaUploader
         } else {
             $func($newImage, $dest);
         }
-        imagedestroy($src);
-        imagedestroy($newImage);
     }
 
     protected function applyWatermark()
@@ -235,22 +233,17 @@ class SeaUploader
             default: $src = false; break;
         }
         if (!$src) {
-            imagedestroy($water);
             return;
         }
         $w = intval(isset($this->mark['wwidth']) ? $this->mark['wwidth'] : 0);
         $h = intval(isset($this->mark['wheight']) ? $this->mark['wheight'] : 0);
         if ($w <= 0 || $h <= 0) {
-            imagedestroy($water);
-            imagedestroy($src);
             return;
         }
         list($posx, $posy) = $this->waterPosition($srcInfo[0], $srcInfo[1], $w, $h, isset($this->mark['waterpos']) ? intval($this->mark['waterpos']) : 0, true);
         @imagealphablending($src, true);
         @imagecopymerge($src, $water, $posx, $posy, 0, 0, $w, $h, isset($this->mark['diaphaneity']) ? intval($this->mark['diaphaneity']) : 60);
         $this->writeImage($src, $file, $srcInfo[2], isset($this->mark['marktrans']) ? intval($this->mark['marktrans']) : 90);
-        imagedestroy($water);
-        imagedestroy($src);
     }
 
     protected function textWatermark($file, $srcInfo)
@@ -281,7 +274,6 @@ class SeaUploader
         @imagealphablending($src, true);
         @imagestring($src, $fontsize, $posx, $posy, $text, imagecolorallocate($src, $r, $g, $b));
         $this->writeImage($src, $file, $srcInfo[2], isset($this->mark['marktrans']) ? intval($this->mark['marktrans']) : 90);
-        imagedestroy($src);
     }
 
     protected function waterPosition($sw, $sh, $w, $h, $pos, $random)
@@ -299,9 +291,9 @@ class SeaUploader
     protected function writeImage($img, $file, $type, $quality)
     {
         switch ($type) {
-            case 1: @imagegif($img, $file, $quality); break;
+            case 1: @imagegif($img, $file); break;
             case 2: @imagejpeg($img, $file, $quality); break;
-            case 3: @imagepng($img, $file, $quality); break;
+            case 3: @imagepng($img, $file, max(0, min(9, intval(round((100 - intval($quality)) / 10))))); break;
             case 18: if (function_exists('imagewebp')) @imagewebp($img, $file, $quality); break;
             default: break;
         }

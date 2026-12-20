@@ -299,7 +299,8 @@ export default function LoginForm({ onClose, onSuccess, initialMode = 'login' })
   return <Modal
     title={mode === 'login' ? `登录${brandName}账号` : `注册${brandName}账号`}
     description={mode === 'login' ? '登录后收藏与网站同步，也可使用手机扫码安全输入。' : '注册成功后自动登录；带 * 的邮箱为站点必填项。'}
-    onClose={onClose}
+    onClose={qrOpen ? closeQr : onClose}
+    hideClose
     wide={qrOpen}
     className={`auth-modal${qrOpen ? ' auth-qr-modal' : ''}${mode === 'register' ? ' auth-register-modal' : ''}`}
   >

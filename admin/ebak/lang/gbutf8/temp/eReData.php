@@ -8,7 +8,7 @@ if(!defined('InEmpireBak'))
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <title>恢复数据</title>
-<link href="../img/style.css" rel="stylesheet" type="text/css">
+<link href="../img/style.css?v=20261218" rel="stylesheet" type="text/css">
 </head>
 
 <body>
@@ -43,16 +43,14 @@ if(!defined('InEmpireBak'))
     </tr>
     <tr bgcolor="#FFFFFF"> 
       <td height="25" colspan="2"> <div align="left"> 
-          <input type="submit" name="Submit" value="开始恢复">
+          <input type="submit" name="Submit" value="开始恢复" class="btn-primary">
         </div></td>
     </tr>
 	</form>
   </table>
 <?php 
 echo "<div align=center>";
-	$starttime = explode(' ', $starttime);
-	$endtime = explode(' ', microtime()); 
-	echo "</div><div class=\"bottom\"><table width=\"100%\" cellspacing=\"5\"><tr><td align=\"center\"><font style=\"color:#666;\">本页面用时0.0123秒,共执行3次数据查询</font></td></tr><tr><td align=\"center\"><a target=\"_blank\" href=\"//www.seacms.net/\"><font style=\"font-size:10px;\">POWER BY SEACMS</font></a></td></tr></table></div>\n</body>\n</html>";
+	echo "</div><div class=\"bottom\"><table width=\"100%\" cellspacing=\"5\"><tr><td align=\"center\"><font style=\"color:#666;\">本页面用时".Ebak_GetPageUseTime()."秒,共执行".Ebak_GetQueryNum()."次数据查询</font></td></tr><tr><td align=\"center\"><a target=\"_blank\" href=\"//www.seacms.net/\"><font style=\"font-size:10px;\">POWER BY SEACMS</font></a></td></tr></table></div>\n</body>\n</html>";
  ?>
 <?php $ai_widget_endpoint = '../admin_video.php?action=ai_help'; include dirname(__FILE__) . '/../../../../../include/ai_widget.php'; ?>
 </body>

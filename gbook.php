@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__.'/include/session_runtime.php';
 require_once("include/common.php");
 //前置跳转start
 $cs=$_SERVER["REQUEST_URI"];
@@ -22,30 +22,35 @@ if($action=='add')
 {
 	$ip = GetIP();
 	$dtime = time();
-	
-	//检查验证码是否正确
+	if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST' || !sea_form_csrf_check('guestbook')) {
+		http_response_code(403);
+		exit('留言表单已过期或来源无效，请返回刷新后重试');
+	}
+	//检查验证码是否正确；无论成败均一次性销毁。
 if($cfg_feedback_ck=='1')
 {
 	$validate = empty($validate) ? '' : strtolower(trim($validate));
-	$svali = $_SESSION['sea_ckstr'];
-	if($validate=='' || $validate != $svali)
+	$svali = $_SESSION['sea_ckstr'] ?? '';
+	$vdOk = is_scalar($svali) && (string)$svali !== '' && is_string($validate) && hash_equals(strtolower((string)$svali), $validate);
+	ResetVdValue();
+	if(!$vdOk)
 	{
-		ResetVdValue();
 		ShowMsg('验证码不正确!','-1');
 		exit();
 	}
 }
-	//检查留言间隔时间；
-	if(!empty($cfg_feedback_times))
-	{
-		$row = $dsql->GetOne("SELECT dtime FROM `sea_guestbook` WHERE `ip` = '$ip' ORDER BY `id` DESC ");
-		if(is_array($row) && $dtime - $row['dtime'] < $cfg_feedback_times)
-		{
-			ShowMsg("发布频繁，请稍后再操作！","-1");
+	$sessionUid = intval($_SESSION['sea_user_id'] ?? 0);
+	if ($sessionUid > 0) {
+		$memberRow = sea_db_get_one('SELECT username FROM sea_member WHERE id=? LIMIT 1', 'i', [$sessionUid]);
+		if (!is_array($memberRow)) {
+			ShowMsg('会员状态异常，请重新登录','-1');
 			exit();
 		}
+		$userid = $sessionUid;
+		$m_author = $memberRow['username'];
+	} else {
+		$userid = 0;
 	}
-	$userid = !empty($userid)?intval($userid):0;
 	$uname = trimMsg($m_author);
 	$uname =  _Replace_Badword($uname);
 	$msg = trimMsg(cn_substrR($m_content, 1024), 1);
@@ -94,6 +99,12 @@ if($cfg_feedback_ck=='1')
 	}
 	$msg = _Replace_Badword($msg);
 	$g_mid = isset($g_mid) ? intval($g_mid) : 0;
+	//检查留言间隔时间（原子计数，避免先查后插并发穿透）；
+	if(!empty($cfg_feedback_times) && !sea_server_limit_hit('guestbook:ip:' . $ip, 1, max(1, intval($cfg_feedback_times))))
+	{
+		ShowMsg("发布频繁，请稍后再操作！","-1");
+		exit();
+	}
 	$query = "INSERT INTO `sea_guestbook`(title,mid,uname,uid,msg,ip,dtime,ischeck)
                   VALUES ('$title','{$g_mid}','$uname','$userid','$msg','$ip','$dtime','$needCheck'); ";
 	$dsql->ExecuteNoneQuery($query);
@@ -144,6 +155,7 @@ else
 <div class="sea_main"><div class="sea_main_1"><div class="sea_main_2">
 <div class="sea_main_3"><div class="sea_main_4"><div class="sea_title" id="sea_title">我要留言</div></div></div>
 <form id="f_leaveword" action="{gbook:action}" method="post" {if:{gbook:captcha}==1}onsubmit="return leaveWordgbook()"{else}onsubmit="return leaveWordgbook2()"{end if}>
+{gbook:csrf}
 <input type="hidden" value="{gbook:userid}" name="userid" />
 <input type="hidden" value="{gbook:uname}" name="m_author" />
 <div class="sea_main_5"><div class="sea_main_6">
@@ -207,6 +219,7 @@ HTML;
 
 	$t=str_replace(array(
 		'{gbook:action}',
+		'{gbook:csrf}',
 		'{gbook:userid}',
 		'{gbook:uname}',
 		'{gbook:captcha}',
@@ -214,6 +227,7 @@ HTML;
 		'{gbook:total}'
 	), array(
 		'/'.$GLOBALS['cfg_cmspath'].'gbook.php?action=add',
+		sea_form_csrf_field('guestbook'),
 		$gbUserid,
 		htmlspecialchars($gbUname, ENT_QUOTES, 'UTF-8'),
 		$cfg_feedback_ck=='1' ? '1' : '0',

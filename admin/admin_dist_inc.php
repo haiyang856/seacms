@@ -7,6 +7,7 @@ require_once(dirname(__FILE__) . '/config.php');
 if (!defined('sea_ADMIN')) {
     exit('Request Error!');
 }
+require_once(sea_INC . '/meili_search.php');
 require_once(sea_ROOT . '/include/dist/bootstrap.php');
 
 function dist_h($value)
@@ -119,7 +120,7 @@ function dist_admin_pager($total, $page, $perPage, $baseUrl)
     $perPage = max(1, intval($perPage));
     $totalPage = max(1, (int)ceil($total / $perPage));
     $page = min(max(1, intval($page)), $totalPage);
-    $pagelistLen = min(10, $totalPage);
+    $pagelistLen = min(3, $totalPage);
     $beforePages = intval(ceil($pagelistLen / 2) - 1);
     if ($page - $beforePages < 1) {
         $beginPage = 1;
@@ -132,7 +133,7 @@ function dist_admin_pager($total, $page, $perPage, $baseUrl)
         $endPage = $page - $beforePages + $pagelistLen - 1;
     }
     $html = '<div class="cuspages"><div class="pages">';
-    $html .= '页次：' . $page . '/' . $totalPage . ' 每页' . $perPage . ' 总收录数据' . $total . '条';
+    $html .= '页' . $page . '/' . $totalPage . ' 数' . $perPage . '/' . $total;
     $html .= ' <a href="' . dist_h($baseUrl . 'page=1') . '">首页</a>';
     $html .= ' <a href="' . dist_h($baseUrl . 'page=' . max(1, $page - 1)) . '">上一页</a>';
     for ($p = $beginPage; $p <= $endPage; $p++) {
@@ -178,9 +179,9 @@ function dist_admin_export_csv($filename, $headers, $rows)
     header('Pragma: no-cache');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, $headers);
+    fputcsv($out, $headers, ',', '"', '');
     foreach ($rows as $row) {
-        fputcsv($out, $row);
+        fputcsv($out, $row, ',', '"', '');
     }
     fclose($out);
     exit;

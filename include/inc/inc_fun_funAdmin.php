@@ -4,6 +4,46 @@ if(!defined('sea_INC'))
 	exit("Request Error!");
 }
 
+function ChmodAll($path,$mode)
+{
+	if(is_string($mode))
+	{
+		$mode = intval($mode, 8);
+	}
+	if(!is_dir($path) || is_link($path))
+	{
+		return @chmod($path, $mode);
+	}
+	$ok = @chmod($path, $mode);
+	$dh = @opendir($path);
+	if(!$dh)
+	{
+		return $ok;
+	}
+	while(($file = readdir($dh)) !== false)
+	{
+		if($file === '.' || $file === '..')
+		{
+			continue;
+		}
+		$full = $path . '/' . $file;
+		if(is_dir($full) && !is_link($full))
+		{
+			$sub = ChmodAll($full, $mode);
+		}
+		else
+		{
+			$sub = @chmod($full, $mode);
+		}
+		if(!$sub)
+		{
+			$ok = false;
+		}
+	}
+	closedir($dh);
+	return $ok;
+}
+
 function SpCreateDir($spath)
 {
 	global $cfg_dir_purview,$cfg_basedir,$isSafeMode;

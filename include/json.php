@@ -10,17 +10,13 @@ error_reporting(0);
 // 关闭 common.php 的默认 HTML 头，保持 JSON 输出
 $cfg_NotPrintHead = true;
 
-// 会话参数需与会员中心保持一致，保证 App 登录后旧页面同步在线
-$__apiIsHttps = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off')
-    || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
-    || (!empty($_SERVER['REQUEST_SCHEME']) && strtolower($_SERVER['REQUEST_SCHEME']) === 'https')
-    || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'])[0])) === 'https');
-ini_set('session.cookie_httponly', '1');
-ini_set('session.cookie_secure', $__apiIsHttps ? '1' : '0');
-session_start();
+// 会话由 common.php 统一按会员中心参数启动，保证 App 登录后旧页面同步在线
 
 // 引入公共文件
 require_once(__DIR__ . '/common.php');
+require_once sea_INC . '/interaction.php';
+require_once sea_INC . '/player_rules.php';
+require_once sea_INC . '/meili_search.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -42,9 +38,6 @@ define('API_TOKEN_TTL', 7200);      // 令牌有效期（秒）
 define('API_SIGN_WINDOW', 300);     // 写操作时间戳容差（秒）
 define('API_UA_BIND', true);        // 令牌绑定 UA
 define('API_ALLOW_JSONP', false);   // 是否允许 JSONP（默认关闭）
-define('API_RATE_AUTH', 60);        // 每分钟握手次数
-define('API_RATE_LIST', 600);       // 每分钟列表请求
-define('API_RATE_WRITE', 30);       // 每分钟写请求
 define('API_LEGACY_OPEN', false);   // 旧客户端是否豁免令牌
 
 // 获取请求参数
@@ -66,6 +59,15 @@ function json_output($data, $code = 200, $msg = 'success') {
     exit;
 }
 
+set_exception_handler(function (Throwable $e) {
+    if ($e instanceof SeaSqlSecurityException) {
+        json_output(null, 403, '请求包含不安全参数');
+    }
+    error_log('[API EXCEPTION] ' . basename((string)($_SERVER['SCRIPT_NAME'] ?? ''))
+        . ' code=' . intval($e->getCode()) . ' type=' . get_class($e));
+    json_output(null, 500, '服务暂时不可用，请稍后重试');
+});
+
 // ==================== 授权工具 ====================
 // 运行时数据文件：密钥 + 频控 + 重放缓存
 function api_guard_file() {
@@ -86,8 +88,6 @@ function api_store_read() {
         }
     }
     $data['secret'] = isset($data['secret']) && is_string($data['secret']) ? $data['secret'] : '';
-    $data['rate'] = isset($data['rate']) && is_array($data['rate']) ? $data['rate'] : [];
-    $data['nonce'] = isset($data['nonce']) && is_array($data['nonce']) ? $data['nonce'] : [];
     return $data;
 }
 
@@ -240,18 +240,28 @@ function api_app_config() {
     }
     $cfg = [
         'open' => 'off',
+        'open_tv' => 'off',
         'pwa_app' => 'on',
         'pwa_site' => 'off',
         'pwa_gap' => '168',
         'name' => '影视大全',
         'url' => '',
+        'url_tv' => '',
         'icon' => '/app/mobile/icons/icon-192.png',
+        'name_tv' => '影视大全',
+        'icon_tv' => '/app/mobile/icons/icon-192.png',
         'splash_image' => API_SPLASH_IMAGE,
         'splash_link' => API_SPLASH_LINK,
         'splash_duration' => '5',
         'splash_gap' => '2',
         'splash_countdown' => 'on',
         'splash_close' => 'on',
+        'splash_tv_image' => '',
+        'splash_tv_link' => API_SPLASH_LINK,
+        'splash_tv_duration' => '5',
+        'splash_tv_gap' => '2',
+        'splash_tv_countdown' => 'on',
+        'splash_tv_close' => 'on',
         'ad_top_code' => '',
         'ad_bottom_code' => '',
         'ad_play_video' => '',
@@ -260,25 +270,39 @@ function api_app_config() {
         'about_html' => '',
         'notice_html' => '',
         'notice_gap' => '24',
-        'notice_close' => '我知道了'
+        'notice_close' => '我知道了',
+        'about_tv_html' => '',
+        'notice_tv_html' => '',
+        'notice_tv_gap' => '24',
+        'notice_tv_close' => '我知道了'
     ];
     $file = dirname(__DIR__) . '/data/admin/app.php';
     if (is_file($file)) {
         include($file);
         $map = [
             'open' => 'app_open',
+            'open_tv' => 'app_open_tv',
             'pwa_app' => 'app_pwa_app',
             'pwa_site' => 'app_pwa_site',
             'pwa_gap' => 'app_pwa_gap',
             'name' => 'app_name',
             'url' => 'app_url',
+            'url_tv' => 'app_url_tv',
             'icon' => 'app_icon',
+            'name_tv' => 'app_name_tv',
+            'icon_tv' => 'app_icon_tv',
             'splash_image' => 'app_splash_image',
             'splash_link' => 'app_splash_link',
             'splash_duration' => 'app_splash_duration',
             'splash_gap' => 'app_splash_gap',
             'splash_countdown' => 'app_splash_countdown',
             'splash_close' => 'app_splash_close',
+            'splash_tv_image' => 'app_splash_tv_image',
+            'splash_tv_link' => 'app_splash_tv_link',
+            'splash_tv_duration' => 'app_splash_tv_duration',
+            'splash_tv_gap' => 'app_splash_tv_gap',
+            'splash_tv_countdown' => 'app_splash_tv_countdown',
+            'splash_tv_close' => 'app_splash_tv_close',
             'ad_top_code' => 'app_ad_top_code',
             'ad_bottom_code' => 'app_ad_bottom_code',
             'ad_play_video' => 'app_ad_play_video',
@@ -287,12 +311,44 @@ function api_app_config() {
             'about_html' => 'app_about_html',
             'notice_html' => 'app_notice_html',
             'notice_gap' => 'app_notice_gap',
-            'notice_close' => 'app_notice_close'
+            'notice_close' => 'app_notice_close',
+            'about_tv_html' => 'app_about_tv_html',
+            'notice_tv_html' => 'app_notice_tv_html',
+            'notice_tv_gap' => 'app_notice_tv_gap',
+            'notice_tv_close' => 'app_notice_tv_close'
         ];
         foreach ($map as $key => $var) {
             if (isset($$var)) {
                 $cfg[$key] = (string)$$var;
             }
+        }
+        // 旧配置没有 TV 独立开关、网址、开屏、名称与图标时沿用手机端设置。
+        if (!isset($app_open_tv)) {
+            $cfg['open_tv'] = $cfg['open'];
+        }
+        if (!isset($app_url_tv)) {
+            $cfg['url_tv'] = $cfg['url'];
+        }
+        // 旧配置没有 TV 独立关于内容与通知信息时沿用手机端设置。
+        if (!isset($app_about_tv_html)) {
+            $cfg['about_tv_html'] = $cfg['about_html'];
+        }
+        if (!isset($app_notice_tv_html)) {
+            $cfg['notice_tv_html'] = $cfg['notice_html'];
+            $cfg['notice_tv_gap'] = $cfg['notice_gap'];
+            $cfg['notice_tv_close'] = $cfg['notice_close'];
+        }
+        if (!isset($app_splash_tv_image)) {
+            foreach (['image', 'link', 'duration', 'gap', 'countdown', 'close'] as $suffix) {
+                $cfg['splash_tv_' . $suffix] = $cfg['splash_' . $suffix];
+            }
+        }
+        // 旧配置没有 TV 独立名称与图标时沿用手机端设置。
+        if (!isset($app_name_tv)) {
+            $cfg['name_tv'] = $cfg['name'];
+        }
+        if (!isset($app_icon_tv)) {
+            $cfg['icon_tv'] = $cfg['icon'];
         }
     }
     if ($cfg['name'] === '') {
@@ -307,13 +363,19 @@ function api_app_public() {
     require_once(sea_ROOT . '/include/dist/config.php');
     return [
         'enabled' => $cfg['open'] === 'on',
+        'enabled_tv' => $cfg['open_tv'] === 'on',
         'name' => $cfg['name'],
         'url' => $cfg['url'],
+        'url_tv' => $cfg['url_tv'],
         'icon' => $cfg['icon'],
+        'name_tv' => $cfg['name_tv'] !== '' ? $cfg['name_tv'] : $cfg['name'],
+        'icon_tv' => $cfg['icon_tv'],
         'pwa_app' => $cfg['pwa_app'] === 'on',
         'pwa_site' => $cfg['pwa_site'] === 'on',
         'pwa_gap' => max(0, min(8760, (int)$cfg['pwa_gap'])),
         'dist_enabled' => dist_enabled(),
+        'comments_enabled' => intval($GLOBALS['cfg_gbookstart'] ?? 1) !== 0,
+        'danmaku_enabled' => ci_dm_enabled(),
         'splash' => [
             'image' => $cfg['splash_image'],
             'link' => $cfg['splash_link'],
@@ -321,6 +383,14 @@ function api_app_public() {
             'gap' => max(0, min(720, (int)$cfg['splash_gap'])),
             'countdown' => $cfg['splash_countdown'] === 'on',
             'closable' => $cfg['splash_close'] === 'on'
+        ],
+        'splash_tv' => [
+            'image' => $cfg['splash_tv_image'],
+            'link' => $cfg['splash_tv_link'],
+            'duration' => max(1, min(30, (int)$cfg['splash_tv_duration'])),
+            'gap' => max(0, min(720, (int)$cfg['splash_tv_gap'])),
+            'countdown' => $cfg['splash_tv_countdown'] === 'on',
+            'closable' => $cfg['splash_tv_close'] === 'on'
         ],
         'ads' => [
             'top' => ['code' => $cfg['ad_top_code']],
@@ -334,41 +404,20 @@ function api_app_public() {
         'about' => [
             'html' => $cfg['about_html']
         ],
+        'about_tv' => [
+            'html' => $cfg['about_tv_html']
+        ],
         'notice' => [
             'html' => $cfg['notice_html'],
             'gap' => max(0, min(8760, (int)$cfg['notice_gap'])),
             'close' => $cfg['notice_close'] !== '' ? $cfg['notice_close'] : '我知道了'
+        ],
+        'notice_tv' => [
+            'html' => $cfg['notice_tv_html'],
+            'gap' => max(0, min(8760, (int)$cfg['notice_tv_gap'])),
+            'close' => $cfg['notice_tv_close'] !== '' ? $cfg['notice_tv_close'] : '我知道了'
         ]
     ];
-}
-
-function api_rate_hit($bucket, $limit, $window = 60) {
-    if ($limit <= 0) {
-        return true;
-    }
-    $key = md5($bucket . '|' . api_client_ip());
-    $now = time();
-    $allowed = true;
-    api_store_mutate(function (&$d) use ($key, $limit, $window, $now, &$allowed) {
-        $rate = [];
-        foreach ($d['rate'] as $k => $v) {
-            if (is_array($v) && isset($v[1]) && intval($v[1]) > $now) {
-                $rate[$k] = $v;
-            }
-        }
-        $cur = isset($rate[$key]) ? $rate[$key] : [0, $now + $window];
-        if (intval($cur[0]) >= $limit) {
-            $allowed = false;
-        } else {
-            $cur[0] = intval($cur[0]) + 1;
-        }
-        $rate[$key] = $cur;
-        if (count($rate) > 2000) {
-            $rate = array_slice($rate, -2000, null, true);
-        }
-        $d['rate'] = $rate;
-    });
-    return $allowed;
 }
 
 function api_is_write_ac($ac) {
@@ -377,8 +426,8 @@ function api_is_write_ac($ac) {
         return isset($_SERVER['REQUEST_METHOD']) && strtoupper((string)$_SERVER['REQUEST_METHOD']) === 'POST';
     }
     if (in_array($ac, [
-        'login', 'register', 'logout', 'ai', 'guestbook', 'comment', 'score', 'errand',
-        'danmakusend', 'danmakureport', 'danmakeprefs', 'playeradevent',
+        'login', 'register', 'logout', 'ai', 'guestbook', 'comment', 'commentreport', 'commentvote', 'score', 'errand',
+        'danmakusend', 'danmakureport', 'danmakeprefs', 'delmydanmaku', 'playeradevent',
         'saveprofile', 'delmessage', 'delmycomment', 'delmyguestbook', 'delmyerror', 'replycomment',
         'buyvip', 'buyvideo', 'unlockplaypassword', 'rechargecard', 'paycreate', 'distbind', 'oauthunbind'
     ], true)) {
@@ -390,34 +439,6 @@ function api_is_write_ac($ac) {
         return in_array($op, ['add', 'del', 'dels'], true);
     }
     return false;
-}
-
-function api_rate_limit($ac) {
-    if ($ac === 'auth') {
-        return api_rate_hit('auth', API_RATE_AUTH);
-    }
-    if ($ac === 'ai') {
-        return api_rate_hit('ai', 10);
-    }
-    if ($ac === 'unlockplaypassword') {
-        return api_rate_hit('playpassword', 12);
-    }
-    if ($ac === 'danmakulist' || $ac === 'danmakusync') {
-        return api_rate_hit('danmaku_read', 300);
-    }
-    if ($ac === 'danmakusend') {
-        return api_rate_hit('danmaku_send', 60);
-    }
-    if ($ac === 'danmakureport') {
-        return api_rate_hit('danmaku_report', 30);
-    }
-    if ($ac === 'playeradevent') {
-        return api_rate_hit('player_ad_event', 120);
-    }
-    if (api_is_write_ac($ac)) {
-        return api_rate_hit('write:' . $ac, API_RATE_WRITE);
-    }
-    return api_rate_hit('list', API_RATE_LIST);
 }
 
 function api_verify_write($ac, $token) {
@@ -432,27 +453,7 @@ function api_verify_write($ac, $token) {
     if (!hash_equals($expect, $sign)) {
         return false;
     }
-    $ok = true;
-    api_store_mutate(function (&$d) use ($nonce, &$ok) {
-        $now = time();
-        $nonces = [];
-        foreach ($d['nonce'] as $k => $t) {
-            if (intval($t) > $now) {
-                $nonces[$k] = intval($t);
-            }
-        }
-        $key = hash('sha256', $nonce);
-        if (isset($nonces[$key])) {
-            $ok = false;
-        } else {
-            $nonces[$key] = $now + API_SIGN_WINDOW;
-        }
-        if (count($nonces) > 2000) {
-            $nonces = array_slice($nonces, -2000, null, true);
-        }
-        $d['nonce'] = $nonces;
-    });
-    return $ok;
+    return sea_state_api_nonce_claim($nonce, API_SIGN_WINDOW);
 }
 
 function api_guard($ac) {
@@ -638,6 +639,7 @@ function api_member_profile($uid) {
     $err = $dsql->GetOne("select count(*) as dd from sea_erradd where author='$uname'");
     $buy = $dsql->GetOne("select count(distinct vid) as dd from sea_buy where uid=$uid");
     $vipbuy = $dsql->GetOne("select count(*) as dd from sea_hyzbuy where uname='$uname'");
+    $danmaku = $dsql->GetOne("select count(*) as dd from sea_danmaku_list where uid=$uid");
     require_once(sea_ROOT . '/include/dist/config.php');
     require_once(sea_ROOT . '/include/sso/config.php');
     $promolink = '';
@@ -669,7 +671,8 @@ function api_member_profile($uid) {
             'guestbook' => is_array($gb) ? intval($gb['dd']) : 0,
             'error' => is_array($err) ? intval($err['dd']) : 0,
             'buy' => is_array($buy) ? intval($buy['dd']) : 0,
-            'vipbuy' => is_array($vipbuy) ? intval($vipbuy['dd']) : 0
+            'vipbuy' => is_array($vipbuy) ? intval($vipbuy['dd']) : 0,
+            'danmaku' => is_array($danmaku) ? intval($danmaku['dd']) : 0
         ),
         'fx_enabled' => function_exists('dist_enabled') && dist_enabled(),
         'sso_enabled' => function_exists('sso_master_enabled') && sso_master_enabled(),
@@ -751,7 +754,12 @@ function api_play_source_groups($playdata) {
                 // 保留 CMS 原始位置，避免后续收费/密码集序号整体偏移；展示层会过滤。
                 continue;
             }
-            $episodes[] = ['index' => intval($originalIndex), 'name' => (string)($fields[0] ?? ''), 'url' => $url];
+            $episodes[] = [
+                'index' => intval($originalIndex),
+                'name' => (string)($fields[0] ?? ''),
+                'url' => $url,
+                'from' => trim((string)($fields[2] ?? ''))
+            ];
         }
         $rawCount = count($rawEpisodes);
         if ($episodes) {
@@ -842,6 +850,157 @@ function api_video_access($video) {
     ];
 }
 
+function api_player_context($vid, $sourceIndex, $episodeIndex) {
+    global $dsql;
+    $vid = intval($vid);
+    $sourceIndex = max(0, intval($sourceIndex));
+    $episodeIndex = intval($episodeIndex);
+    if ($vid <= 0 || $episodeIndex < 0) {
+        json_output(null, 400, '请选择要播放的剧集');
+    }
+
+    $video = $dsql->GetOne("select d.v_id,d.tid,d.v_money,d.v_try,d.v_vip,d.v_psd,p.body as playdata from sea_data d left join sea_playdata p on p.v_id=d.v_id where d.v_id=$vid and d.v_recycled=0");
+    if (!is_array($video)) {
+        json_output(null, 404, '视频不存在');
+    }
+    $groups = api_play_source_groups((string)($video['playdata'] ?? ''));
+    if (!isset($groups[$sourceIndex])) {
+        json_output(null, 404, '播放线路不存在');
+    }
+    $group = $groups[$sourceIndex];
+    $selectedEpisode = null;
+    foreach ($group['episodes'] as $item) {
+        if (intval($item['index']) === $episodeIndex) {
+            $selectedEpisode = $item;
+            break;
+        }
+    }
+    if (!$selectedEpisode) {
+        json_output(null, 404, '当前线路剧集不存在或没有可播放地址');
+    }
+
+    $access = api_video_access($video);
+    $episodeAccess = null;
+    foreach ($access['sources'] as $sourceAccess) {
+        if (intval($sourceAccess['index']) !== $sourceIndex) {
+            continue;
+        }
+        foreach ($sourceAccess['episodes'] as $item) {
+            if (intval($item['index']) === $episodeIndex) {
+                $episodeAccess = $item;
+                break 2;
+            }
+        }
+    }
+    if (!is_array($episodeAccess)) {
+        json_output(null, 404, '当前剧集观看权限不存在');
+    }
+
+    $base = [
+        'vid' => $vid,
+        'source' => $sourceIndex,
+        'episode' => $episodeIndex,
+        'episode_name' => (string)$selectedEpisode['name'],
+        'original_from' => (string)($selectedEpisode['from'] ?? ''),
+        'resume_supported' => false,
+        'trial_control_supported' => false
+    ];
+
+    $resolved = player_rules_resolve(
+        (string)($selectedEpisode['from'] ?? ''),
+        (string)$selectedEpisode['url']
+    );
+    // 所有播放来源都执行播放密码与单集收费拦截；
+    // 试看与自动连播仅最终使用海洋 ARTPlayer(dm) 时支持。
+    $accessControl = true;
+    $isArtPlayer = $resolved['selected_from'] === 'dm';
+    $trySeconds = $isArtPlayer ? max(0, intval($access['try_seconds'] ?? 0)) : 0;
+
+    if (!empty($episodeAccess['password_required']) && empty($access['password_unlocked'])) {
+        return array_merge($base, [
+            'mode' => 'blocked',
+            'blocked' => 'password',
+            'reason' => 'password_required',
+            'selected_from' => $resolved['selected_from'],
+            'access_control' => true,
+            'effective_access' => ['accessible' => false, 'password_required' => true, 'chargeable' => false]
+        ]);
+    }
+
+    $chargeLocked = $accessControl
+        && !empty($episodeAccess['chargeable'])
+        && empty($episodeAccess['accessible'])
+        && $trySeconds <= 0;
+    if ($chargeLocked) {
+        return array_merge($base, [
+            'mode' => 'blocked',
+            'blocked' => 'purchase',
+            'reason' => 'purchase_required',
+            'selected_from' => $resolved['selected_from'],
+            'access_control' => true,
+            'effective_access' => ['accessible' => false, 'password_required' => false, 'chargeable' => true]
+        ]);
+    }
+
+    $trialAllowed = $isArtPlayer
+        && !empty($episodeAccess['chargeable'])
+        && empty($episodeAccess['accessible'])
+        && $trySeconds > 0;
+    $result = array_merge($base, [
+        'selected_from' => $resolved['selected_from'],
+        'mode' => $resolved['mode'],
+        'reason' => $resolved['reason'],
+        'template' => $resolved['template'],
+        'access_control' => $accessControl,
+        'effective_access' => [
+            'accessible' => $accessControl ? !empty($episodeAccess['accessible']) : true,
+            'password_required' => $accessControl ? !empty($episodeAccess['password_required']) : false,
+            'chargeable' => $accessControl ? !empty($episodeAccess['chargeable']) : false,
+            'trial_only' => $trialAllowed
+        ],
+        'trial_allowed' => $trialAllowed,
+        'web_trial_uncontrolled' => false,
+        'resume_supported' => $resolved['mode'] === 'native',
+        'trial_control_supported' => $trialAllowed && $resolved['mode'] === 'native'
+    ]);
+
+    if ($resolved['mode'] === 'web') {
+        // 票据保存在 Session 中，匿名访问时按需启动会话
+        if (session_status() !== PHP_SESSION_ACTIVE && function_exists('sea_front_session_start')) {
+            sea_front_session_start();
+        }
+        $ticket = player_rules_create_ticket([
+            'vid' => $vid,
+            'vfrom' => $sourceIndex,
+            'vpart' => $episodeIndex,
+            'now' => (string)$selectedEpisode['url'],
+            'pn' => $resolved['selected_from'],
+            'template' => $resolved['template'],
+            'interfaces' => player_rules_load()['interfaces']
+        ]);
+        if ($ticket === '') {
+            json_output(null, 503, '播放上下文创建失败，请稍后重试');
+        }
+        $result['host_url'] = player_rules_site_base_path() . '/app/player/host.php?ticket=' . rawurlencode($ticket);
+        $result['parse_interfaces'] = player_rules_public_interfaces($resolved['parser_slots']);
+    } elseif ($resolved['mode'] === 'external_info' || $resolved['mode'] === 'cloud_info') {
+        $rawUrl = (string)$selectedEpisode['url'];
+        $link = $rawUrl;
+        $password = '';
+        if ($resolved['mode'] === 'cloud_info') {
+            $parts = explode(',', $rawUrl, 2);
+            $link = trim($parts[0]);
+            $password = trim((string)($parts[1] ?? ''));
+        }
+        $result['link'] = $link;
+        $result['password'] = $password;
+        $scheme = strtolower((string)(parse_url($link, PHP_URL_SCHEME) ?? ''));
+        $result['link_valid'] = in_array($scheme, ['http', 'https'], true);
+    }
+
+    return $result;
+}
+
 function api_named_lock($name, $timeout = 5) {
     global $dsql;
     $lockName = 'seacms_' . substr(hash('sha256', $name), 0, 40);
@@ -896,15 +1055,12 @@ if (!API_ENABLED) {
     ], 503, API_DISABLED_MSG);
 }
 
-// 频率限制 + 授权校验
-if (!api_rate_limit($ac)) {
-    json_output(null, 429, '请求过于频繁，请稍后再试');
-}
+// 授权校验
 api_guard($ac);
 
-// APP 总开关：关闭后除握手与配置读取外，其余接口停止提供数据
+// APP 开关：手机端与 TV 端都关闭后，除握手与配置读取外其余接口停止提供数据
 $__appCfg = api_app_config();
-if ($__appCfg['open'] !== 'on' && $ac !== 'auth' && $ac !== 'appconfig') {
+if ($__appCfg['open'] !== 'on' && $__appCfg['open_tv'] !== 'on' && $ac !== 'auth' && $ac !== 'appconfig') {
     json_output(['app_status' => 'disabled'], 403, 'APP 功能已关闭');
 }
 
@@ -926,7 +1082,7 @@ function get_site_config() {
     $total_video = $dsql->GetOne("SELECT COUNT(*) as count FROM sea_data WHERE v_recycled=0");
     $total_news = $dsql->GetOne("SELECT COUNT(*) as count FROM sea_news WHERE n_recycled=0");
     $total_member = $dsql->GetOne("SELECT COUNT(*) as count FROM sea_member");
-    $total_comment = $dsql->GetOne("SELECT COUNT(*) as count FROM sea_comment WHERE ischeck=1");
+    $total_comment = $dsql->GetOne("SELECT COUNT(*) as count FROM sea_comment WHERE ischeck=1 AND report_hidden=0");
     
     $config['total_video'] = $total_video['count'];
     $config['total_news'] = $total_news['count'];
@@ -974,12 +1130,30 @@ function get_video_types() {
 function get_news_types() {
     global $dsql;
     static $rows = null;
+    $newsListChannelAllowed = function_exists('meili_cache_channel_allowed') ? meili_cache_channel_allowed('news_list') : true;
+    $cacheEnabled = $newsListChannelAllowed && function_exists('redis_opt_active') && redis_opt_active('list_cache_enabled') && function_exists('redis_opt_cache_get');
+    $cacheKey = '';
     if ($rows === null) {
         $rows = [];
-        $dsql->SetQuery("SELECT tid,tname,upid,torder FROM sea_type WHERE tptype=1 AND ishidden=0 ORDER BY torder ASC");
-        $dsql->Execute('all_news_types');
-        while($row = $dsql->GetArray('all_news_types')) {
-            $rows[] = $row;
+        if ($cacheEnabled) {
+            $ver = function_exists('redis_opt_version') ? redis_opt_version('news') : '1';
+            $cacheKey = 'news:types:v' . $ver;
+            $cached = redis_opt_cache_get($cacheKey, $found);
+            if ($found && is_array($cached)) {
+                $rows = $cached;
+            }
+        }
+        if (!$rows) {
+            $rows = [];
+            $dsql->SetQuery("SELECT tid,tname,upid,torder FROM sea_type WHERE tptype=1 AND ishidden=0 ORDER BY torder ASC");
+            $dsql->Execute('all_news_types');
+            while($row = $dsql->GetArray('all_news_types')) {
+                $rows[] = $row;
+            }
+            if ($cacheEnabled && $cacheKey !== '' && $rows) {
+                $ttl = function_exists('meili_news_cache_ttl') ? meili_news_cache_ttl() : 60;
+                redis_opt_cache_set($cacheKey, $rows, $ttl);
+            }
         }
     }
     return build_type_tree($rows, 0);
@@ -1051,14 +1225,102 @@ function get_video_list($params = []) {
         'timeasc' => 'v_addtime ASC',
         'hit' => 'v_hit DESC',
         'hitasc' => 'v_hit ASC',
-        'score' => '(v_score / IF(v_scorenum > 0, v_scorenum, 1)) DESC',
+        'score' => 'CASE WHEN v_scorenum > 0 AND NOT (v_scorenum = 1 AND v_score = 0) THEN v_score / v_scorenum ELSE 0 END DESC',
         'id' => 'v_id DESC',
         'idasc' => 'v_id ASC',
         'commend' => 'v_commend DESC',
         'random' => 'RAND()'
     ];
     $order_str = isset($order_map[$order]) ? $order_map[$order] : $order_map['time'];
-    
+
+    $meiliStart = microtime(true);
+    $meiliAttempt = null;
+    $meiliKeyword = '';
+    $meiliFilterSummary = '';
+    $meiliEligible = ($order !== 'random') && ($year === '' || preg_match('/^[0-9]+$/', (string)$year));
+    if ($meiliEligible) {
+        {
+            $meiliFilters = ['recycled' => 0];
+            if ($type > 0) {
+                $meiliFilters['type_ids'] = $type;
+            }
+            if ($state >= 0) {
+                $meiliFilters['is_finished'] = $state > 0 ? 1 : 0;
+            }
+            if ($area !== '') {
+                $meiliFilters['area'] = stripslashes($area);
+            }
+            if ($year !== '') {
+                $meiliFilters['year'] = intval($year);
+            }
+            if ($letter !== '') {
+                $meiliFilters['letter'] = stripslashes($letter);
+            }
+            if ($lang !== '') {
+                $meiliFilters['lang'] = stripslashes($lang);
+            }
+            if ($jq !== '') {
+                $meiliFilters['jq'] = stripslashes($jq);
+            }
+            if ($commend >= 0) {
+                $meiliFilters['commend'] = $commend;
+            }
+            if ($free === 1) {
+                $meiliFilters['is_paid'] = 0;
+            }
+            $meiliKeyword = $keyword !== '' ? stripslashes($keyword) : '';
+            $meiliFilterList = meili_build_video_filters($meiliFilters);
+            $meiliFilterSummary = implode(' AND ', $meiliFilterList);
+            $meiliOrder = $order === 'score' ? 'score_avg' : $order;
+            if (!in_array($meiliOrder, ['time', 'timeasc', 'hit', 'hitasc', 'id', 'idasc', 'commend', 'score_avg'], true)) {
+                $meiliOrder = 'time';
+            }
+            $meiliSelect = 'v_id,tid,v_name,v_nickname,v_actor,v_director,v_pic,v_spic,v_state,v_hit,v_digg,v_tread,v_score,v_scorenum,v_commend,v_addtime,v_publishyear,v_publisharea,v_lang,v_note,v_letter,v_money';
+            $meiliRes = meili_video_search_rows('mobile', $meiliKeyword, $meiliFilterList, $meiliOrder, $page, $pagesize, $meiliSelect, true, ['filter_summary' => $meiliFilterSummary]);
+            if ($meiliRes['ok']) {
+                $list = [];
+                foreach ($meiliRes['rows'] as $row) {
+                    $scoreNum = sea_score_effective_num($row['v_score'], $row['v_scorenum']);
+                    $list[] = [
+                        'id' => $row['v_id'],
+                        'type_id' => $row['tid'],
+                        'name' => $row['v_name'],
+                        'nickname' => $row['v_nickname'],
+                        'actor' => $row['v_actor'],
+                        'director' => $row['v_director'],
+                        'pic' => $row['v_pic'],
+                        'spic' => $row['v_spic'],
+                        'state' => $row['v_state'],
+                        'hit' => $row['v_hit'],
+                        'digg' => $row['v_digg'],
+                        'tread' => $row['v_tread'],
+                        'score' => $scoreNum > 0 ? round($row['v_score'] / $scoreNum, 1) : 0,
+                        'scorenum' => $scoreNum,
+                        'commend' => $row['v_commend'],
+                        'addtime' => $row['v_addtime'],
+                        'year' => $row['v_publishyear'],
+                        'area' => $row['v_publisharea'],
+                        'lang' => $row['v_lang'],
+                        'note' => $row['v_note'],
+                        'letter' => $row['v_letter'],
+                        'money' => $row['v_money']
+                    ];
+                }
+                $total = intval($meiliRes['total']);
+                return [
+                    'list' => $list,
+                    'total' => $total,
+                    'page' => $page,
+                    'pagesize' => $pagesize,
+                    'totalpage' => ceil($total / $pagesize)
+                ];
+            }
+            if (!empty($meiliRes['attempted'])) {
+                $meiliAttempt = $meiliRes;
+            }
+        }
+    }
+
     // 获取总数
     $count_sql = "SELECT COUNT(*) as total FROM sea_data WHERE $where_str";
     $count = $dsql->GetOne($count_sql);
@@ -1070,6 +1332,7 @@ function get_video_list($params = []) {
     $dsql->SetQuery($sql);
     $dsql->Execute('videos');
     while($row = $dsql->GetArray('videos')) {
+        $scoreNum = sea_score_effective_num($row['v_score'], $row['v_scorenum']);
         $video = [
             'id' => $row['v_id'],
             'type_id' => $row['tid'],
@@ -1083,8 +1346,8 @@ function get_video_list($params = []) {
             'hit' => $row['v_hit'],
             'digg' => $row['v_digg'],
             'tread' => $row['v_tread'],
-            'score' => $row['v_scorenum'] > 0 ? round($row['v_score'] / $row['v_scorenum'], 1) : 0,
-            'scorenum' => $row['v_scorenum'],
+            'score' => $scoreNum > 0 ? round($row['v_score'] / $scoreNum, 1) : 0,
+            'scorenum' => $scoreNum,
             'commend' => $row['v_commend'],
             'addtime' => $row['v_addtime'],
             'year' => $row['v_publishyear'],
@@ -1095,6 +1358,9 @@ function get_video_list($params = []) {
             'money' => $row['v_money']
         ];
         $list[] = $video;
+    }
+    if (is_array($meiliAttempt)) {
+        meili_record_fallback('mobile', $meiliKeyword, $meiliFilterSummary, $meiliAttempt, $total, $meiliStart);
     }
     
     return [
@@ -1133,21 +1399,22 @@ function get_video_detail($id) {
     // 分类名称
     $type = $dsql->GetOne("SELECT tname FROM sea_type WHERE tid='{$video['tid']}'");
     $typename = $type ? $type['tname'] : '';
+    $scoreNum = sea_score_effective_num($video['v_score'], $video['v_scorenum']);
     
     return [
         'v_id' => intval($video['v_id']),
         'v_name' => $video['v_name'],
         'v_pic' => $video['v_pic'],
         'v_note' => $video['v_note'],
-        'v_score' => intval($video['v_scorenum']) > 0 ? round($video['v_score'] / $video['v_scorenum'], 1) : 0,
-        'v_scorenum' => intval($video['v_scorenum']),
+        'v_score' => $scoreNum > 0 ? round($video['v_score'] / $scoreNum, 1) : 0,
+        'v_scorenum' => $scoreNum,
         'v_hit' => $video['v_hit'],
         'v_publishyear' => $video['v_publishyear'],
         'v_publisharea' => $video['v_publisharea'],
         'v_lang' => $video['v_lang'],
         'v_actor' => $video['v_actor'],
         'v_director' => $video['v_director'],
-        'v_content' => $video['v_content'],
+        'v_content' => $video['body'],
         'v_playdata' => $video['v_playdata'],
         'v_money' => intval($video['v_money']),
         'v_try' => intval($video['v_try']),
@@ -1167,7 +1434,7 @@ function get_video_detail($id) {
 function get_news_list($params = []) {
     global $dsql;
     $page = isset($params['page']) ? max(1, intval($params['page'])) : 1;
-    $pagesize = isset($params['pagesize']) ? max(1, intval($params['pagesize'])) : 20;
+    $pagesize = isset($params['pagesize']) ? max(1, min(50, intval($params['pagesize']))) : 20;
     $type = isset($params['type']) ? intval($params['type']) : 0;
     $keyword = isset($params['keyword']) ? api_keyword(trim($params['keyword'])) : '';
     
@@ -1183,16 +1450,47 @@ function get_news_list($params = []) {
     
     $where_str = implode(' AND ', $where);
     
-    // 获取总数
-    $count = $dsql->GetOne("SELECT COUNT(*) as total FROM sea_news WHERE $where_str");
-    $total = $count['total'];
-    
-    // 获取数据
+    $total = null;
+    $rows = [];
+    $meiliOk = false;
+    if (function_exists('meili_news_search_ids')) {
+        $mCfg = meili_config_read();
+        $mFilters = array('recycled' => 0);
+        if ($type > 0) {
+            $mFilters['type_ids'] = array($type);
+        }
+        $mFilterList = meili_build_news_filters($mFilters);
+        $mRes = meili_news_search_ids($mCfg, $keyword, $mFilterList, 'time', $page, $pagesize, array('channel' => 'news_list', 'cache_channel' => 'news_list', 'filter_summary' => 'api_news_list', 'attributes_to_search_on' => array('n_title', 'n_keyword')));
+        if ($mRes['ok']) {
+            $total = intval($mRes['total']);
+            $meiliOk = true;
+            $ids = array_values(array_filter(array_map('intval', $mRes['ids'])));
+            if ($ids) {
+                $idList = implode(',', $ids);
+                $select = "SELECT n_id,tid,n_title,n_pic,n_author,n_hit,n_digg,n_tread,n_addtime,n_outline,n_note FROM sea_news WHERE n_id IN ($idList) ORDER BY FIELD(n_id,$idList)";
+                $dsql->SetQuery($select);
+                $dsql->Execute('news_meili');
+                while($row = $dsql->GetArray('news_meili')) {
+                    $rows[] = $row;
+                }
+            }
+        }
+    }
+    if (!$meiliOk) {
+        // 获取总数
+        $count = $dsql->GetOne("SELECT COUNT(*) as total FROM sea_news WHERE $where_str");
+        $total = $count['total'];
+        
+        // 获取数据
+        $sql = "SELECT n_id,tid,n_title,n_pic,n_author,n_hit,n_digg,n_tread,n_addtime,n_outline,n_note FROM sea_news WHERE $where_str ORDER BY n_addtime DESC LIMIT $offset,$pagesize";
+        $dsql->SetQuery($sql);
+        $dsql->Execute('news');
+        while($row = $dsql->GetArray('news')) {
+            $rows[] = $row;
+        }
+    }
     $list = [];
-    $sql = "SELECT n_id,tid,n_title,n_pic,n_author,n_hit,n_digg,n_tread,n_addtime,n_outline,n_note FROM sea_news WHERE $where_str ORDER BY n_addtime DESC LIMIT $offset,$pagesize";
-    $dsql->SetQuery($sql);
-    $dsql->Execute('news');
-    while($row = $dsql->GetArray('news')) {
+    foreach ($rows as $row) {
         $news = [
             'id' => $row['n_id'],
             'type_id' => $row['tid'],
@@ -1222,7 +1520,10 @@ function get_news_list($params = []) {
 function get_news_detail($id) {
     global $dsql;
     $id = intval($id);
-    $news = $dsql->GetOne("SELECT * FROM sea_news WHERE n_id='$id'");
+    $news = function_exists('meili_news_detail_row') ? meili_news_detail_row($id) : null;
+    if (!$news) {
+        $news = $dsql->GetOne("SELECT * FROM sea_news WHERE n_id='$id'");
+    }
     if (!$news) {
         return null;
     }
@@ -1236,13 +1537,14 @@ function get_news_detail($id) {
 function get_comment_list($params = []) {
     global $dsql;
     $page = isset($params['page']) ? max(1, intval($params['page'])) : 1;
-    $pagesize = isset($params['pagesize']) ? max(1, intval($params['pagesize'])) : 20;
+    $pagesize = isset($params['pagesize']) ? max(1, min(50, intval($params['pagesize']))) : 20;
     $vid = isset($params['vid']) ? intval($params['vid']) : 0;
     $typeid = isset($params['typeid']) ? intval($params['typeid']) : 0;
     
     $offset = ($page - 1) * $pagesize;
-    $where = ['ischeck=1'];
+    $where = ['ischeck=1', 'report_hidden=0'];
     
+    $where[] = 'm_type=0';
     if ($vid > 0) {
         $where[] = "v_id='$vid'";
     }
@@ -1256,11 +1558,77 @@ function get_comment_list($params = []) {
     $total = $count['total'];
     
     $list = [];
-    $sql = "SELECT * FROM sea_comment WHERE $where_str ORDER BY dtime DESC LIMIT $offset,$pagesize";
+    $commentIds = [];
+    $sql = "SELECT id,uid,v_id,typeid,username,dtime,reply,msg,agree,anti,pic,vote,report_count FROM sea_comment WHERE $where_str ORDER BY dtime DESC LIMIT $offset,$pagesize";
     $dsql->SetQuery($sql);
     $dsql->Execute('comments');
     while($row = $dsql->GetArray('comments')) {
+        $commentIds[] = intval($row['id']);
         $list[] = $row;
+    }
+    $voteStatuses = ci_comment_vote_statuses($commentIds, ci_comment_voter_key(api_current_uid()));
+    $memberIds = [];
+    $memberNames = [];
+    $replyParentIds = [];
+    foreach ($list as $row) {
+        $uid = intval($row['uid']);
+        if ($uid > 0) {
+            $memberIds[$uid] = $uid;
+        }
+        $username = trim((string)$row['username']);
+        if ($username !== '') {
+            $memberNames[$username] = $username;
+        }
+        $replyParentId = intval($row['reply'] ?? 0);
+        if ($replyParentId > 0) {
+            $replyParentIds[$replyParentId] = $replyParentId;
+        }
+    }
+    // 查询被回复评论的作者，供各端在回复内容前展示 @用户名
+    $replyNames = [];
+    if ($replyParentIds) {
+        $dsql->SetQuery("SELECT id,username FROM sea_comment WHERE id IN (" . implode(',', array_values($replyParentIds)) . ")");
+        $dsql->Execute('comment_reply_parents');
+        while ($parent = $dsql->GetArray('comment_reply_parents')) {
+            $replyNames[intval($parent['id'])] = trim((string)$parent['username']);
+        }
+    }
+    $avatarsById = [];
+    $avatarsByName = [];
+    if ($memberIds || $memberNames) {
+        $memberWhere = [];
+        if ($memberIds) {
+            $memberWhere[] = 'id IN (' . implode(',', array_values($memberIds)) . ')';
+        }
+        if ($memberNames) {
+            $escapedNames = array_map('api_escape', array_values($memberNames));
+            $memberWhere[] = "username IN ('" . implode("','", $escapedNames) . "')";
+        }
+        $memberQuery = "SELECT id,username,pic FROM sea_member WHERE " . implode(' OR ', $memberWhere);
+        $dsql->SetQuery($memberQuery);
+        $dsql->Execute('comment_member_avatars');
+        while ($member = $dsql->GetArray('comment_member_avatars')) {
+            $avatar = trim((string)($member['pic'] ?? ''));
+            if ($avatar === '') {
+                continue;
+            }
+            $avatarsById[intval($member['id'])] = $avatar;
+            $avatarsByName[(string)$member['username']] = $avatar;
+        }
+    }
+    foreach ($list as $index => $row) {
+        $cid = intval($row['id']);
+        $uid = intval($row['uid']);
+        $username = (string)$row['username'];
+        $replyParentId = intval($row['reply'] ?? 0);
+        $list[$index]['reply'] = $replyParentId;
+        $list[$index]['reply_username'] = $replyParentId > 0 && array_key_exists($replyParentId, $replyNames)
+            ? ($replyNames[$replyParentId] !== '' ? $replyNames[$replyParentId] : '匿名用户')
+            : '';
+        $list[$index]['agree'] = max(0, intval($row['agree']));
+        $list[$index]['anti'] = max(0, intval($row['anti']));
+        $list[$index]['myvote'] = intval($voteStatuses[$cid] ?? 0);
+        $list[$index]['avatar'] = $avatarsById[$uid] ?? $avatarsByName[$username] ?? '';
     }
     
     return [
@@ -1276,7 +1644,7 @@ function get_comment_list($params = []) {
 function get_guestbook_list($params = []) {
     global $dsql;
     $page = isset($params['page']) ? max(1, intval($params['page'])) : 1;
-    $pagesize = isset($params['pagesize']) ? max(1, intval($params['pagesize'])) : 20;
+    $pagesize = isset($params['pagesize']) ? max(1, min(50, intval($params['pagesize']))) : 20;
     
     $offset = ($page - 1) * $pagesize;
     
@@ -1284,11 +1652,19 @@ function get_guestbook_list($params = []) {
     $total = $count['total'];
     
     $list = [];
-    $sql = "SELECT * FROM sea_guestbook WHERE ischeck=1 ORDER BY dtime DESC LIMIT $offset,$pagesize";
+    // 仅返回公开字段，剔除 ip、uid、mid 等内部信息
+    $sql = "SELECT id,title,uname,msg,posttime,dtime FROM sea_guestbook WHERE ischeck=1 ORDER BY dtime DESC LIMIT $offset,$pagesize";
     $dsql->SetQuery($sql);
     $dsql->Execute('guestbook');
     while($row = $dsql->GetArray('guestbook')) {
-        $list[] = $row;
+        $list[] = [
+            'id' => intval($row['id']),
+            'title' => (string)$row['title'],
+            'uname' => (string)$row['uname'],
+            'msg' => (string)$row['msg'],
+            'posttime' => intval($row['posttime']),
+            'dtime' => intval($row['dtime'])
+        ];
     }
     
     return [
@@ -1305,7 +1681,7 @@ function get_favorite_list($uid, $params = []) {
     global $dsql;
     $uid = intval($uid);
     $page = isset($params['page']) ? max(1, intval($params['page'])) : 1;
-    $pagesize = isset($params['pagesize']) ? max(1, intval($params['pagesize'])) : 20;
+    $pagesize = isset($params['pagesize']) ? max(1, min(50, intval($params['pagesize']))) : 20;
     
     $offset = ($page - 1) * $pagesize;
     
@@ -1329,23 +1705,32 @@ function get_favorite_list($uid, $params = []) {
     ];
 }
 
-// 获取会员信息
+// 获取会员信息（仅公开字段，敏感信息不返回）
 function get_member_info($uid) {
     global $dsql;
     $uid = intval($uid);
-    $member = $dsql->GetOne("SELECT * FROM sea_member WHERE id='$uid'");
-    if ($member) {
-        unset($member['password']);
-        return $member;
+    $member = $dsql->GetOne("SELECT id,username,gid,points,pic,vipendtime,regtime FROM sea_member WHERE id='$uid'");
+    if (!is_array($member)) {
+        return null;
     }
-    return null;
+    $group = $dsql->GetOne("SELECT gname FROM sea_member_group WHERE gid=" . intval($member['gid']));
+    return [
+        'id' => intval($member['id']),
+        'username' => (string)$member['username'],
+        'gid' => intval($member['gid']),
+        'group_name' => is_array($group) ? (string)$group['gname'] : '注册用户',
+        'points' => intval($member['points']),
+        'pic' => (string)$member['pic'],
+        'vipendtime' => intval($member['vipendtime']),
+        'regtime' => intval($member['regtime'])
+    ];
 }
 
 // 获取专题列表
 function get_topic_list($params = []) {
     global $dsql;
     $page = isset($params['page']) ? max(1, intval($params['page'])) : 1;
-    $pagesize = isset($params['pagesize']) ? max(1, intval($params['pagesize'])) : 20;
+    $pagesize = isset($params['pagesize']) ? max(1, min(50, intval($params['pagesize']))) : 20;
     
     $offset = ($page - 1) * $pagesize;
     
@@ -1398,6 +1783,7 @@ function get_topic_detail($id) {
         $dsql->Execute('topic_videos');
         $rows = [];
         while ($row = $dsql->GetArray('topic_videos')) {
+            $scoreNum = sea_score_effective_num($row['v_score'], $row['v_scorenum']);
             $rows[intval($row['v_id'])] = [
                 'id' => $row['v_id'],
                 'type_id' => $row['tid'],
@@ -1406,8 +1792,8 @@ function get_topic_detail($id) {
                 'spic' => $row['v_spic'],
                 'state' => $row['v_state'],
                 'hit' => $row['v_hit'],
-                'score' => $row['v_scorenum'] > 0 ? round($row['v_score'] / $row['v_scorenum'], 1) : 0,
-                'scorenum' => $row['v_scorenum'],
+                'score' => $scoreNum > 0 ? round($row['v_score'] / $scoreNum, 1) : 0,
+                'scorenum' => $scoreNum,
                 'commend' => $row['v_commend'],
                 'addtime' => $row['v_addtime'],
                 'year' => $row['v_publishyear'],
@@ -1499,12 +1885,13 @@ function ai_search_answer($message, $history = []) {
             'director' => $row['v_director'],
             'actor' => $row['v_actor']
         ];
+        $scoreNum = sea_score_effective_num($row['v_score'], $row['v_scorenum']);
         $cards[$id] = [
             'id' => $id,
             'name' => $row['v_name'],
             'pic' => $row['v_pic'],
             'note' => $row['v_note'],
-            'score' => $row['v_scorenum'] > 0 ? round($row['v_score'] / $row['v_scorenum'], 1) : 0,
+            'score' => $scoreNum > 0 ? round($row['v_score'] / $scoreNum, 1) : 0,
             'year' => $row['v_publishyear'],
             'area' => $row['v_publisharea']
         ];
@@ -1573,19 +1960,32 @@ function add_guestbook($uid, $message) {
     ];
 }
 
-// 发表评论（需登录，审核后展示）
+// 发表评论（按后台评论开关控制游客/登录/关闭）
 function add_comment($uid, $vid, $message) {
     global $dsql;
 
-    $member = api_member_brief($uid);
-    if (!$member) {
+    $uid = intval($uid);
+    $gate = ci_comment_can_publish($uid);
+    if (empty($gate['ok'])) {
+        return ['ok' => false, 'code' => intval($gate['code']), 'reason' => $gate['reason'], 'error' => $gate['msg']];
+    }
+
+    $member = $uid > 0 ? api_member_brief($uid) : null;
+    if ($uid > 0 && !$member) {
         return ['ok' => false, 'error' => '请先登录'];
     }
+    $username = $member ? (string)$member['username'] : '';
+    $avatar = $member ? (string)($member['pic'] ?? '') : '';
 
     $vid = intval($vid);
     $video = $dsql->GetOne("SELECT tid FROM sea_data WHERE v_id='$vid' AND v_recycled=0");
     if (!is_array($video)) {
         return ['ok' => false, 'error' => '影片不存在'];
+    }
+
+    $muteCheck = ci_assert_can_publish($uid);
+    if (empty($muteCheck['ok'])) {
+        return ['ok' => false, 'error' => $muteCheck['msg'], 'reason' => 'muted', 'until' => intval($muteCheck['until'] ?? 0)];
     }
 
     $message = trim(strip_tags((string) $message));
@@ -1596,34 +1996,61 @@ function add_comment($uid, $vid, $message) {
     if (mb_strlen($message, 'UTF-8') > 500) {
         $message = mb_substr($message, 0, 500, 'UTF-8');
     }
+    if (ci_banned_hit($message) !== false) {
+        return ['ok' => false, 'error' => '评论包含禁止发布的内容'];
+    }
+    if (is_file(sea_INC . '/ai.php')) {
+        require_once sea_INC . '/ai.php';
+        if (!ai_input_censor_guard($message, 'comment', '', '')) {
+            return ['ok' => false, 'error' => '检测到不合规内容', 'reason' => 'ai_rejected'];
+        }
+    }
+    $message = ci_filter_words($message);
 
-    $uname = api_escape($member['username']);
+    $uname = api_escape($username);
     $msg = api_escape($message);
     $ip = api_escape(api_client_ip());
     $typeid = intval($video['tid']);
     $now = time();
-    // 是否审核由后台「评论审核」配置决定
-    $needCheck = isset($GLOBALS['cfg_gbcheck']) && intval($GLOBALS['cfg_gbcheck']) === 1;
-    $ischeck = $needCheck ? 0 : 1;
+    // 已取消评论审核：评论直接发布，后台「会员交互」可设置发布后默认隐藏
+    $needCheck = false;
+    $ischeck = 1;
+    $publishHidden = ci_config('comment_publish_hidden', 0) ? 1 : 0;
+    $hiddenReason = api_escape($publishHidden ? '评论发布后默认隐藏' : '');
 
-    $sql = "INSERT INTO sea_comment(uid,v_id,typeid,username,ip,ischeck,dtime,msg)
-            VALUES('" . intval($uid) . "','$vid','$typeid','$uname','$ip','$ischeck','$now','$msg')";
+    $sql = "INSERT INTO sea_comment(uid,v_id,typeid,username,ip,ischeck,report_hidden,hidden_reason,dtime,msg)
+            VALUES('" . intval($uid) . "','$vid','$typeid','$uname','$ip','$ischeck','$publishHidden','$hiddenReason','$now','$msg')";
     if (!$dsql->ExecuteNoneQuery($sql)) {
         return ['ok' => false, 'error' => '评论提交失败'];
     }
+    $newCommentId = intval($dsql->GetLastID());
+    if ($newCommentId > 0) {
+        meili_sync_comment($newCommentId, 'upsert');
+    }
+    ci_delete_comment_cache(0, $vid);
 
-    return [
+    $response = [
         'ok' => true,
         'needcheck' => $needCheck,
-        'msg' => $needCheck ? '评论已提交，审核通过后展示' : '评论已发布',
-        'comment' => [
-            'id' => intval($dsql->GetLastID()),
-            'username' => $member['username'],
+        'hidden' => (bool)$publishHidden,
+        'msg' => '评论已发布'
+    ];
+    // 发布后默认隐藏时不回传评论对象，避免客户端本地乐观展示未公开内容
+    if (!$publishHidden) {
+        $response['comment'] = [
+            'id' => $newCommentId,
+            'uid' => intval($uid),
+            'username' => $username,
+            'avatar' => $avatar,
             'msg' => $message,
             'dtime' => $now,
-            'agree' => 0
-        ]
-    ];
+            'agree' => 0,
+            'anti' => 0,
+            'myvote' => 0,
+            'report_count' => 0
+        ];
+    }
+    return $response;
 }
 
 // 影片评分（1-10 分，同一会话每部影片仅可评分一次）
@@ -1641,24 +2068,25 @@ function add_score($vid, $score) {
         return ['ok' => false, 'error' => '影片不存在'];
     }
 
-    $flag = 'sea_scored_' . $vid;
-    if (!empty($_SESSION[$flag])) {
+    $uid = api_current_uid();
+    $actor = $uid > 0 ? ('u:' . $uid) : ('ip:' . api_client_ip());
+    if (!sea_state_score_claim('video_score', $vid, $actor, 86400)) {
         return ['ok' => false, 'error' => '您已评分过该影片'];
     }
 
-    $sql = "UPDATE sea_data SET v_score=v_score+$score, v_scorenum=v_scorenum+1 WHERE v_id='$vid'";
+    $sql = "UPDATE sea_data SET v_scorenum=CASE WHEN v_scorenum=1 AND v_score=0 THEN 1 WHEN v_scorenum=0 THEN 1 ELSE v_scorenum+1 END, v_score=v_score+$score WHERE v_id='$vid'";
     if (!$dsql->ExecuteNoneQuery($sql)) {
         return ['ok' => false, 'error' => '评分失败，请稍后重试'];
     }
-    $_SESSION[$flag] = 1;
 
     $row = $dsql->GetOne("SELECT v_score,v_scorenum FROM sea_data WHERE v_id='$vid'");
-    $num = $row ? intval($row['v_scorenum']) : 0;
+    $sum = $row ? floatval($row['v_score']) : 0;
+    $num = $row ? sea_score_effective_num($sum, $row['v_scorenum']) : 0;
 
     return [
         'ok' => true,
         'msg' => '评分成功，感谢参与',
-        'score' => $num > 0 ? round(intval($row['v_score']) / $num, 1) : 0,
+        'score' => $num > 0 ? round($sum / $num, 1) : 0,
         'scorenum' => $num
     ];
 }
@@ -1708,8 +2136,9 @@ function get_link_list($type = '') {
     global $dsql;
     $list = [];
     $where = 'ischeck=1';
-    if ($type) {
-        $where .= " AND logo='$type'";
+    if ($type !== '') {
+        $typeEsc = $dsql->realescape($type);
+        $where .= " AND logo='$typeEsc'";
     }
     $sql = "SELECT * FROM sea_flink WHERE $where ORDER BY sortrank ASC";
     $dsql->SetQuery($sql);
@@ -1801,10 +2230,9 @@ function api_check_captcha($validate) {
 }
 
 // ==================== 弹幕与播放器广告 ====================
-if (in_array($ac, ['danmakuconfig','danmakulist','danmakusync','danmakusend','danmakureport','danmakemine','danmakeprefs','playerads','playeradevent'], true)) {
+if (in_array($ac, ['danmakuconfig','danmakulist','danmakusync','danmakusend','danmakureport','danmakemine','delmydanmaku','danmakeprefs','playerads','playeradevent'], true)) {
     require_once sea_INC . '/danmaku.php';
     require_once sea_INC . '/player_ads.php';
-    dm_ensure_schema();
     dm_cleanup();
     $params = api_params();
     $uid = api_current_uid();
@@ -1825,7 +2253,7 @@ if (in_array($ac, ['danmakuconfig','danmakulist','danmakusync','danmakusend','da
             $code = intval($result['code'] ?? 400);
             json_output(['reason' => $result['reason'] ?? 'rejected'], $code, $result['msg'] ?? '发送失败');
         }
-        json_output($result, 200, $result['result'] === 'pending' ? '已提交审核，通过后展示' : '发送成功');
+        json_output($result, 200, '发送成功');
     }
     if ($ac === 'danmakureport') {
         $result = dm_report($params, $uid);
@@ -1837,6 +2265,17 @@ if (in_array($ac, ['danmakuconfig','danmakulist','danmakusync','danmakusend','da
     if ($ac === 'danmakemine') {
         api_require_member();
         json_output(dm_mine($uid, intval($params['page'] ?? 1), intval($params['limit'] ?? 20), intval($params['status'] ?? -1)));
+    }
+    if ($ac === 'delmydanmaku') {
+        api_require_member();
+        $cid = intval($params['id'] ?? $params['cid'] ?? 0);
+        if ($cid <= 0) {
+            json_output(null, 400, '参数错误');
+        }
+        if (!dm_delete_mine($uid, $cid)) {
+            json_output(null, 404, '弹幕不存在或无权删除');
+        }
+        json_output(['id' => $cid], 200, '弹幕已删除');
     }
     if ($ac === 'danmakeprefs') {
         api_require_member();
@@ -1885,6 +2324,9 @@ switch($ac) {
     
     // 会员登录
     case 'login':
+        if (session_status() !== PHP_SESSION_ACTIVE && function_exists('sea_front_session_start')) {
+            sea_front_session_start();
+        }
         $params = api_params();
         $userid = isset($params['userid']) ? trim((string)$params['userid']) : '';
         if ($userid === '' && isset($params['username'])) {
@@ -1900,27 +2342,25 @@ switch($ac) {
         if (!api_check_captcha($params['validate'] ?? '')) {
             json_output(null, 400, '验证码不正确');
         }
-        $fails = $_SESSION['member_login_fail'] ?? ['n' => 0, 't' => 0];
-        if (intval($fails['n']) >= 5 && time() - intval($fails['t']) < 900) {
+        $failKey = sea_login_fail_key($userid);
+        if (sea_login_fail_locked($failKey, 5, 900)) {
             json_output(null, 429, '尝试次数过多，请15分钟后再试');
         }
         $safeUser = addslashes(cn_substr(RemoveXSS(stripslashes($userid)), 60));
         $row = $dsql->GetOne("select * from sea_member where state=1 and username='$safeUser'");
         $stored = is_array($row) ? (string)$row['password'] : '';
-        $pwdOk = (strlen($stored) === 20 && hash_equals($stored, substr(md5($pwd), 5, 20)))
-            || (strlen($stored) > 20 && password_verify($pwd, $stored));
+        $needsRehash = false;
+        $pwdOk = is_array($row) && sea_password_check($pwd, $stored, $needsRehash);
         if (!is_array($row) || !$pwdOk) {
-            $_SESSION['member_login_fail'] = [
-                'n' => intval($fails['n']) + 1,
-                't' => time()
-            ];
+            sea_login_fail_add($failKey, 900);
             json_output(null, 400, '密码错误或账户已被禁用');
         }
         $uid = intval($row['id']);
-        if (strlen($stored) === 20) {
+        if ($needsRehash) {
             $newHash = addslashes(password_hash($pwd, PASSWORD_DEFAULT));
             $dsql->ExecuteNoneQuery("update sea_member set password='$newHash' where id=$uid");
         }
+        sea_login_fail_clear($failKey);
         unset($_SESSION['member_login_fail']);
         session_regenerate_id(true);
         $gid = intval($row['gid']);
@@ -1932,7 +2372,10 @@ switch($ac) {
         $_SESSION['sea_user_name'] = $row['username'];
         $_SESSION['sea_user_group'] = $gid > 0 ? $gid : 2;
         $_SESSION['hashstr'] = md5($GLOBALS['cfg_dbpwd'] . $GLOBALS['cfg_dbname'] . $GLOBALS['cfg_dbuser'] . 'front');
-        setcookie(session_name(), session_id(), time() + 2592000, '/', '', $__apiIsHttps, true);
+        sea_member_auth_revoke(false);
+        sea_member_auth_issue($uid);
+        sea_member_session_persist_cookie();
+        ci_merge_guest_comment_votes($uid);
         $dsql->ExecuteNoneQuery("update sea_member set logincount=logincount+1 where id=$uid");
         json_output([
             'login' => true,
@@ -1950,11 +2393,17 @@ switch($ac) {
         if ($username === '') {
             json_output(['available' => false, 'message' => '请输入用户名'], 200, '请输入用户名');
         }
-        if (mb_strlen($username) < 3 || mb_strlen($username) > 30) {
-            json_output(['available' => false, 'message' => '用户名长度需为3-30个字符'], 200, '用户名长度需为3-30个字符');
+        if (mb_strlen($username) < 3 || mb_strlen($username) > 20) {
+            json_output(['available' => false, 'message' => '用户名长度需为3-20个字符'], 200, '用户名长度需为3-20个字符');
         }
         if (!preg_match('/^[a-zA-Z0-9_\x{4e00}-\x{9fa5}]+$/u', $username)) {
             json_output(['available' => false, 'message' => '用户名仅支持中英文、数字和下划线'], 200, '用户名仅支持中英文、数字和下划线');
+        }
+        if (intval($GLOBALS['cfg_feedback_ck']) === 1) {
+            $validate = isset($params['validate']) ? (string)$params['validate'] : '';
+            if ($validate === '' || !api_check_captcha($validate)) {
+                json_output(['available' => true, 'message' => '用户名可用', 'checked' => false], 200, '用户名可用');
+            }
         }
         $safeUser = addslashes(RemoveXSS(stripslashes(cn_substr($username, 200))));
         $exists = $dsql->GetOne("select id from sea_member where username='$safeUser'");
@@ -1966,6 +2415,9 @@ switch($ac) {
     
     // 会员注册
     case 'register':
+        if (session_status() !== PHP_SESSION_ACTIVE && function_exists('sea_front_session_start')) {
+            sea_front_session_start();
+        }
         if (intval($GLOBALS['cfg_user']) !== 1) {
             json_output(null, 403, '系统已关闭会员功能');
         }
@@ -1981,8 +2433,11 @@ switch($ac) {
         if ($pwd !== $pwd2) {
             json_output(null, 400, '两次输入密码不一致');
         }
-        if (mb_strlen($username) < 3 || mb_strlen($username) > 30) {
-            json_output(null, 400, '用户名长度需为3-30个字符');
+        if (mb_strlen($pwd, 'UTF-8') < 6) {
+            json_output(null, 400, '密码长度不能少于6位');
+        }
+        if (mb_strlen($username) < 3 || mb_strlen($username) > 20) {
+            json_output(null, 400, '用户名长度需为3-20个字符');
         }
         if (!preg_match('/^[a-zA-Z0-9_\x{4e00}-\x{9fa5}]+$/u', $username)) {
             json_output(null, 400, '用户名仅支持中英文、数字和下划线');
@@ -2049,12 +2504,16 @@ switch($ac) {
             json_output(null, 500, '注册失败，请稍后重试');
         }
         $uid = intval($newRow['id']);
+        if (function_exists('meili_sync_member')) meili_sync_member($uid, 'upsert');
         session_regenerate_id(true);
         $_SESSION['sea_user_id'] = $uid;
         $_SESSION['sea_user_name'] = $username;
         $_SESSION['sea_user_group'] = 2;
         $_SESSION['hashstr'] = md5($GLOBALS['cfg_dbpwd'] . $GLOBALS['cfg_dbname'] . $GLOBALS['cfg_dbuser'] . 'front');
-        setcookie(session_name(), session_id(), time() + 2592000, '/', '', $__apiIsHttps, true);
+        sea_member_auth_revoke(false);
+        sea_member_auth_issue($uid);
+        sea_member_session_persist_cookie();
+        ci_merge_guest_comment_votes($uid);
         $dsql->ExecuteNoneQuery("update sea_member set logincount=logincount+1 where id=$uid");
         if ($distRef !== '') {
             require_once(sea_ROOT . '/include/dist/bootstrap.php');
@@ -2068,9 +2527,9 @@ switch($ac) {
     
     // 退出登录
     case 'logout':
-        unset($_SESSION['sea_user_id'], $_SESSION['sea_user_name'], $_SESSION['sea_user_group'], $_SESSION['hashstr']);
-        session_regenerate_id(true);
-        setcookie(session_name(), '', time() - 3600, '/');
+        sea_member_auth_revoke();
+        sea_member_auth_clear_logout_pending();
+        sea_member_session_destroy();
         json_output(['login' => false], 200, '已退出登录');
         break;
     
@@ -2216,8 +2675,8 @@ switch($ac) {
             }
             $oldpwd = (string)($params['oldpwd'] ?? '');
             $stored = (string)$row['password'];
-            $pwdOk = (strlen($stored) === 20 && hash_equals($stored, substr(md5($oldpwd), 5, 20)))
-                || (strlen($stored) > 20 && password_verify($oldpwd, $stored));
+            $needsRehashOld = false;
+            $pwdOk = sea_password_check($oldpwd, $stored, $needsRehashOld);
             if (!$pwdOk) {
                 json_output(null, 400, '旧密码错误');
             }
@@ -2265,13 +2724,14 @@ switch($ac) {
         $dsql->SetQuery("select f.id,f.vid,f.kptime,d.v_name,d.v_pic,d.v_note,d.v_score,d.v_scorenum from sea_favorite f left join sea_data d on d.v_id=f.vid where f.uid=$uid order by f.kptime desc limit $offset,$pagesize");
         $dsql->Execute('my_fav');
         while ($item = $dsql->GetArray('my_fav')) {
+            $scoreNum = sea_score_effective_num($item['v_score'], $item['v_scorenum']);
             $list[] = [
                 'id' => intval($item['id']),
                 'vid' => intval($item['vid']),
                 'name' => (string)$item['v_name'],
                 'pic' => (string)$item['v_pic'],
                 'note' => (string)$item['v_note'],
-                'score' => intval($item['v_scorenum']) > 0 ? round($item['v_score'] / $item['v_scorenum'], 1) : 0,
+                'score' => $scoreNum > 0 ? round($item['v_score'] / $scoreNum, 1) : 0,
                 'kptime' => intval($item['kptime'])
             ];
         }
@@ -2285,7 +2745,7 @@ switch($ac) {
         $row = $dsql->GetOne("select count(*) as dd from sea_comment where uid=$uid");
         $total = is_array($row) ? intval($row['dd']) : 0;
         $list = [];
-        $dsql->SetQuery("select id,v_id,m_type,msg,dtime,ischeck,reply from sea_comment where uid=$uid order by dtime desc, id desc limit $offset,$pagesize");
+        $dsql->SetQuery("select id,v_id,m_type,msg,dtime,ischeck,report_hidden,reply from sea_comment where uid=$uid order by dtime desc, id desc limit $offset,$pagesize");
         $dsql->Execute('my_cmt');
         while ($item = $dsql->GetArray('my_cmt')) {
             $target = api_content_name($item['v_id'], $item['m_type']);
@@ -2298,6 +2758,7 @@ switch($ac) {
                 'msg' => (string)$item['msg'],
                 'dtime' => intval($item['dtime']),
                 'ischeck' => intval($item['ischeck']),
+                'report_hidden' => intval($item['report_hidden']),
                 'reply' => intval($item['reply'])
             ];
         }
@@ -2311,7 +2772,11 @@ switch($ac) {
         if ($id <= 0) {
             json_output(null, 400, '参数错误');
         }
-        $dsql->ExecuteNoneQuery("delete from sea_comment where id=$id and uid=$uid");
+        $owned = $dsql->GetOne("SELECT id FROM sea_comment WHERE id=$id AND uid=$uid LIMIT 1");
+        if (!is_array($owned)) {
+            json_output(null, 404, '评论不存在或无权删除');
+        }
+        ci_delete_comment($id);
         json_output(['id' => $id], 200, '评论已删除');
         break;
 
@@ -2355,7 +2820,11 @@ switch($ac) {
 
     // 回复评论
     case 'replycomment':
-        $uid = api_require_member();
+        $uid = api_current_uid();
+        $gate = ci_comment_can_publish($uid);
+        if (empty($gate['ok'])) {
+            json_output(['reason' => $gate['reason']], intval($gate['code']), $gate['msg']);
+        }
         $params = api_params();
         $rid = intval($params['rid'] ?? 0);
         $msg = trim(strip_tags((string)($params['msg'] ?? '')));
@@ -2372,22 +2841,46 @@ switch($ac) {
         if (!is_array($origin)) {
             json_output(null, 404, '评论不存在');
         }
-        $member = api_member_brief($uid);
-        $uname = api_escape($member['username']);
+        $muteCheck = ci_assert_can_publish($uid);
+        if (empty($muteCheck['ok'])) {
+            json_output(['reason' => 'muted', 'until' => intval($muteCheck['until'] ?? 0)], 403, $muteCheck['msg']);
+        }
+        if (ci_banned_hit($msg) !== false) {
+            json_output(null, 400, '评论包含禁止发布的内容');
+        }
+        if (is_file(sea_INC . '/ai.php')) {
+            require_once sea_INC . '/ai.php';
+            if (!ai_input_censor_guard($msg, intval($origin['m_type']) === 1 ? 'newscomment' : 'comment', '', '')) {
+                json_output(['reason' => 'ai_rejected'], 400, '检测到不合规内容');
+            }
+        }
+        $msg = ci_filter_words($msg);
+        $member = $uid > 0 ? api_member_brief($uid) : null;
+        if ($uid > 0 && !$member) {
+            json_output(null, 2001, '请先登录');
+        }
+        $uname = api_escape($member ? (string)$member['username'] : '');
         $msgDb = api_escape($msg);
         $ip = api_escape(api_client_ip());
         $now = time();
-        $needCheck = isset($GLOBALS['cfg_gbcheck']) && intval($GLOBALS['cfg_gbcheck']) === 1;
-        $ischeck = $needCheck ? 0 : 1;
+        $needCheck = false;
+        $ischeck = 1;
+        $publishHidden = ci_config('comment_publish_hidden', 0) ? 1 : 0;
+        $hiddenReason = api_escape($publishHidden ? '评论发布后默认隐藏' : '');
         $vid = intval($origin['v_id']);
         $mtype = intval($origin['m_type']);
-        $sql = "INSERT INTO sea_comment(uid,v_id,username,ip,ischeck,reply,dtime,msg,m_type)
-                VALUES('" . intval($uid) . "','$vid','$uname','$ip','$ischeck','$rid','$now','$msgDb','$mtype')";
+        $sql = "INSERT INTO sea_comment(uid,v_id,username,ip,ischeck,report_hidden,hidden_reason,reply,dtime,msg,m_type)
+                VALUES('" . intval($uid) . "','$vid','$uname','$ip','$ischeck','$publishHidden','$hiddenReason','$rid','$now','$msgDb','$mtype')";
         if (!$dsql->ExecuteNoneQuery($sql)) {
             json_output(null, 500, '回复失败，请稍后再试');
         }
+        $newReplyId = intval($dsql->GetLastID());
+        if ($newReplyId > 0) {
+            meili_sync_comment($newReplyId, 'upsert');
+        }
+        ci_delete_comment_cache($mtype, $vid);
         json_output([
-            'id' => intval($dsql->GetLastID()),
+            'id' => $newReplyId,
             'needcheck' => $needCheck
         ], 200, $needCheck ? '回复已提交，审核通过后展示' : '回复成功');
         break;
@@ -2493,6 +2986,9 @@ switch($ac) {
 
     // 校验播放密码；真实密码永不由详情接口返回
     case 'unlockplaypassword':
+        if (session_status() !== PHP_SESSION_ACTIVE && function_exists('sea_front_session_start')) {
+            sea_front_session_start();
+        }
         $params = api_params();
         $vid = intval($params['vid'] ?? 0);
         $password = (string)($params['password'] ?? '');
@@ -2554,46 +3050,67 @@ switch($ac) {
             $vipAccess = api_video_access($video);
             json_output(['purchased' => false, 'accessible' => true, 'pay_all' => true, 'points' => $vipAccess['points'], 'points_name' => api_points_name(), 'access' => $vipAccess], 200, '当前会员组可免费观看收费视频');
         }
-        $lockName = 'buyvideo:' . $uid . ':' . $vid . ':' . $episode;
-        if (!api_named_lock($lockName, 6)) {
-            json_output(null, 429, '订单正在处理，请稍后刷新观看状态');
-        }
         $purchaseError = '';
         $purchaseMessage = '购买成功';
         $purchasedNow = false;
-        $existing = $dsql->GetOne("select id,vpaypoints from sea_buy where uid=$uid and vid=$vid and vfrom=$episode limit 1");
+        $existing = sea_db_get_one(
+            'SELECT id,vpaypoints FROM sea_buy WHERE uid=? AND vid=? AND vfrom=? LIMIT 1',
+            'iii', [$uid, $vid, $episode]
+        );
         if (is_array($existing)) {
             $purchaseMessage = '本集已购买，无需重复支付';
         } else {
-            $memberRow = $dsql->GetOne("select username,points from sea_member where id=$uid");
+            $memberRow = sea_db_get_one('SELECT username,points FROM sea_member WHERE id=? LIMIT 1', 'i', [$uid]);
             $balance = is_array($memberRow) ? intval($memberRow['points']) : 0;
             if (!is_array($memberRow)) {
                 $purchaseError = '会员不存在，请重新登录';
             } elseif ($balance < $price) {
                 $purchaseError = '余额不足，还差 ' . ($price - $balance) . ' ' . api_points_name();
             } else {
-                $affected = intval($dsql->ExecuteNoneQuery2("update sea_member set points=points-$price where id=$uid and points>=$price"));
-                if ($affected !== 1) {
-                    $purchaseError = '余额不足或账户状态已变化，请刷新后重试';
-                } else {
-                    $now = time();
-                    $unameEsc = api_escape((string)$memberRow['username']);
-                    $inserted = $dsql->ExecuteNoneQuery("insert into sea_buy(uid,vid,vfrom,vpaypoints,kptime) values($uid,$vid,$episode,$price,$now)");
-                    if (!$inserted) {
-                        $dsql->ExecuteNoneQuery("update sea_member set points=points+$price where id=$uid");
-                        $purchaseError = '购买记录写入失败，已退回本次扣分，请稍后重试';
+                require_once(sea_ROOT . '/include/dist/bootstrap.php');
+                $distOrderNo = function_exists('dist_new_no') ? dist_new_no('V') : ('V' . date('YmdHis') . $uid . random_int(1000, 9999));
+                try {
+                    sea_db_tx_begin();
+                    // Unique (uid,vid,vfrom) is the final idempotency guard. Insert
+                    // first so a duplicate cannot be followed by a points deduction.
+                    sea_db_execute(
+                        'INSERT INTO sea_buy(uid,vid,vfrom,vpaypoints,kptime) VALUES(?,?,?,?,?)',
+                        'iiiii', [$uid, $vid, $episode, $price, time()]
+                    );
+                    $debit = sea_db_execute(
+                        'UPDATE sea_member SET points=points-? WHERE id=? AND points>=?',
+                        'iii', [$price, $uid, $price]
+                    );
+                    if ($debit['affected_rows'] !== 1) {
+                        throw new RuntimeException('insufficient_points');
+                    }
+                    sea_db_tx_commit();
+                    $purchasedNow = true;
+                } catch (Throwable $e) {
+                    sea_db_tx_rollback();
+                    if (sea_db_is_duplicate($e)) {
+                        $purchaseMessage = '本集已购买，无需重复支付';
+                    } elseif ($e->getMessage() === 'insufficient_points') {
+                        $purchaseError = '余额不足或账户状态已变化，请刷新后重试';
                     } else {
-                        $purchasedNow = true;
-                        require_once(sea_ROOT . '/include/dist/bootstrap.php');
-                        if (function_exists('dist_commission_on_consume')) {
-                            dist_commission_on_consume($uid, $price, 1, $vid, dist_new_no('V'));
+                        error_log('[BUY VIDEO] uid=' . $uid . ' vid=' . $vid . ' err=' . intval($e->getCode()));
+                        $purchaseError = '购买未完成，未扣除积分，请稍后重试';
+                    }
+                }
+                if ($purchasedNow) {
+                    if (function_exists('dist_commission_on_consume')) {
+                        // Distribution is post-commit and idempotent by order number;
+                        // a temporary failure must not roll back the purchased right.
+                        try {
+                            dist_commission_on_consume($uid, $price, 1, $vid, $distOrderNo);
                             dist_try_activate($uid);
+                        } catch (Throwable $e) {
+                            error_log('[BUY VIDEO DIST] uid=' . $uid . ' vid=' . $vid . ' err=' . intval($e->getCode()));
                         }
                     }
                 }
             }
         }
-        api_named_unlock($lockName);
         if ($purchaseError !== '') {
             $freshBalanceRow = $dsql->GetOne("select points from sea_member where id=$uid");
             json_output([
@@ -2682,30 +3199,20 @@ switch($ac) {
         if ($gidBuy <= 2 || !in_array($mon, [1, 3, 6, 12], true)) {
             json_output(null, 400, '请选择会员组和时长');
         }
-        $group = $dsql->GetOne("select gid,gname,g_upgrade from sea_member_group where gid=$gidBuy");
-        if (!is_array($group)) {
-            json_output(null, 404, '会员组不存在');
+        require_once(sea_ROOT . '/include/vip_purchase.php');
+        $result = vip_purchase_create($uid, $gidBuy, $mon, 'app');
+        if (empty($result['ok'])) {
+            $code = intval($result['code'] ?? 400);
+            if ($code === 401) {
+                $code = 2001;
+            }
+            json_output(null, $code, $result['msg'] ?? '购买失败');
         }
-        $price = intval(round(intval($group['g_upgrade']) * $mon * api_vip_discount($mon)));
-        $user = $dsql->GetOne("select username,points,gid,vipendtime from sea_member where id=$uid");
-        if (!is_array($user)) {
-            json_output(null, 2001, '请先登录');
-        }
-        if (intval($user['points']) < $price) {
-            json_output(null, 400, '积分不足');
-        }
-        $ntime = intval($user['gid']) === $gidBuy ? intval($user['vipendtime']) : time();
-        $vipendtime = $ntime + 2678400 * $mon;
-        $dsql->ExecuteNoneQuery("update sea_member set points=points-$price,gid=$gidBuy,vipendtime=$vipendtime where id=$uid");
-        $_SESSION['sea_user_group'] = $gidBuy;
-        $unameEsc = api_escape($user['username']);
-        $dsql->ExecuteNoneQuery("insert into sea_hyzbuy(uname,gid,paypoints,mon,paytime) values('$unameEsc',$gidBuy,$price,$mon," . time() . ")");
-        require_once(sea_ROOT . '/include/dist/bootstrap.php');
-        if (function_exists('dist_commission_on_consume')) {
-            dist_commission_on_consume($uid, $price, 2, $gidBuy, dist_new_no('H'));
-            dist_try_activate($uid);
-        }
+        $_SESSION['sea_user_group'] = intval($result['data']['gid']);
         $profile = api_member_profile($uid);
+        if (!is_array($profile)) {
+            $profile = array();
+        }
         $profile['login'] = true;
         json_output($profile, 200, '会员开通成功');
         break;
@@ -2719,13 +3226,9 @@ switch($ac) {
         if ($key === '' || !preg_match('/^[0-9A-Za-z_\-]{6,80}$/', $key)) {
             json_output(null, 400, '充值卡号格式不正确');
         }
-        $keyEsc = api_escape($key);
-        $card = $dsql->GetOne("select * from sea_cck where ckey='$keyEsc' limit 1");
+        $card = sea_db_get_one('SELECT id,climit,status,uid FROM sea_cck WHERE ckey=? LIMIT 1', 's', [$key]);
         if (!is_array($card)) {
             json_output(null, 404, '充值卡不存在，请核对后重试');
-        }
-        if (intval($card['status']) !== 0) {
-            json_output(null, 400, '该充值卡已被使用');
         }
         $points = intval($card['climit']);
         if ($points <= 0) {
@@ -2733,25 +3236,64 @@ switch($ac) {
         }
         $cardId = intval($card['id']);
         $member = api_member_brief($uid);
-        $unameEsc = api_escape($member['username']);
-        $ip = api_escape(api_client_ip());
-        $now = time();
-        $orderno = 'C' . date('YmdHis') . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
-        $affected = method_exists($dsql, 'ExecuteNoneQuery2')
-            ? $dsql->ExecuteNoneQuery2("update sea_cck set status='1',usetime=NOW(),uname='$unameEsc',uid=$uid,rtype=1 where id=$cardId and status='0'")
-            : ($dsql->ExecuteNoneQuery("update sea_cck set status='1',usetime=NOW(),uname='$unameEsc',uid=$uid,rtype=1 where id=$cardId and status='0'") ? 1 : 0);
-        if (intval($affected) !== 1) {
+        if (!is_array($member)) {
+            json_output(null, 401, '会员不存在，请重新登录');
+        }
+        $orderno = 'C' . $cardId . '_' . substr(hash('sha256', 'card:' . $cardId . ':' . $uid), 0, 20);
+        $prior = sea_db_get_one('SELECT points,status FROM sea_paylog WHERE orderno=? AND uid=? AND card_id=? LIMIT 1', 'sii', [$orderno, $uid, $cardId]);
+        if (is_array($prior) && intval($prior['status']) === 1) {
+            $balanceRow = sea_db_get_one('SELECT points FROM sea_member WHERE id=? LIMIT 1', 'i', [$uid]);
+            json_output(['points' => $points, 'balance' => intval($balanceRow['points'] ?? 0), 'idempotent' => true], 200, '该充值已到账，请勿重复兑换');
+        }
+        if (intval($card['status']) !== 0 && intval($card['uid']) !== $uid) {
             json_output(null, 400, '该充值卡已被使用');
         }
-        $ok1 = $dsql->ExecuteNoneQuery("update sea_member set points=points+$points where id=$uid");
-        $ordernoEsc = api_escape($orderno);
-        $sql = "insert into sea_paylog(orderno,uid,uname,rtype,channel,amount,currency,points,ratio,status,trade_no,card_id,card_key,parent_uid,dist_level,dist_rate,remark,ip,user_agent,ext,addtime,paytime)
-            values('$ordernoEsc',$uid,'$unameEsc',1,'card',0,'POINTS',$points,0,1,'',$cardId,'$keyEsc',0,0,0,'充值卡充值','$ip','','',$now,$now)";
-        $ok2 = $dsql->ExecuteNoneQuery($sql);
-        if (!$ok1 || !$ok2) {
-            json_output(null, 500, '充值失败，请稍后再试');
+        $findCommittedCardOrder = function () use ($orderno, $uid, $cardId) {
+            for ($i = 0; $i < 4; $i++) {
+                $prior = sea_db_get_one('SELECT status FROM sea_paylog WHERE orderno=? AND uid=? AND card_id=? LIMIT 1', 'sii', [$orderno, $uid, $cardId]);
+                if (is_array($prior) && intval($prior['status']) === 1) return $prior;
+                if ($i < 3) usleep(50000);
+            }
+            return null;
+        };
+        $now = time();
+        try {
+            sea_db_tx_begin();
+            $claimed = sea_db_execute(
+                "UPDATE sea_cck SET status='1',usetime=NOW(),uname=?,uid=?,rtype=1 WHERE id=? AND status='0'",
+                'sii', [$member['username'], $uid, $cardId]
+            );
+            if ($claimed['affected_rows'] !== 1) {
+                throw new RuntimeException('card_used');
+            }
+            $credited = sea_db_execute('UPDATE sea_member SET points=points+? WHERE id=?', 'ii', [$points, $uid]);
+            if ($credited['affected_rows'] !== 1) throw new RuntimeException('member_update_failed');
+            $log = sea_db_execute(
+                "INSERT INTO sea_paylog(orderno,uid,uname,rtype,channel,amount,currency,points,ratio,status,trade_no,card_id,card_key,parent_uid,dist_level,dist_rate,remark,ip,user_agent,ext,addtime,paytime)
+                 VALUES(?,?,?,1,'card',0,'POINTS',?,0,1,'',?,'',0,0,0,'充值卡充值',?,'','',?,?)",
+                'sisiisii', [$orderno, $uid, $member['username'], $points, $cardId, api_client_ip(), $now, $now]
+            );
+            $paylogId = intval($log['insert_id']);
+            if ($paylogId <= 0) throw new RuntimeException('paylog_insert_failed');
+            $linked = sea_db_execute('UPDATE sea_cck SET paylog_id=? WHERE id=? AND uid=?', 'iii', [$paylogId, $cardId, $uid]);
+            if ($linked['affected_rows'] !== 1) throw new RuntimeException('card_link_failed');
+            sea_db_tx_commit();
+        } catch (Throwable $e) {
+            sea_db_tx_rollback();
+            if ($e->getMessage() === 'card_used' || sea_db_is_duplicate($e)) {
+                $prior = $findCommittedCardOrder();
+                if (is_array($prior)) {
+                    $balanceRow = sea_db_get_one('SELECT points FROM sea_member WHERE id=? LIMIT 1', 'i', [$uid]);
+                    json_output(['points' => $points, 'balance' => intval($balanceRow['points'] ?? 0), 'idempotent' => true], 200, '该充值已到账，请勿重复兑换');
+                }
+                if ($e->getMessage() === 'card_used') {
+                    json_output(null, 400, '该充值卡已被使用');
+                }
+            }
+            error_log('[RECHARGE CARD] uid=' . $uid . ' card=' . $cardId . ' err=' . intval($e->getCode()));
+            json_output(null, 500, '充值未完成，请稍后核对余额或联系管理员');
         }
-        $balanceRow = $dsql->GetOne("select points from sea_member where id=$uid");
+        $balanceRow = sea_db_get_one('SELECT points FROM sea_member WHERE id=? LIMIT 1', 'i', [$uid]);
         json_output([
             'points' => $points,
             'balance' => is_array($balanceRow) ? intval($balanceRow['points']) : 0
@@ -3192,6 +3734,26 @@ switch($ac) {
         $access['password_qr'] = api_play_password_qr();
         json_output($access);
         break;
+
+    case 'playercontext':
+        $contextParams = api_params();
+        json_output(api_player_context(
+            intval($contextParams['id'] ?? ($contextParams['vid'] ?? 0)),
+            intval($contextParams['s'] ?? ($contextParams['source'] ?? 0)),
+            intval($contextParams['e'] ?? ($contextParams['episode'] ?? -1))
+        ));
+        break;
+
+    case 'playparse':
+        require_once sea_INC . '/player_parse.php';
+        $parseParams = api_params();
+        $parseUrl = parse_input_url($parseParams['url'] ?? '');
+        $parseFrom = parse_clean_text($parseParams['from'] ?? '', 60);
+        if ($parseUrl === '') {
+            json_output(null, 400, '缺少播放地址');
+        }
+        json_output(parse_resolve_all($parseUrl, $parseFrom));
+        break;
     
     case 'videotypes':
         $data = get_video_types();
@@ -3236,11 +3798,18 @@ switch($ac) {
     
     // 会员相关
     case 'memberinfo':
-        $uid = isset($_GET['uid']) ? intval($_GET['uid']) : 0;
-        if (!$uid) {
+        $selfUid = api_current_uid();
+        if ($selfUid <= 0) {
+            json_output(null, 401, '请先登录');
+        }
+        $uidParam = isset($_GET['uid']) ? intval($_GET['uid']) : 0;
+        if (isset($_GET['uid']) && $uidParam <= 0) {
             json_output(null, 400, '参数错误');
         }
-        $data = get_member_info($uid);
+        if ($uidParam > 0 && $uidParam !== $selfUid) {
+            json_output(null, 403, '无权查看其他会员信息');
+        }
+        $data = get_member_info($selfUid);
         if ($data) {
             json_output($data);
         } else {
@@ -3249,11 +3818,18 @@ switch($ac) {
         break;
     
     case 'favoritelist':
-        $uid = isset($_GET['uid']) ? intval($_GET['uid']) : 0;
-        if (!$uid) {
+        $selfUid = api_current_uid();
+        if ($selfUid <= 0) {
+            json_output(null, 401, '请先登录');
+        }
+        $uidParam = isset($_GET['uid']) ? intval($_GET['uid']) : 0;
+        if (isset($_GET['uid']) && $uidParam <= 0) {
             json_output(null, 400, '参数错误');
         }
-        $data = get_favorite_list($uid, $_GET);
+        if ($uidParam > 0 && $uidParam !== $selfUid) {
+            json_output(null, 403, '无权查看其他会员收藏');
+        }
+        $data = get_favorite_list($selfUid, $_GET);
         json_output($data);
         break;
     
@@ -3301,23 +3877,63 @@ switch($ac) {
 
     // 发表评论
     case 'comment':
-        $uid = api_require_member();
+        $uid = api_current_uid();
         $params = api_params();
         $vid = isset($params['vid']) ? intval($params['vid']) : 0;
         $message = isset($params['message']) ? (string) $params['message'] : '';
         $result = add_comment($uid, $vid, $message);
         if (!$result['ok']) {
-            json_output(null, 400, $result['error']);
+            json_output(['reason' => $result['reason'] ?? 'rejected'], intval($result['code'] ?? 400), $result['error']);
         }
         unset($result['ok']);
         json_output($result);
+        break;
+
+    // 举报视频/新闻评论（登录会员，同一评论仅计一次）
+    case 'commentreport':
+        $uid = api_require_member();
+        $params = api_params();
+        $cid = intval($params['cid'] ?? $params['id'] ?? 0);
+        $reason = trim((string)($params['reason'] ?? ''));
+        $detail = trim((string)($params['detail'] ?? ''));
+        $result = ci_report_comment($cid, $uid, $reason, $detail, api_client_ip());
+        if (empty($result['ok'])) {
+            json_output(['reason' => $result['reason'] ?? 'rejected'], intval($result['code'] ?? 400), $result['msg'] ?? '举报失败');
+        }
+        json_output($result, 200, $result['msg'] ?? '举报成功');
+        break;
+
+    // 评论顶/踩：再次点击同项取消，顶踩之间可直接切换
+    case 'commentvote':
+        $uid = api_current_uid();
+        $params = api_params();
+        $cid = intval($params['cid'] ?? $params['id'] ?? 0);
+        $vote = intval($params['vote'] ?? 0);
+        if ($vote !== 1 && $vote !== -1) {
+            json_output(null, 400, '投票类型错误');
+        }
+        $result = ci_react_comment($cid, $uid, $vote);
+        if (empty($result['ok'])) {
+            json_output(['reason' => $result['reason'] ?? 'rejected'], intval($result['code'] ?? 400), $result['msg'] ?? '投票失败');
+        }
+        unset($result['ok']);
+        $message = $result['msg'] ?? '操作成功';
+        unset($result['msg']);
+        json_output($result, 200, $message);
         break;
 
     // 影片评分
     case 'score':
         $params = api_params();
         $vid = isset($params['vid']) ? intval($params['vid']) : 0;
-        $score = isset($params['score']) ? intval($params['score']) : 0;
+        $rawScore = isset($params['score']) ? $params['score'] : null;
+        if (is_int($rawScore)) {
+            $score = $rawScore;
+        } elseif (is_string($rawScore) && preg_match('/^\d{1,2}$/', trim($rawScore))) {
+            $score = intval(trim($rawScore));
+        } else {
+            $score = 0;
+        }
         $result = add_score($vid, $score);
         if (!$result['ok']) {
             json_output(null, 400, $result['error']);
@@ -3349,7 +3965,8 @@ switch($ac) {
     
     // 友情链接
     case 'linklist':
-        $type = isset($_GET['type']) ? trim($_GET['type']) : '';
+        $type = isset($_GET['type']) ? trim((string)$_GET['type']) : '';
+        $type = mb_substr($type, 0, 100, 'UTF-8');
         $data = get_link_list($type);
         json_output($data);
         break;

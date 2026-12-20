@@ -1,0 +1,47 @@
+<?php
+if (!isset($activeStep)) { $activeStep = 1; }
+if (!isset($pageTitle)) { $pageTitle = '海洋 CMS · 安装向导'; }
+$uiSteps = array(
+	1 => array('欢迎使用', '开始安装向导'),
+	2 => array('免责声明', '阅读并同意条款'),
+	3 => array('环境检测', '服务器环境校验'),
+	4 => array('配置信息', '站点与数据库设置'),
+	5 => array('正在安装', '请稍候片刻'),
+	6 => array('安装完成', '开始使用系统'),
+);
+?>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title><?php echo htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8'); ?></title>
+<link rel="stylesheet" href="images/style.css">
+</head>
+<body>
+<div class="installer">
+
+  <!-- ======= TOP HEADER ======= -->
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="images/logo.png" alt="海洋 CMS">
+    </div>
+    <nav class="top-links">
+      <a href="https://www.seacms.net/" target="_blank" rel="noopener"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#fff" stroke-width="1.8"/><path d="M3 12h18M12 3c2.5 2.7 3.5 6 3.5 9S14.5 18.3 12 21c-2.5-2.7-3.5-6-3.5-9S9.5 5.7 12 3Z" stroke="#fff" stroke-width="1.8"/></svg>官方网站</a>
+      <a href="https://bbs.seacms.net/" target="_blank" rel="noopener"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 20l1.3-4.2A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5Z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>技术社区</a>
+    </nav>
+  </header>
+
+  <!-- ======= HORIZONTAL STEPPER ======= -->
+  <ol class="stepper" id="stepper">
+<?php foreach ($uiSteps as $i => $meta) {
+	$isActive = ($i === (int)$activeStep);
+	$isDone = ($i < (int)$activeStep);
+	$cls = $isActive ? 'step-item active' : ($isDone ? 'step-item done' : 'step-item');
+?>
+    <li class="<?php echo $cls; ?>" data-i="<?php echo $i; ?>"><div class="step-dot"><?php if ($isDone) { ?><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="m5 12 5 5L20 7" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><?php } else { echo $i; } ?></div><div class="step-meta"><div class="step-title"><?php echo $meta[0]; ?></div><div class="step-tip"><?php echo $meta[1]; ?></div></div></li>
+<?php } ?>
+  </ol>
+
+  <!-- ======= MAIN ======= -->
+  <main class="main">

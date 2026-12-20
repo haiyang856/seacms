@@ -1,6 +1,7 @@
 <?php
 require_once(dirname(__FILE__)."/config.php");
 require_once(sea_INC."/oss/bootstrap.php");
+require_once(sea_INC."/meili_search.php");
 CheckPurview();
 
 $action = isset($_GET['action']) ? trim($_GET['action']) : 'list';
@@ -35,7 +36,6 @@ function credits_resize_pic($filePath, $maxSide = 200) {
 	$newHeight = max(1, intval(round($height * $scale)));
 	$dst = imagecreatetruecolor($newWidth, $newHeight);
 	if (!$dst) {
-		imagedestroy($src);
 		return;
 	}
 	if ($type !== IMAGETYPE_JPEG) {
@@ -58,8 +58,6 @@ function credits_resize_pic($filePath, $maxSide = 200) {
 			imagewebp($dst, $filePath, 85);
 			break;
 	}
-	imagedestroy($dst);
-	imagedestroy($src);
 }
 
 function credits_upload_pic() {
@@ -125,15 +123,21 @@ function credits_sync_from_video() {
 		if (isset($exists[$ctype])) $exists[$ctype][trim($row['name'])] = 1;
 	}
 	$inserted = 0;
+	$insertedIds = array();
 	$now = time();
 	foreach ($names as $ctype => $set) {
 		foreach (array_keys($set) as $nm) {
 			if (isset($exists[$ctype][$nm])) continue;
 			$nmSql = $dsql->realescape($nm);
 			$dsql->ExecuteNoneQuery("insert into `sea_credits`(name,uniqname,ename,type,sex,area,birthday,pic,intro,ischeck,addtime) values('$nmSql','$nmSql','',$ctype,0,'','','','',1,$now)");
+			$newCreditId = intval($dsql->GetLastID());
+			if ($newCreditId > 0) $insertedIds[] = $newCreditId;
 			$exists[$ctype][$nm] = 1;
 			$inserted++;
 		}
+	}
+	if ($insertedIds) {
+		meili_sync_credits($insertedIds, 'upsert', 10);
 	}
 	return array('actor' => count($names[1]), 'director' => count($names[2]), 'inserted' => $inserted);
 }
@@ -204,9 +208,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		$picSql = addslashes($pic);
 		if ($saveId > 0) {
 			$dsql->ExecuteNoneQuery("update `sea_credits` set name='$nameSql',uniqname='$uniqnameSql',ename='$enameSql',type=$ctype,sex=$sex,area='$areaSql',birthday='$birthdaySql',pic='$picSql',intro='$introSql',ischeck=$ischeck where id=$saveId");
+			meili_sync_credit($saveId, 'upsert');
 		} else {
 			$addtime = time();
 			$dsql->ExecuteNoneQuery("insert into `sea_credits`(name,uniqname,ename,type,sex,area,birthday,pic,intro,ischeck,addtime) values('$nameSql','$uniqnameSql','$enameSql',$ctype,$sex,'$areaSql','$birthdaySql','$picSql','$introSql',$ischeck,$addtime)");
+			$newCreditId = intval($dsql->GetLastID());
+			if ($newCreditId > 0) meili_sync_credit($newCreditId, 'upsert');
 		}
 		ShowMsg('演职人员保存成功！', 'admin_credits.php');
 		exit();
@@ -237,6 +244,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 				} else {
 					$newUniqSql = addslashes($newUniq);
 					$dsql->ExecuteNoneQuery("update `sea_credits` set uniqname='$newUniqSql' where id=$uid");
+					meili_sync_credit($uid, 'upsert');
 					$res = array('code' => 0, 'msg' => '', 'uniqname' => $newUniq);
 				}
 			}
@@ -248,6 +256,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		$delId = isset($_POST['id']) ? intval($_POST['id']) : 0;
 		if ($delId > 0) {
 			$dsql->ExecuteNoneQuery("delete from `sea_credits` where id=$delId");
+			meili_sync_credit($delId, 'delete');
 		}
 		ShowMsg('删除成功！', 'admin_credits.php');
 		exit();
@@ -261,6 +270,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		}
 		$ids = array_values(array_unique($ids));
 		$dsql->ExecuteNoneQuery("delete from `sea_credits` where id in (" . implode(',', $ids) . ")");
+		meili_sync_credits($ids, 'delete');
 		ShowMsg('批量删除成功！', 'admin_credits.php');
 		exit();
 	}
@@ -280,18 +290,52 @@ $pageSize = 20;
 $where = " where 1=1";
 if ($kw !== '') $where .= " and (name like '%" . addslashes($kw) . "%' or uniqname like '%" . addslashes($kw) . "%')";
 if ($filterType === 1 || $filterType === 2) $where .= " and type=$filterType";
-$countRow = $dsql->GetOne("select count(*) as dd from `sea_credits`" . $where);
-$total = is_array($countRow) ? intval($countRow['dd']) : 0;
-$totalPage = $total > 0 ? ceil($total / $pageSize) : 1;
-if ($page > $totalPage) $page = $totalPage;
-$offset = ($page - 1) * $pageSize;
-$rows = array();
-$dsql->SetQuery("select * from `sea_credits`" . $where . " order by id desc limit $offset,$pageSize");
-$dsql->Execute('creditslist');
-while ($r = $dsql->GetObject('creditslist')) {
-	$rows[] = $r;
+$meiliStart = microtime(true);
+$meiliAttempt = null;
+$meiliKeyword = stripslashes((string)$kw);
+$meiliFilters = array();
+if ($filterType === 1 || $filterType === 2) {
+	$meiliFilters[] = meili_filter_eq('type', $filterType, true);
 }
-unset($r);
+$meiliFilterSummary = implode(' AND ', $meiliFilters);
+$meiliRes = ($kw !== '' || $filterType === 1 || $filterType === 2) ? meili_credit_search_rows($meiliKeyword, $meiliFilters, array('id:desc'), $page, $pageSize, '*', 'admin_credits', array('filter_summary' => $meiliFilterSummary)) : array('ok' => false);
+$meiliUsed = false;
+if ($meiliRes['ok']) {
+	$total = intval($meiliRes['total']);
+	$totalPage = $total > 0 ? ceil($total / $pageSize) : 1;
+	if ($page > $totalPage) {
+		$page = $totalPage;
+		$meiliRes = meili_credit_search_rows($meiliKeyword, $meiliFilters, array('id:desc'), $page, $pageSize, '*', 'admin_credits', array('filter_summary' => $meiliFilterSummary));
+		if ($meiliRes['ok']) {
+			$total = intval($meiliRes['total']);
+			$totalPage = $total > 0 ? ceil($total / $pageSize) : 1;
+		}
+	}
+	$rows = array();
+	if (!empty($meiliRes['ok'])) {
+		foreach ($meiliRes['rows'] as $row) {
+			$rows[] = (object)$row;
+		}
+		$meiliUsed = true;
+	}
+}
+if (!$meiliUsed) {
+	$countRow = $dsql->GetOne("select count(*) as dd from `sea_credits`" . $where);
+	$total = is_array($countRow) ? intval($countRow['dd']) : 0;
+	$totalPage = $total > 0 ? ceil($total / $pageSize) : 1;
+	if ($page > $totalPage) $page = $totalPage;
+	$offset = ($page - 1) * $pageSize;
+	$rows = array();
+	$dsql->SetQuery("select * from `sea_credits`" . $where . " order by id desc limit $offset,$pageSize");
+	$dsql->Execute('creditslist');
+	while ($r = $dsql->GetObject('creditslist')) {
+		$rows[] = $r;
+	}
+	unset($r);
+	if (!empty($meiliRes['attempted'])) {
+		meili_record_fallback('admin_credits', $meiliKeyword, $meiliFilterSummary, $meiliRes, $total, $meiliStart);
+	}
+}
 
 ?>
 <!DOCTYPE html>
@@ -306,8 +350,11 @@ body{font-size:13px;color:#333;}
 .filter{margin:10px 0;padding:10px;background:#F9FBFD;border:1px solid #dbe6ee;}
 .filter input[type=text]{height:28px;box-sizing:border-box;padding:0 6px;}
 .filter select{height:28px;box-sizing:border-box;}
+.batch-bar{margin:10px 0;padding:8px 10px;background:#F9FBFD;border:1px solid #dbe6ee;display:flex;align-items:center;gap:14px;}
+.batch-bar label{cursor:pointer;user-select:none;}
 .btn{height:28px;line-height:26px;padding:0 12px;margin-right:6px;border:1px solid #c6dbe7;background:#f7fbfd;color:#0B4796;cursor:pointer;}
 .btn-primary{background:#E8F0FE;border-color:#b9d3f5;}
+body .filter input[type=submit]{height:auto;padding:5px 12px;font-size:12px;}
 .btn-danger{background:#FEF3F2;color:#B42318;border-color:#f3c8c4;}
 table.list{width:100%;border-collapse:collapse;background:#fff;}
 table.list td,table.list th{border-bottom:1px solid #e6eef4;padding:6px;text-align:left;white-space:nowrap;}
@@ -402,7 +449,6 @@ table.list img.avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;
 			<?php echo admin_csrf_field(); ?>
 			<input type="hidden" name="postaction" value="sync_from_video">
 		</form>
-		<input type="button" class="btn btn-danger" value="批量删除" onclick="batchDelete();">
 		<form method="post" action="admin_credits.php" id="batchForm" style="display:none;">
 			<?php echo admin_csrf_field(); ?>
 			<input type="hidden" name="postaction" value="batch_delete">
@@ -461,6 +507,10 @@ table.list img.avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;
 		<?php endforeach; ?>
 		</tbody>
 	</table>
+	<div class="batch-bar">
+		<label><input type="checkbox" id="checkAllIds" onclick="var a=document.getElementsByName('ids[]');for(var i=0;i<a.length;i++){a[i].checked=this.checked;}"> 全选</label>
+		<input type="button" class="btn btn-danger" value="批量删除" onclick="batchDelete();">
+	</div>
 	<div class="cuspages">
 		<div class="pages">
 			<?php
@@ -468,7 +518,7 @@ table.list img.avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;
 			if ($kw !== '') $qs[] = 'kw=' . urlencode($kw);
 			if ($filterType > 0) $qs[] = 'ftype=' . $filterType;
 			$qsBase = count($qs) > 0 ? implode('&', $qs) . '&' : '';
-			$pagelistLen = min(10, $totalPage);
+			$pagelistLen = min(3, $totalPage);
 			$beforePages = intval(ceil($pagelistLen / 2) - 1);
 			if ($page - $beforePages < 1) {
 				$beginPage = 1;
@@ -482,7 +532,7 @@ table.list img.avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;
 			}
 			$pageUrl = 'admin_credits.php?' . $qsBase . 'page=';
 			?>
-页次：<?php echo $page; ?>/<?php echo $totalPage; ?> 每页<?php echo $pageSize; ?> 总收录数据<?php echo $total; ?>条
+页<?php echo $page; ?>/<?php echo $totalPage; ?> 数<?php echo $pageSize; ?>/<?php echo $total; ?>
 			<a href="<?php echo $pageUrl; ?>1">首页</a>
 			<a href="<?php echo $pageUrl . max(1, $page - 1); ?>">上一页</a>
 			<?php for ($p = $beginPage; $p <= $endPage; $p++) { ?>
@@ -578,5 +628,6 @@ function batchDelete(){
 	document.getElementById('batchForm').submit();
 }
 </script>
+<?php viewFoot(); ?>
 </body>
 </html>

@@ -1,23 +1,17 @@
 <?php
 /**
- * Web Video.js 播放器同源接口。
- * GET 读取公开数据；POST 必须携带会话 CSRF 令牌并校验同源 Origin。
+ * Web ArtPlayer 播放器同源接口。
+ * GET 读取公开数据；POST 必须携带 CSRF 令牌并校验同源 Origin。
+ * 匿名访问不启动 Session，令牌使用签名 Cookie 无状态下发。
  */
 @ini_set('display_errors', '0');
 error_reporting(E_ALL & ~E_NOTICE & ~E_WARNING & ~E_DEPRECATED);
 $cfg_NotPrintHead = true;
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    $https = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off')
-        || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443
-        || (!empty($_SERVER['REQUEST_SCHEME']) && strtolower($_SERVER['REQUEST_SCHEME']) === 'https')
-        || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower(trim(explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO'])[0])) === 'https');
-    ini_set('session.cookie_httponly', '1');
-    ini_set('session.cookie_secure', $https ? '1' : '0');
-    session_start();
-}
 require_once __DIR__ . '/common.php';
 require_once sea_INC . '/danmaku.php';
 require_once sea_INC . '/player_ads.php';
+require_once sea_INC . '/interaction.php';
+require_once sea_INC . '/player_parse.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -25,7 +19,8 @@ header('Cache-Control: no-store');
 
 function player_api_output($data, $code = 200, $msg = 'success')
 {
-    if ($code >= 400) {
+    // 仅合法 HTTP 状态码才写入响应头，业务码（如 2001）只放在 JSON 体里
+    if ($code >= 400 && $code <= 599) {
         http_response_code($code);
     }
     echo json_encode(array('code' => $code, 'msg' => $msg, 'data' => $data, 'time' => time()), JSON_UNESCAPED_UNICODE);
@@ -47,13 +42,21 @@ foreach (array('HTTP_ORIGIN', 'HTTP_REFERER') as $header) {
     }
 }
 
-if (empty($_SESSION['player_csrf_token'])) {
-    $_SESSION['player_csrf_token'] = bin2hex(random_bytes(24));
+$playerCsrfToken = '';
+if (session_status() === PHP_SESSION_ACTIVE) {
+    if (empty($_SESSION['player_csrf_token'])) {
+        $cookiePlayerToken = sea_member_csrf_cookie_token('sea_player_csrf');
+        $_SESSION['player_csrf_token'] = $cookiePlayerToken !== '' ? $cookiePlayerToken : bin2hex(random_bytes(24));
+    }
+    $persistedPlayerToken = sea_member_csrf_persist('player_csrf_token', 'sea_player_csrf');
+    $playerCsrfToken = $persistedPlayerToken !== '' ? $persistedPlayerToken : (string)$_SESSION['player_csrf_token'];
+} else {
+    $playerCsrfToken = sea_member_csrf_cookie_issue('sea_player_csrf');
 }
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 if ($method === 'POST') {
     $token = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? $_POST['csrf_token'] ?? '');
-    if ($token === '' || !hash_equals((string)$_SESSION['player_csrf_token'], $token)) {
+    if ($token === '' || $playerCsrfToken === '' || !hash_equals($playerCsrfToken, $token)) {
         player_api_output(null, 403, '页面已过期，请刷新后重试');
     }
 }
@@ -69,13 +72,12 @@ if (is_string($raw) && trim($raw) !== '' && in_array(trim($raw)[0], array('{', '
 $params = array_merge($_GET, $_POST, $json);
 $ac = (string)($params['ac'] ?? $params['action'] ?? 'config');
 $uid = intval($_SESSION['sea_user_id'] ?? 0);
-dm_ensure_schema();
 dm_cleanup();
 
 switch ($ac) {
     case 'config':
         $config = dm_public_config($uid, 'web');
-        $config['csrf_token'] = $_SESSION['player_csrf_token'];
+        $config['csrf_token'] = $playerCsrfToken;
         player_api_output($config);
         break;
     case 'list':
@@ -92,11 +94,18 @@ switch ($ac) {
         if (empty($result['ok'])) {
             player_api_output(array('reason' => $result['reason'] ?? 'rejected'), intval($result['code'] ?? 400), $result['msg'] ?? '发送失败');
         }
-        player_api_output($result, 200, ($result['result'] ?? '') === 'pending' ? '已提交审核' : '发送成功');
+        player_api_output($result, 200, '发送成功');
         break;
     case 'report':
     case 'danmakureport':
         $result = dm_report($params, $uid);
+        if (empty($result['ok'])) {
+            player_api_output(array('reason' => $result['reason'] ?? 'rejected'), intval($result['code'] ?? 400), $result['msg'] ?? '举报失败');
+        }
+        player_api_output($result, 200, $result['msg'] ?? '举报成功');
+        break;
+    case 'commentreport':
+        $result = ci_report_comment(intval($params['cid'] ?? 0), $uid, (string)($params['reason'] ?? ''), (string)($params['detail'] ?? ''), dm_client_ip());
         if (empty($result['ok'])) {
             player_api_output(array('reason' => $result['reason'] ?? 'rejected'), intval($result['code'] ?? 400), $result['msg'] ?? '举报失败');
         }
@@ -116,6 +125,13 @@ switch ($ac) {
     case 'ads':
     case 'playerads':
         player_api_output(ads_for_playback($params, $uid, 'web'));
+        break;
+    case 'playparse':
+        $parseUrl = parse_input_url($params['url'] ?? '');
+        if ($parseUrl === '') {
+            player_api_output(null, 400, '缺少播放地址');
+        }
+        player_api_output(parse_resolve_all($parseUrl, (string)($params['from'] ?? '')));
         break;
     case 'adevent':
     case 'playeradevent':

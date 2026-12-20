@@ -166,6 +166,16 @@
 		if (!$.encode) $.encode = I(_)
 	};
 	this.get = function(C, B, _) {
+		// Legacy callers use ajax.get() for state-changing actions. Keep their
+		// callbacks, but send those operations as session-bound POST requests.
+		var writeActions = /[?&]action=(addfav|digg|tread|score|diggnews|treadnews|scorenews|hit|hitnews)(?:&|$)/i;
+		if (writeActions.test(C)) {
+			var tokenMeta = document.querySelector('meta[name="sea-csrf-token"]');
+			var token = tokenMeta ? tokenMeta.getAttribute('content') : '';
+			var query = C.split('?')[1] || '';
+			var body = query + (query ? '&' : '') + 'csrf_token=' + encodeURIComponent(token);
+			return A(C, body, B, "POST", $.async, _);
+		}
 		return A(C, "", B, "GET", $.async, _)
 	};
 	this.update = function(H, J, _, D, E) {

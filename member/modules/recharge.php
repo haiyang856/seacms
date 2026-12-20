@@ -16,14 +16,9 @@ if ($member_action == 'cz') {
         ShowMsg('充值卡号格式不正确', 'index.php?action=buy3');
         exit;
     }
-    $keyEsc = addslashes($key);
-    $card = $dsql->GetOne("SELECT * FROM sea_cck WHERE ckey='{$keyEsc}' limit 1");
+    $card = sea_db_get_one('SELECT id,climit,status,uid FROM sea_cck WHERE ckey=? LIMIT 1', 's', [$key]);
     if (!is_array($card)) {
         ShowMsg('充值卡不存在，请核对后重试', 'index.php?action=buy3');
-        exit;
-    }
-    if (intval($card['status']) !== 0) {
-        ShowMsg('该充值卡已被使用', 'index.php?action=buy3');
         exit;
     }
     $points = intval($card['climit']);
@@ -32,46 +27,44 @@ if ($member_action == 'cz') {
         exit;
     }
     $cardId = intval($card['id']);
-    $unameEsc = addslashes((string)$_SESSION['sea_user_name']);
-    $ip = netpay_client_ip();
-    $ua = isset($_SERVER['HTTP_USER_AGENT']) ? addslashes(substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 255)) : '';
+    $uname = (string)$_SESSION['sea_user_name'];
+    $ip = substr((string)netpay_client_ip(), 0, 45);
+    $ua = isset($_SERVER['HTTP_USER_AGENT']) ? substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 255) : '';
     $now = time();
-    $orderno = netpay_new_order_no();
-
-    $inTransaction = false;
-    if (function_exists('mysqli_begin_transaction') && is_object($dsql) && !empty($dsql->linkID)) {
-        @mysqli_begin_transaction($dsql->linkID);
-        $inTransaction = true;
+    $orderno = 'C' . $cardId . '_' . substr(hash('sha256', 'card:' . $cardId . ':' . $uid), 0, 20);
+    $prior = sea_db_get_one('SELECT id,status FROM sea_paylog WHERE orderno=? AND uid=? AND card_id=? LIMIT 1', 'sii', [$orderno, $uid, $cardId]);
+    if (is_array($prior) && intval($prior['status']) === 1) {
+        ShowMsg('该充值已到账，请勿重复兑换', 'index.php?action=buy3');
+        exit;
     }
-    $affected = $dsql->ExecuteNoneQuery2("UPDATE sea_cck SET status='1',usetime=NOW(),uname='{$unameEsc}',uid={$uid},rtype=1 WHERE id={$cardId} AND status='0'");
-    if (intval($affected) !== 1) {
-        if ($inTransaction) {
-            @mysqli_rollback($dsql->linkID);
-        }
+    if (intval($card['status']) !== 0 && intval($card['uid']) !== $uid) {
         ShowMsg('该充值卡已被使用', 'index.php?action=buy3');
         exit;
     }
-    $ok1 = $dsql->ExecuteNoneQuery("UPDATE sea_member SET points=points+{$points} WHERE id={$uid}");
-    $insertSql = "INSERT INTO sea_paylog
-        (orderno,uid,uname,rtype,channel,amount,currency,points,ratio,status,trade_no,card_id,card_key,parent_uid,dist_level,dist_rate,remark,ip,user_agent,ext,addtime,paytime)
-        VALUES
-        ('" . addslashes($orderno) . "',{$uid},'{$unameEsc}',1,'card',0,'POINTS',{$points},0,1,'',{$cardId},'" . $keyEsc . "',0,0,0,'充值卡充值','{$ip}','{$ua}','',{$now},{$now})";
-    $ok2 = $dsql->ExecuteNoneQuery($insertSql);
-    if (!$ok1 || !$ok2) {
-        if ($inTransaction) {
-            @mysqli_rollback($dsql->linkID);
+    try {
+        sea_db_tx_begin();
+        $claimed = sea_db_execute("UPDATE sea_cck SET status='1',usetime=NOW(),uname=?,uid=?,rtype=1 WHERE id=? AND status='0'", 'sii', [$uname, $uid, $cardId]);
+        if ($claimed['affected_rows'] !== 1) throw new RuntimeException('card_used');
+        $credited = sea_db_execute("UPDATE sea_member SET points=points+? WHERE id=?", 'ii', [$points, $uid]);
+        if ($credited['affected_rows'] !== 1) throw new RuntimeException('member_update_failed');
+        $log = sea_db_execute("INSERT INTO sea_paylog
+            (orderno,uid,uname,rtype,channel,amount,currency,points,ratio,status,trade_no,card_id,card_key,parent_uid,dist_level,dist_rate,remark,ip,user_agent,ext,addtime,paytime)
+            VALUES (?,?,?,1,'card',0,'POINTS',?,0,1,'',?,'',0,0,0,'充值卡充值',?,?,'',?,?)",
+            'sisiissii', [$orderno, $uid, $uname, $points, $cardId, $ip, $ua, $now, $now]);
+        $paylogId = intval($log['insert_id']);
+        if ($paylogId <= 0) throw new RuntimeException('paylog_insert_failed');
+        $linked = sea_db_execute('UPDATE sea_cck SET paylog_id=? WHERE id=? AND uid=?', 'iii', [$paylogId, $cardId, $uid]);
+        if ($linked['affected_rows'] !== 1) throw new RuntimeException('card_link_failed');
+        sea_db_tx_commit();
+    } catch (Throwable $e) {
+        sea_db_tx_rollback();
+        if ($e->getMessage() === 'card_used' || sea_db_is_duplicate($e)) {
+            ShowMsg('该充值卡已被使用或已处理，请勿重复提交', 'index.php?action=buy3');
+        } else {
+            error_log('[WEB RECHARGE CARD] uid=' . $uid . ' card=' . $cardId . ' err=' . intval($e->getCode()));
+            ShowMsg('充值未完成，请稍后核对余额或联系管理员', 'index.php?action=buy3');
         }
-        ShowMsg('充值失败，请稍后再试', 'index.php?action=buy3');
         exit;
-    }
-    if (!empty($dsql->linkID)) {
-        $paylogId = intval(mysqli_insert_id($dsql->linkID));
-        if ($paylogId > 0) {
-            $dsql->ExecuteNoneQuery("UPDATE sea_cck SET paylog_id={$paylogId} WHERE id={$cardId}");
-        }
-    }
-    if ($inTransaction) {
-        @mysqli_commit($dsql->linkID);
     }
     ShowMsg('恭喜！充值成功，' . $points . ' 积分已到账！', 'index.php?action=buy3');
     exit;

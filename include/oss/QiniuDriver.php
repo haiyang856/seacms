@@ -55,7 +55,6 @@ class SeaStorageQiniu extends SeaStorageBase
         $resp = curl_exec($ch);
         $err = curl_error($ch);
         $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
-        curl_close($ch);
         if (($code < 200 || $code >= 300) || $resp === false) {
             return $this->setError('上传失败 HTTP ' . $code . ' ' . $resp . ' ' . $err);
         }

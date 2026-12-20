@@ -22,8 +22,10 @@ if($GLOBALS['cfg_runmode2']==2||$GLOBALS['cfg_newsparamset']==0){
 	$tid = isset($tid) && is_numeric($tid) ? $tid : 0;
 	$page = isset($page) && is_numeric($page) ? $page : 1;
 }else{
-	$tid=${$GLOBALS['cfg_newsparamid']};
-	$page=${$GLOBALS['cfg_newsparampage']};
+	$paramIdName = isset($GLOBALS['cfg_newsparamid']) ? $GLOBALS['cfg_newsparamid'] : 'id';
+	$paramPageName = isset($GLOBALS['cfg_newsparampage']) ? $GLOBALS['cfg_newsparampage'] : 'page';
+	$tid = isset($GLOBALS[$paramIdName]) ? $GLOBALS[$paramIdName] : 0;
+	$page = isset($GLOBALS[$paramPageName]) ? $GLOBALS[$paramPageName] : 1;
 	$tid = isset($tid) && is_numeric($tid) ? $tid : 0;
 	$page = isset($page) && is_numeric($page) ? $page : 1;
 }
@@ -48,41 +50,89 @@ function echoChannel($typeId)
 	if (empty($pSize)) $pSize=12;
 	$typeIds = getTypeId($typeId,1);
 	$typename=getNewsTypeName($typeId);
-	$sql="select count(*) as dd from sea_news where tid in (".$typeIds.") AND n_recycled=0"; 
-	$row = $dsql->GetOne($sql);
-	if(is_array($row))
-	{
-		$TotalResult = $row['dd'];
+	$newsListChannelAllowed = function_exists('meili_cache_channel_allowed') ? meili_cache_channel_allowed('news_list') : true;
+	$redisListActive = $newsListChannelAllowed && function_exists('redis_opt_active') && redis_opt_active('list_cache_enabled');
+	$newsVersion = function_exists('redis_opt_version') ? redis_opt_version('news') : '1';
+	$newsTtl = function_exists('redis_opt_list_ttl') ? redis_opt_list_ttl() : 300;
+	$newsCountTtl = function_exists('redis_opt_count_ttl') ? redis_opt_count_ttl() : 600;
+	$TotalResult = null;
+	if ($redisListActive) {
+		$countKey = 'news:count:v' . $newsVersion . ':' . md5((string)$typeIds);
+		$cachedCount = redis_opt_cache_get($countKey, $countFound);
+		if ($countFound && is_numeric($cachedCount)) {
+			$TotalResult = intval($cachedCount);
+		}
 	}
-	else
-	{
-		$TotalResult = 0;
+	if ($TotalResult === null) {
+		$sql="select count(*) as dd from sea_news where tid in (".$typeIds.") AND n_recycled=0"; 
+		$row = $dsql->GetOne($sql);
+		if(is_array($row))
+		{
+			$TotalResult = intval($row['dd']);
+		}
+		else
+		{
+			$TotalResult = 0;
+		}
+		if ($redisListActive) {
+			redis_opt_cache_set($countKey, $TotalResult, $newsCountTtl);
+		}
 	}
 	$pCount = ceil($TotalResult/$pSize);
 	$currentTypeId = $typeId;
-	$cacheName = "parse_channel_".$currentTypeId.$GLOBALS['cfg_mskin'].$GLOBALS['isMobile'];
-	if($cfg_iscache){
-		if(chkFileCache($cacheName)){
-			$content = getFileCache($cacheName);
-		}else{
-			$content = parseChannelPart($channelTemplatePath,$currentTypeId);
-			$content = str_replace("{newspagelist:typename}",$typename,$content);
-			$content = str_replace("{newspagelist:keywords}",getNewsTypeKeywords($currentTypeId),$content);
-			$content = str_replace("{newspagelist:description}",getNewsTypeDescription($currentTypeId),$content);
-			$content = str_replace("{newspagelist:upid}",getUpId($typeId,1),$content);
-			$content = str_replace("{newspagelist:typeid}",$currentTypeId,$content);
-			setFileCache($cacheName,$content);
+	$listCacheKey = '';
+	$listCacheHit = false;
+	$content = '';
+	if ($redisListActive && $page >= 1 && $page <= 20) {
+		$tplMtime = @filemtime(sea_ROOT.$channelTemplatePath);
+		$listSignature = serialize(array(
+			'tid' => intval($typeId),
+			'typeIds' => (string)$typeIds,
+			'page' => intval($page),
+			'psize' => intval($pSize),
+			'mskin' => isset($GLOBALS['cfg_mskin']) ? $GLOBALS['cfg_mskin'] : '',
+			'mobile' => isset($GLOBALS['isMobile']) ? $GLOBALS['isMobile'] : '',
+			'style' => isset($GLOBALS['cfg_df_style']) ? $GLOBALS['cfg_df_style'] : '',
+			'html' => isset($GLOBALS['cfg_df_html']) ? $GLOBALS['cfg_df_html'] : '',
+			'tpl' => (string)$channelTemplatePath,
+			'tplmtime' => $tplMtime === false ? 0 : intval($tplMtime),
+			'ver' => (string)$newsVersion,
+		));
+		$listCacheKey = 'news:list:v' . $newsVersion . ':' . md5($listSignature);
+		$cachedContent = redis_opt_cache_get($listCacheKey, $listCacheFound);
+		if ($listCacheFound && is_string($cachedContent) && $cachedContent !== '') {
+			$content = $cachedContent;
+			$listCacheHit = true;
 		}
-	}else{
-			$content = parseChannelPart($channelTemplatePath,$currentTypeId);
-			$content = str_replace("{newspagelist:typename}",$typename,$content);
-			$content = str_replace("{newspagelist:keywords}",getNewsTypeKeywords($currentTypeId),$content);
-			$content = str_replace("{newspagelist:description}",getNewsTypeDescription($currentTypeId),$content);
-			$content = str_replace("{newspagelist:upid}",getUpId($typeId,1),$content);
-			$content = str_replace("{newspagelist:typeid}",$currentTypeId,$content);
 	}
-	$content=$mainClassObj->parseNewsPageList($content,$typeIds,$page,$pCount,'newspage',$currentTypeId);
-	$content=$mainClassObj->parseIf($content);
+	if (!$listCacheHit) {
+		$cacheName = "parse_channel_".$currentTypeId.$GLOBALS['cfg_mskin'].$GLOBALS['isMobile'];
+		if($cfg_iscache){
+			if(chkFileCache($cacheName)){
+				$content = getFileCache($cacheName);
+			}else{
+				$content = parseChannelPart($channelTemplatePath,$currentTypeId);
+				$content = str_replace("{newspagelist:typename}",$typename,$content);
+				$content = str_replace("{newspagelist:keywords}",getNewsTypeKeywords($currentTypeId),$content);
+				$content = str_replace("{newspagelist:description}",getNewsTypeDescription($currentTypeId),$content);
+				$content = str_replace("{newspagelist:upid}",getUpId($typeId,1),$content);
+				$content = str_replace("{newspagelist:typeid}",$currentTypeId,$content);
+				setFileCache($cacheName,$content);
+			}
+		}else{
+				$content = parseChannelPart($channelTemplatePath,$currentTypeId);
+				$content = str_replace("{newspagelist:typename}",$typename,$content);
+				$content = str_replace("{newspagelist:keywords}",getNewsTypeKeywords($currentTypeId),$content);
+				$content = str_replace("{newspagelist:description}",getNewsTypeDescription($currentTypeId),$content);
+				$content = str_replace("{newspagelist:upid}",getUpId($typeId,1),$content);
+				$content = str_replace("{newspagelist:typeid}",$currentTypeId,$content);
+		}
+		$content=$mainClassObj->parseNewsPageList($content,$typeIds,$page,$pCount,'newspage',$currentTypeId);
+		$content=$mainClassObj->parseIf($content);
+		if ($redisListActive && $listCacheKey !== '' && strlen($content) <= 524288) {
+			redis_opt_cache_set($listCacheKey, $content, $newsTtl);
+		}
+	}
 	$content=str_replace("{seacms:member}",front_member(),$content);
 	echo str_replace("{seacms:runinfo}",getRunTime($t1),$content) ;
 }

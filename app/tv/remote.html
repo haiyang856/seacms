@@ -7,6 +7,23 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>手机输入 · TV</title>
+  <script>
+    // 弹幕与评论统一使用 remote.php 的连续输入页，保留旧二维码链接兼容性。
+    (() => {
+      const params = new URLSearchParams(location.search)
+      const scope = params.get('scope') || (['search', 'danmaku', 'comment'].includes(params.get('mode')) ? params.get('mode') : '')
+      const session = params.get('s') || ''
+      const token = params.get('t') || ''
+      if (['search', 'danmaku', 'comment'].includes(scope) && session && token) {
+        const url = new URL('./remote.php', location.href)
+        url.searchParams.set('action', 'input')
+        url.searchParams.set('session', session)
+        url.searchParams.set('token', token)
+        url.searchParams.set('scope', scope)
+        location.replace(url.toString())
+      }
+    })()
+  </script>
   <style>
     :root { color-scheme: dark; --accent:#e8b66f; --text:#f1f0ed; --muted:#92959e; --line:rgba(255,255,255,.1); --surface:#17191f; }
     * { box-sizing:border-box; }
@@ -43,7 +60,14 @@
     .expired { display:none; margin-top:20px; padding:16px; border-radius:14px; background:rgba(239,143,134,.08); color:#efb3ad; font-size:14px; line-height:1.7; }
     .scope-search .auth-only, .scope-auth .search-only { display:none; }
     .search-box textarea { width:100%; min-height:108px; resize:vertical; padding:15px; border:1px solid rgba(255,255,255,.13); border-radius:14px; background:#0e1014; color:var(--text); font:inherit; font-size:18px; line-height:1.6; }
-    @media (max-width:380px) { h1 { font-size:25px; } form { padding:16px; } .captcha-refresh { width:108px; } }
+    textarea, input, button { scroll-margin-block:16px; }
+    body.keyboard-open main { padding-top:max(12px,env(safe-area-inset-top)); padding-bottom:calc(24px + var(--remote-keyboard-inset, 42vh) + env(safe-area-inset-bottom)); }
+    body.keyboard-open .brand, body.keyboard-open .intro, body.keyboard-open .status, body.keyboard-open .tips { display:none; }
+    body.keyboard-open h1 { margin:10px 0 0; font-size:22px; }
+    body.keyboard-open form { margin-top:12px; padding:16px; }
+    body.keyboard-open .search-box textarea { min-height:104px; max-height:30vh; resize:none; }
+    body.keyboard-open .message { min-height:0; margin-top:9px; }
+    @media (max-width:380px) { h1 { font-size:25px; } form { padding:16px; } .captcha-refresh { width:108px; } body.keyboard-open form { padding:13px; } }
   </style>
 </head>
 <body class="scope-auth">
@@ -65,14 +89,9 @@
   </form>
 
   <form id="danmaku-form" class="search-box" hidden>
-    <label for="danmaku-text">发送弹幕到电视</label>
-    <textarea id="danmaku-text" maxlength="128" placeholder="输入弹幕内容，电视会以当前登录会员身份发送"></textarea>
-    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-      <select id="danmaku-mode" style="height:40px;border-radius:10px;padding:0 10px;background:#0e1014;color:#fff;border:1px solid #ffffff20"><option value="right">滚动</option><option value="top">顶部</option><option value="bottom">底部</option></select>
-      <select id="danmaku-size" style="height:40px;border-radius:10px;padding:0 10px;background:#0e1014;color:#fff;border:1px solid #ffffff20"><option value="small">小字</option><option value="normal" selected>标准</option><option value="large">大字</option></select>
-      <input id="danmaku-color" type="color" value="#ffffff" style="width:52px;height:40px;background:none;border:0">
-    </div>
-    <button class="primary" id="danmaku-send" type="submit" style="margin-top:14px">发送到电视</button>
+    <label for="danmaku-text">输入弹幕文字</label>
+    <textarea id="danmaku-text" maxlength="120" placeholder="只同步文字到电视弹幕输入框，发布由电视端确认"></textarea>
+    <button class="primary" id="danmaku-send" type="submit" style="margin-top:14px">发送文字到电视输入框</button>
     <p class="message" id="danmaku-message" role="status"></p>
   </form>
 
@@ -107,6 +126,52 @@
   let brandName = ''
   const $ = (id) => document.getElementById(id)
 
+  const viewport = window.visualViewport
+  const coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches
+  let revealTimer = 0
+  function activeTextInput() {
+    const el = document.activeElement
+    return el && /^(TEXTAREA|INPUT)$/.test(el.tagName) && el.closest('form') ? el : null
+  }
+  function revealActiveInput() {
+    const input = activeTextInput()
+    if (!input) return
+    const form = input.closest('form')
+    const send = form && form.classList.contains('search-box') ? form.querySelector('button.primary') : null
+    const top = viewport ? viewport.offsetTop : 0
+    const bottom = top + (viewport ? viewport.height : window.innerHeight)
+    const inputRect = input.getBoundingClientRect()
+    const sendRect = send ? send.getBoundingClientRect() : null
+    const groupTop = inputRect.top - 12
+    const groupBottom = Math.max(inputRect.bottom, sendRect ? sendRect.bottom : 0) + 18
+    if (groupBottom > bottom - 12) window.scrollBy({ top: groupBottom - bottom + 24, behavior: 'auto' })
+    else if (groupTop < top + 12) window.scrollBy({ top: groupTop - top - 16, behavior: 'auto' })
+  }
+  function syncKeyboardLayout() {
+    const input = activeTextInput()
+    const keyboardInset = viewport ? Math.max(0, window.innerHeight - viewport.height) : 0
+    const resizedByKeyboard = keyboardInset > 100
+    document.body.classList.toggle('keyboard-open', !!input && (coarsePointer || resizedByKeyboard))
+    if (input && keyboardInset > 8) document.documentElement.style.setProperty('--remote-keyboard-inset', `${Math.round(keyboardInset)}px`)
+    else document.documentElement.style.removeProperty('--remote-keyboard-inset')
+    if (input) revealActiveInput()
+  }
+  function scheduleReveal() {
+    requestAnimationFrame(syncKeyboardLayout)
+    clearTimeout(revealTimer)
+    revealTimer = setTimeout(syncKeyboardLayout, 260)
+    setTimeout(revealActiveInput, 620)
+  }
+  document.addEventListener('focusin', (event) => {
+    if (/^(TEXTAREA|INPUT)$/.test(event.target.tagName)) scheduleReveal()
+  })
+  document.addEventListener('focusout', () => setTimeout(syncKeyboardLayout, 80))
+  if (viewport) {
+    viewport.addEventListener('resize', scheduleReveal)
+    viewport.addEventListener('scroll', syncKeyboardLayout)
+  }
+  window.addEventListener('orientationchange', scheduleReveal)
+
   function applyBrand(name) {
     brandName = String(name || '').trim()
     if (!brandName) return
@@ -123,7 +188,8 @@
     document.querySelector('.tabs').hidden = true
     $('search-form').hidden = true
     $('danmaku-form').hidden = scope !== 'danmaku'
-    $('search-examples').hidden = true
+    const examples = $('search-examples')
+    if (examples) examples.hidden = true
     $('page-title').textContent = scope === 'danmaku' ? '发送弹幕到电视' : '在手机上输入'
     $('page-intro').textContent = scope === 'danmaku' ? '输入文字并发送，电视使用当前登录会员身份发布。' : '输入片名、演员或导演，发送后电视自动搜索。'
     document.querySelector('.tips strong').nextSibling.textContent = '配对有效期 10 分钟，指令读取一次后立即清除；手机不会获得电视账号会话。'
@@ -203,12 +269,10 @@
     if (!text) { $('danmaku-message').className = 'message error'; $('danmaku-message').textContent = '请先输入弹幕内容'; return }
     $('danmaku-send').disabled = true
     try {
-      await post({ text, mode: $('danmaku-mode').value, size: $('danmaku-size').value, color: $('danmaku-color').value })
+      await post({ text })
       $('danmaku-message').className = 'message'
-      $('danmaku-message').textContent = '已发送到电视，可继续输入下一条。'
-      $('danmaku-text').value = ''
-      setStatus('电视正在处理')
-      resultTimer = setTimeout(pollResult, 1200)
+      $('danmaku-message').textContent = '文字已发送到电视输入框，请在电视上确认后发布。'
+      setStatus('文字已送达电视')
     } catch (error) {
       $('danmaku-message').className = 'message error'
       $('danmaku-message').textContent = error.message

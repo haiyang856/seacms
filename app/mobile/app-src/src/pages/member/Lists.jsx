@@ -28,7 +28,9 @@ const CONFIG = {
   danmaku: {
     title: '我的弹幕',
     endpoint: 'danmakemine',
-    empty: '还没有发送过弹幕'
+    empty: '还没有发送过弹幕',
+    confirm: '确定要删除这条弹幕吗？删除后不可恢复。',
+    remove: (id) => apiPost('delmydanmaku', { id })
   },
   replies: {
     title: '回复我的',
@@ -63,6 +65,7 @@ export default function MemberList({ type = 'favorites' }) {
   const [replyId, setReplyId] = useState(0)
   const [replyText, setReplyText] = useState('')
   const [sending, setSending] = useState(false)
+  const [removingId, setRemovingId] = useState(0)
 
   const fetchPage = (next) =>
     apiGet(cfg.endpoint, { page: next, pagesize: 20 }).then((data) => ({
@@ -142,13 +145,16 @@ export default function MemberList({ type = 'favorites' }) {
   }
 
   const remove = async (id) => {
-    if (!cfg.remove) return
-    if (!window.confirm('确认删除这条记录？')) return
+    if (!cfg.remove || removingId) return
+    if (!(await window.confirm(cfg.confirm || '确认删除这条记录？'))) return
+    setRemovingId(id)
     try {
       await cfg.remove(id)
       setItems((prev) => prev.filter((item) => item.id !== id))
     } catch (err) {
       window.alert(err.message || '删除失败')
+    } finally {
+      setRemovingId(0)
     }
   }
 
@@ -199,8 +205,8 @@ export default function MemberList({ type = 'favorites' }) {
               </div>
               <p className="m-item__text">{item.msg}</p>
               <div className="m-item__foot">
-                <span className={`m-tag${item.ischeck ? ' is-ok' : ' is-wait'}`}>
-                  {item.ischeck ? '已通过' : '审核中'}
+                <span className={`m-tag${item.report_hidden ? ' is-wait' : item.ischeck ? ' is-ok' : ' is-wait'}`}>
+                  {item.report_hidden ? '已隐藏' : item.ischeck ? '已通过' : '审核中'}
                 </span>
                 {item.mtype === 0 ? (
                   <Link className="m-link" to={`/detail/${item.vid}`}>
@@ -215,18 +221,22 @@ export default function MemberList({ type = 'favorites' }) {
           )
         }
         if (type === 'danmaku') {
-          const status = Number(item.status)
-          const statusText = ['待审核', '已通过', '已驳回', '举报隐藏'][status] || '未知'
           return (
             <article className="m-item" key={item.id}>
               <div className="m-item__head"><strong>{item.name || '影片'}</strong><span>{formatTime(item.dtime)}</span></div>
               <p className="m-item__text">{item.msg}</p>
               <div className="m-item__foot">
-                <span className={`m-tag${status === 1 ? ' is-ok' : ' is-wait'}`}>{statusText}</span>
-                <span className="muted">{Math.floor(Number(item.time || 0) / 60)}:{String(Math.floor(Number(item.time || 0) % 60)).padStart(2, '0')}</span>
+                <span className="muted">播放点 {Math.floor(Number(item.time || 0) / 60)}:{String(Math.floor(Number(item.time || 0) % 60)).padStart(2, '0')}</span>
                 {item.vid > 0 ? <Link className="m-link" to={`/play/${item.vid}?s=${item.source_no || 0}&e=${item.episode_no || 0}&dmtime=${Math.round(item.time || 0)}`}>继续播放</Link> : null}
+                <button
+                  type="button"
+                  className="m-link m-link--danger"
+                  disabled={removingId === item.id}
+                  onClick={() => remove(item.id)}
+                >
+                  {removingId === item.id ? '删除中…' : '删除'}
+                </button>
               </div>
-              {item.reason && status !== 1 ? <p className="m-item__quote">原因：{item.reason}</p> : null}
             </article>
           )
         }

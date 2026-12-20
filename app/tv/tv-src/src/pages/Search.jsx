@@ -29,6 +29,7 @@ export default function Search() {
   const hot = useVideoFeed({ order: 'hit' }, 12, !keyword)
   const results = useVideoFeed({ keyword: searchKeyword, order: 'hit' }, 30, !!keyword, pinyinMode ? pinyinSearch : null)
   const inputRef = useRef(null)
+  const remotePairRef = useRef(null)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -37,13 +38,13 @@ export default function Search() {
     setValue(next)
   }, [params])
 
-  const submit = (word = value) => {
+  const submit = (word = value, focusKey = '') => {
     const next = String(word).trim().slice(0, 40)
     if (!next) { showToast('请输入片名、演员、导演或拼音'); inputRef.current?.focus(); return }
     setValue(next)
     setKeyword(next)
     addSearch(next)
-    setPendingFocus(document.activeElement?.dataset?.focusKey || 'search-input')
+    setPendingFocus(focusKey || document.activeElement?.dataset?.focusKey || 'search-input')
     setParams({ q: next })
   }
 
@@ -84,9 +85,12 @@ export default function Search() {
     return () => document.removeEventListener('keydown', onBottomKey, true)
   }, [])
 
-  const receiveRemote = (word) => {
+  const receiveRemote = (command) => {
+    if (command?.type !== 'search') return
+    const next = String(command.payload?.text || command.keyword || '').slice(0, 40)
+    if (!next) return
     setRemoteOpen(false)
-    submit(word)
+    submit(next, 'search-submit')
   }
 
   const configuredWords = (site?.hot_keywords || []).map((item) => typeof item === 'string' ? item : item.keyword).filter(Boolean)
@@ -154,7 +158,7 @@ export default function Search() {
         </button>)}</div></section> : null}
       </div>}
     </section>
-    {remoteOpen ? <RemotePairing onClose={() => setRemoteOpen(false)} onCommand={receiveRemote} showToast={showToast} /> : null}
+    {remoteOpen ? <RemotePairing scope="search" continuous onPair={(pair) => { remotePairRef.current = pair }} onClose={() => { setRemoteOpen(false); remotePairRef.current = null; requestAnimationFrame(() => focusByKey('search-remote')) }} onCommand={receiveRemote} showToast={showToast} /> : null}
   </div>
 }
 

@@ -35,27 +35,19 @@ a{text-decoration:none;color:inherit}
 .panel-body{padding:12px 16px}
 
 /* 待审列表 */
-.wait-list{display:flex;flex-direction:column;gap:0}
-.wait-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #fafafa}
-.wait-item:last-child{border-bottom:none}
-.wait-item-left{display:flex;align-items:center;gap:8px}
-.wait-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
-.wait-dot.red{background:#47a4db}
-.wait-dot.orange{background:#47a4db}
-.wait-dot.blue{background:#47a4db}
-.wait-name{font-size:13px;color:#606266}
-.wait-bar-wrap{flex:1;max-width:140px;height:6px;background:#f0f0f0;border-radius:3px;overflow:hidden;margin:0 10px}
-.wait-bar{height:100%;border-radius:3px;transition:width .5s ease}
-.wait-bar.red{background:#47a4db}
-.wait-bar.orange{background:#47a4db}
-.wait-bar.blue{background:#47a4db}
-.wait-badge{display:inline-block;min-width:24px;padding:2px 8px;border-radius:10px;font-size: 13px;font-weight:600;text-align:center;color:#fff}
-.badge-red{background:#47a4db}
-.badge-orange{background:#47a4db}
-.badge-blue{background:#47a4db}
-.badge-gray{background:#c0c4cc}
-.wait-link{font-size: 13px;color:#909399;margin-left:6px}
-.wait-link:hover{color:#47a4db}
+.wait-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.wait-panel .panel-header{padding:10px 14px}
+.wait-panel .panel-body{padding:10px 12px 12px}
+.wait-total{font-size:11px;color:#909399;background:#f3f5f8;padding:2px 9px;border-radius:10px;line-height:1.5}
+.wait-total.has{color:#475467;background:#e9edf2;font-weight:600}
+.wait-item{position:relative;display:flex;align-items:center;gap:7px;padding:7px 8px;background:#f9fafb;border:1px solid #edf0f3;border-radius:7px;transition:background .18s,border-color .18s,box-shadow .18s}
+.wait-item:hover{background:#f4f6f8;border-color:#dbe2ea;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.wait-ico{width:20px;height:20px;border-radius:5px;background:#eef1f5;color:#667085;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.wait-name{font-size:12px;font-weight:500;color:#344054;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wait-badge{display:inline-block;min-width:22px;padding:0 6px;border-radius:9px;font-size:11px;font-weight:600;line-height:18px;text-align:center;color:#fff;background:#c0c4cc;flex-shrink:0}
+.wait-item.is-active .wait-badge{background:#667085}
+.wait-link{flex-shrink:0;padding:1px 7px;border-radius:4px;font-size:11px;color:#667085;background:#eef1f5;white-space:nowrap;transition:background .18s,color .18s}
+.wait-link:hover{background:#667085;color:#fff}
 
 /* 系统信息表格 */
 .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:0}
@@ -103,8 +95,31 @@ a{text-decoration:none;color:inherit}
 .update-tip-text{flex:1;font-size:13px;color:#31556e;line-height:1.6}
 .update-tip-text b{color:#1a5fb4}
 .update-tip-note{font-size:12px;color:#7b95a8;margin-left:6px}
+.update-tip-time{font-size:11px;color:#a3b8c8;margin-left:4px}
 .update-tip-btn{flex-shrink:0;padding:6px 16px;border-radius:4px;background:#23a55a;color:#fff;font-size:13px;font-weight:600;transition:background .2s}
 .update-tip-btn:hover{background:#1c8a4b}
+
+/* 性能与加速状态栏 */
+.perf-bar{background:#fff;border-radius:8px;padding:12px 16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
+.perf-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.perf-title{font-size:14px;font-weight:600;color:#1a1f36;display:flex;align-items:center;gap:6px}
+.perf-title .dot{width:8px;height:8px;border-radius:50%;background:#47a4db;display:inline-block}
+.perf-note{font-size:11px;color:#909399}
+.perf-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.perf-item{background:#fafbfc;border:1px solid #eef0f3;border-left:3px solid #c0c4cc;border-radius:6px;padding:9px 11px;min-width:0}
+.perf-item.ok{border-left-color:#23a55a;background:#f5fbf7}
+.perf-item.warn{border-left-color:#e6a23c;background:#fffaf2}
+.perf-item.err{border-left-color:#f56c6c;background:#fff6f6}
+.perf-item.off{border-left-color:#c0c4cc;background:#fafbfc}
+.perf-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.perf-name{font-size:13px;font-weight:600;color:#1a1f36;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perf-badge{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;line-height:1.6;white-space:nowrap;flex-shrink:0}
+.perf-badge.ok{background:#e6f6ec;color:#1c8a4b}
+.perf-badge.warn{background:#fdf2e2;color:#b76e00}
+.perf-badge.err{background:#fde8e8;color:#d93025}
+.perf-badge.off{background:#eef0f3;color:#7a8699}
+.perf-detail{font-size:11px;color:#606266;margin-top:5px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perf-benefit{font-size:11px;color:#909399;margin-top:3px;line-height:1.5}
 
 /* 底部版权 */
 .footer-bar{text-align:center;padding:10px;font-size:11px;color:#c0c4cc}
@@ -112,8 +127,9 @@ a{text-decoration:none;color:inherit}
 .footer-bar a:hover{color:#47a4db}
 
 /* 响应式 */
-@media(max-width:1200px){.stats-row{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:768px){.stats-row{grid-template-columns:repeat(2,1fr)}.main-grid{grid-template-columns:1fr}}
+@media(max-width:1200px){.stats-row{grid-template-columns:repeat(3,1fr)}.perf-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:768px){.stats-row{grid-template-columns:repeat(2,1fr)}.main-grid{grid-template-columns:1fr}.perf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.perf-grid{grid-template-columns:1fr}.wait-list{grid-template-columns:1fr}}
 
 /* 每5秒刷新时间 */
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
@@ -121,6 +137,26 @@ a{text-decoration:none;color:inherit}
 </style>
 </head>
 <body>
+
+<!-- 性能与加速状态 -->
+<div class="perf-bar">
+  <div class="perf-head">
+    <div class="perf-title"><span class="dot"></span>性能与加速状态</div>
+    <span class="perf-note">百万数据 · 毫秒响应</span>
+  </div>
+  <div class="perf-grid">
+    <?php foreach($perfItems as $perfItem): ?>
+    <div class="perf-item <?php echo htmlspecialchars($perfItem['class'], ENT_QUOTES, 'utf-8'); ?>">
+      <div class="perf-top">
+        <span class="perf-name"><?php echo htmlspecialchars($perfItem['name'], ENT_QUOTES, 'utf-8'); ?></span>
+        <span class="perf-badge <?php echo htmlspecialchars($perfItem['class'], ENT_QUOTES, 'utf-8'); ?>"><?php echo htmlspecialchars($perfItem['label'], ENT_QUOTES, 'utf-8'); ?></span>
+      </div>
+      <div class="perf-detail" title="<?php echo htmlspecialchars($perfItem['detail'], ENT_QUOTES, 'utf-8'); ?>"><?php echo htmlspecialchars($perfItem['detail'], ENT_QUOTES, 'utf-8'); ?></div>
+      <div class="perf-benefit">收益：<?php echo htmlspecialchars($perfItem['benefit'], ENT_QUOTES, 'utf-8'); ?></div>
+    </div>
+    <?php endforeach; ?>
+  </div>
+</div>
 
 <?php if(!empty($updTipHasNew) && is_array($updTipRemoteVer)): ?>
 <!-- 升级提示 -->
@@ -130,73 +166,71 @@ a{text-decoration:none;color:inherit}
   </div>
   <div class="update-tip-text">
     发现新版本 <b>V<?php echo htmlspecialchars($updTipRemoteVer['ver'], ENT_QUOTES, 'utf-8'); ?></b>
+    <span class="update-tip-time"><?php echo htmlspecialchars($updTipRemoteTimeText, ENT_QUOTES, 'utf-8'); ?></span>
     <span class="update-tip-note">当前版本 V<?php echo htmlspecialchars($updTipLocalVer['ver'] !== '' ? $updTipLocalVer['ver'] : '未知', ENT_QUOTES, 'utf-8'); ?></span>
+    <span class="update-tip-time"><?php echo htmlspecialchars($updTipLocalTimeText, ENT_QUOTES, 'utf-8'); ?></span>
   </div>
   <a class="update-tip-btn" href="javascript:void(0);" onclick="parent.addTab('admin_update.php','在线升级');return false;">立即升级</a>
 </div>
 <?php endif; ?>
 
-<!-- 统计卡片行 -->
-<div class="stats-row">
-  <div class="stat-card">
-    <div class="stat-icon vod"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg></div>
-    <div class="stat-info"><div class="stat-num"><?php echo $vodTotal['dd']; ?></div><div class="stat-label">视频总数</div><div class="stat-sub">今日 +<?php echo $todayVod['dd']; ?></div></div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-icon news"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg></div>
-    <div class="stat-info"><div class="stat-num"><?php echo $newsTotal['dd']; ?></div><div class="stat-label">文章总数</div><div class="stat-sub">今日 +<?php echo $todayNews['dd']; ?></div></div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-icon user"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
-    <div class="stat-info"><div class="stat-num"><?php echo $userTotal['dd']; ?></div><div class="stat-label">会员总数</div><div class="stat-sub">今日 +<?php echo $todayUser['dd']; ?></div></div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-icon wait"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>
-    <div class="stat-info"><div class="stat-num"><?php echo $remotePicTotal; ?></div><div class="stat-label">远程图片数</div><div class="stat-sub">视频<?php echo $remotePic['dd']; ?> + 文章<?php echo $remotePicNews['dd']; ?></div></div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-icon type"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div>
-    <div class="stat-info"><div class="stat-num"><?php echo $allTypeTotal; ?></div><div class="stat-label">分类总数</div><div class="stat-sub">视频<?php echo $vodTypeTotal['dd']; ?> + 文章<?php echo $newsTypeTotal['dd']; ?></div></div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-icon today"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
-    <div class="stat-info"><div class="stat-num live-time"><?php echo date('H:i'); ?></div><div class="stat-label">服务器时间</div><div class="stat-sub"><?php echo $serverDay; ?></div></div>
-  </div>
-</div>
-
 <!-- 两列主内容区 -->
 <div class="main-grid">
   <!-- 左：待审核事项 -->
-  <div class="panel">
+  <div class="panel wait-panel">
     <div class="panel-header">
       <div class="panel-title">待审核事项</div>
-      <span style="font-size: 13px;color:#909399;">共 <?php echo $totalWait; ?> 条</span>
+      <span class="wait-total<?php echo $totalWait > 0 ? ' has' : ''; ?>">共 <?php echo $totalWait; ?> 条</span>
     </div>
     <div class="panel-body">
       <div class="wait-list">
-        <div class="wait-item">
-          <div class="wait-item-left"><span class="wait-dot red"></span><span class="wait-name">留言审核</span></div>
-          <div class="wait-bar-wrap"><div class="wait-bar red" style="width:<?php echo $maxWait>0 ? round($gbookWait['dd']/$maxWait*100) : 0; ?>%"></div></div>
-          <span class="wait-badge <?php echo $gbookWait['dd'] > 0 ? 'badge-red' : 'badge-gray'; ?>"><?php echo $gbookWait['dd']; ?></span>
-          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_comment.php?action=gbook','留言审核');return false;">处理 &raquo;</a>
+        <div class="wait-item<?php echo $gbookWait['dd'] > 0 ? ' is-active' : ''; ?>">
+          <span class="wait-ico">言</span>
+          <span class="wait-name">留言审核</span>
+          <span class="wait-badge"><?php echo $gbookWait['dd']; ?></span>
+          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_comment.php?action=gbook','留言审核');return false;">处理</a>
         </div>
-        <div class="wait-item">
-          <div class="wait-item-left"><span class="wait-dot orange"></span><span class="wait-name">报错处理</span></div>
-          <div class="wait-bar-wrap"><div class="wait-bar orange" style="width:<?php echo $maxWait>0 ? round($errWait['dd']/$maxWait*100) : 0; ?>%"></div></div>
-          <span class="wait-badge <?php echo $errWait['dd'] > 0 ? 'badge-orange' : 'badge-gray'; ?>"><?php echo $errWait['dd']; ?></span>
-          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_comment.php?action=reporterror','报错处理');return false;">处理 &raquo;</a>
+        <div class="wait-item<?php echo $errWait['dd'] > 0 ? ' is-active' : ''; ?>">
+          <span class="wait-ico">错</span>
+          <span class="wait-name">报错处理</span>
+          <span class="wait-badge"><?php echo $errWait['dd']; ?></span>
+          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_comment.php?action=reporterror','报错处理');return false;">处理</a>
         </div>
-        <div class="wait-item">
-          <div class="wait-item-left"><span class="wait-dot blue"></span><span class="wait-name">视频评论</span></div>
-          <div class="wait-bar-wrap"><div class="wait-bar blue" style="width:<?php echo $maxWait>0 ? round($vplWait['dd']/$maxWait*100) : 0; ?>%"></div></div>
-          <span class="wait-badge <?php echo $vplWait['dd'] > 0 ? 'badge-blue' : 'badge-gray'; ?>"><?php echo $vplWait['dd']; ?></span>
-          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_comment.php','视频评论列表');return false;">处理 &raquo;</a>
+        <div class="wait-item<?php echo $videoCommentHidden > 0 ? ' is-active' : ''; ?>">
+          <span class="wait-ico">评</span>
+          <span class="wait-name">视频评论隐藏审核</span>
+          <span class="wait-badge"><?php echo $videoCommentHidden; ?></span>
+          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_comment.php?action=comment&amp;hidden=hide','视频评论隐藏审核');return false;">处理</a>
         </div>
-        <div class="wait-item">
-          <div class="wait-item-left"><span class="wait-dot blue"></span><span class="wait-name">文章评论</span></div>
-          <div class="wait-bar-wrap"><div class="wait-bar blue" style="width:<?php echo $maxWait>0 ? round($nplWait['dd']/$maxWait*100) : 0; ?>%"></div></div>
-          <span class="wait-badge <?php echo $nplWait['dd'] > 0 ? 'badge-blue' : 'badge-gray'; ?>"><?php echo $nplWait['dd']; ?></span>
-          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_comment_news.php','文章评论列表');return false;">处理 &raquo;</a>
+        <div class="wait-item<?php echo $newsCommentHidden > 0 ? ' is-active' : ''; ?>">
+          <span class="wait-ico">闻</span>
+          <span class="wait-name">新闻评论隐藏审核</span>
+          <span class="wait-badge"><?php echo $newsCommentHidden; ?></span>
+          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_comment_news.php?action=comment&amp;hidden=hide','新闻评论隐藏审核');return false;">处理</a>
+        </div>
+        <div class="wait-item<?php echo $danmakuHidden > 0 ? ' is-active' : ''; ?>">
+          <span class="wait-ico">幕</span>
+          <span class="wait-name">弹幕隐藏审核</span>
+          <span class="wait-badge"><?php echo $danmakuHidden; ?></span>
+          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_dm.php?status=hide','弹幕隐藏审核');return false;">处理</a>
+        </div>
+        <div class="wait-item<?php echo $danmakuReportWait > 0 ? ' is-active' : ''; ?>">
+          <span class="wait-ico">举</span>
+          <span class="wait-name">弹幕举报待处理</span>
+          <span class="wait-badge"><?php echo $danmakuReportWait; ?></span>
+          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_report.php?type=danmaku&amp;handle=pending','弹幕举报待处理');return false;">处理</a>
+        </div>
+        <div class="wait-item<?php echo $videoCommentReportWait > 0 ? ' is-active' : ''; ?>">
+          <span class="wait-ico">举</span>
+          <span class="wait-name">视频举报待处理</span>
+          <span class="wait-badge"><?php echo $videoCommentReportWait; ?></span>
+          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_report.php?type=comment&amp;handle=pending','视频举报待处理');return false;">处理</a>
+        </div>
+        <div class="wait-item<?php echo $newsCommentReportWait > 0 ? ' is-active' : ''; ?>">
+          <span class="wait-ico">举</span>
+          <span class="wait-name">新闻举报待处理</span>
+          <span class="wait-badge"><?php echo $newsCommentReportWait; ?></span>
+          <a class="wait-link" href="javascript:void(0);" onclick="parent.addTab('admin_report.php?type=newscomment&amp;handle=pending','新闻举报待处理');return false;">处理</a>
         </div>
       </div>
     </div>
@@ -494,14 +528,13 @@ a{text-decoration:none;color:inherit}
     <?php echo $cfg_version; ?>&nbsp;「<?php echo $cfg_version_time; ?>」
   </div>
 </div>
-<?php echo $info; ?>
+<?php /* 外部版本信息脚本已移除 */ ?>
 <!-- 底部 -->
 <div class="footer-bar">
 <?php
 viewFoot();
 ?>
 </div>
-
 
 </body>
 </html>

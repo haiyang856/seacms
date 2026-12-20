@@ -56,45 +56,9 @@ if($action==''){
 	}else if(strpos($url,"www.tudou.com")>0)
 	{
 		echo gatherTuDou($url);
-	}else if(strpos($url,"www.56.com")>0)
+	}else if(stripos($url,"56.com") !== false)
 	{
-		if(strpos($url,"/album")>0){
-			$substring1 = gsubStr($url,"http://","album");
-			$vid=gsubStr($url,"-aid-",".");
-			$playurl = "http://".$substring1."album_v2/album_videolist.phtml?callback=albumV2.callback&aid=".$vid."&o=0";
-			$pageStr = get($playurl);
-			preg_match_all("/\"video_id\":\"(.*?)\",\"video_title\":\"(.*?)\"/is",$pageStr,$matches);
-			$matcheslen=count($matches[1]);
-			for($j=0;$j<$matcheslen;$j++)
-			{	
-				$id=$matches[1][$j];
-				$title=$matches[2][$j];
-				$title=trim($title);
-				if(empty($title)||strpos($result,$id))continue;
-				$result = $result.$title.'$'.$id.'$hd_56'."\r\n";
-			}
-			$result=rtrim($result,"\r\n");
-			echo $result;
-		}elseif(strpos($url,"/play_album-")>0){
-			$allstr=get($url);
-			$paras=gsubstr($allstr,"img_host=","'");
-			$title=trim(gsubstr($allstr,"tit=","&"));
-			$id=gsubstr($allstr,"&vid=","&");
-			$result=$result.$title.'$'.$id.'$hd_56'."\r\n";
-			echo $result;
-		}
-		else{
-			$allstr=get($url);
-			$title=trim(gsubstr($allstr,"\"Subject\":\"","\""));
-			$title=decodeSohu($title);
-			$id=gsubstr($url,"/v_",".html");
-			if(!empty($id))
-				$result=$title.'$'.$id.'$hd_56';
-			else 
-				$id=gsubstr($allstr,"var _oFlv_o = '","'");
-				$result=$title.'$'.de56($id).'$hd_56';
-			echo $result;
-		}
+		echo '56采集来源已停用';
 	}else if(strpos($url,"v.ku6.com")>0)
 	{
 		if(strpos($url,"playlist/")>0)

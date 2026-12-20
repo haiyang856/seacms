@@ -65,7 +65,7 @@ if ($n_recycled=="ok") $sqlStr="select d.n_id,d.n_title,d.n_hit,0,d.tid,d.n_addt
 <div style="background-color:#CCFFFF; margin:auto;width:99%;padding-top:5px; padding-bottom:5px;">
 
 <?php
-	echo "<a href=?action=topicdelall&tid=$tid><font color=red>【X全部清除X】</font></a><br>";
+	echo "<a href=?action=topicdelall&tid=$tid&csrf_token=".urlencode(admin_csrf_token())."><font color=red>【X全部清除X】</font></a><br>";
 if($ts !=="")
 {
 	$t=str_replace('ttttt',',',$ts);
@@ -74,7 +74,7 @@ if($ts !=="")
 	$dsql->Execute('al') ;
 	while($row=$dsql->GetObject('al'))
 	{
-	echo "<a href=?action=topicdel&nid=$row->n_id&tid=$tid>$row->n_title X</a>&nbsp;&nbsp;&nbsp;";
+	echo "<a href=?action=topicdel&nid=$row->n_id&tid=$tid&csrf_token=".urlencode(admin_csrf_token()).">$row->n_title X</a>&nbsp;&nbsp;&nbsp;";
 	}
 }
 else
@@ -161,7 +161,7 @@ $contentUrl=getArticleLink($row->tid,$n_id,'');
 			}
 			else
 			{
-			echo "<a href=?action=topicadd&nid=$n_id&tid=$tid>插入数据</a>";
+			echo "<a href=?action=topicadd&nid=$n_id&tid=$tid&csrf_token=".urlencode(admin_csrf_token()).">插入数据</a>";
 			}
 			?>
 			</td>
@@ -180,14 +180,14 @@ $contentUrl=getArticleLink($row->tid,$n_id,'');
 <tr><td height="30" colspan="11" class="td_border">
 <?php if($n_recycled=="ok"){ ?>
 <div class="cuspages"><div class="pages">
-页次：<?php echo $page;?>/<?php echo $TotalPage;?>  每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">上一页</a> 
-<?php echo makePageNumber($page, 10, $TotalPage, "videolist");?>
+页<?php echo $page;?>/<?php echo $TotalPage;?> 数<?php echo $numPerPage;?>/<?php echo $TotalResult;?> <a href="?page=1&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">上一页</a> 
+<?php echo makePageNumber($page,3,$TotalPage, "videolist");?>
 <a href="?page=<?php echo ($page+1);?>&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">下一页</a> <a href="?page=<?php echo $TotalPage;?>&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">尾页</a>&nbsp;&nbsp;跳转<input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>&nbsp;&nbsp;<input type="button" value="确 定" class="btn" onclick="location.href='?page='+ document.getElementById('skip').value +'&n_recycled=ok&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>';"/></div></div>
 <?php
 }else{ ?>
 <div class="cuspages"><div class="pages">
-页次：<?php echo $page;?>/<?php echo $TotalPage;?>  每页<?php echo $numPerPage;?> 总收录数据<?php echo $TotalResult;?>条 <a href="?page=1&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">上一页</a> 
-<?php echo makePageNumber($page, 10, $TotalPage, "videolist");?>
+页<?php echo $page;?>/<?php echo $TotalPage;?> 数<?php echo $numPerPage;?>/<?php echo $TotalResult;?> <a href="?page=1&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">首页</a> <a href="?page=<?php echo ($page-1);?>&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">上一页</a> 
+<?php echo makePageNumber($page,3,$TotalPage, "videolist");?>
 <a href="?page=<?php echo ($page+1);?>&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">下一页</a> <a href="?page=<?php echo $TotalPage;?>&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>">尾页</a>&nbsp;&nbsp;跳转<input type="text" id="skip" value="" onkeyup="this.value=this.value.replace(/[^\d]+/,'')" style="width:40px"/>&nbsp;&nbsp;<input type="button" value="确 定" class="btn" onclick="location.href='?page='+ document.getElementById('skip').value +'&order=<?php echo $order;?>&type=<?php echo $type;?>&keyword=<?php echo $keyword;?>&n_commend=<?php echo $n_commend;?>&tid=<?php echo $tid;?>';"/></div></div>
 <?php } ?>
 </td>

@@ -27,9 +27,9 @@ class AppFtp{
 			$this->ftpDir=$ftpDir;
 		}
 		if($ftpPort){
-			$this->ftpPost=$ftpPort;
+			$this->ftpPort=$ftpPort;
 		}
-	   if ($this->ftpR = ftp_connect($this->ftpUrl, $this->ftpPost)) {
+	   if ($this->ftpR = ftp_connect($this->ftpUrl, $this->ftpPort)) {
 		 if (ftp_login($this->ftpR, $this->ftpUser, $this->ftpPass)) {
 			if (!empty($this->ftpDir)) {
 				ftp_chdir($this->ftpR, $this->ftpDir);
@@ -94,7 +94,7 @@ class AppFtp{
 	
 	function put($localFile, $remoteFile = ''){
 	   if ($remoteFile == '') {
-		 $remoteFile = end(explode('/', $localFile));
+		 $remoteFile = basename($localFile);
 	   }
 	   $res = ftp_nb_put($this->ftpR, $remoteFile, $localFile, FTP_BINARY);
 	   while ($res == FTP_MOREDATA) {
@@ -109,7 +109,7 @@ class AppFtp{
 	
 	function get($remoteFile, $localFile = '') {
 	   if ($localFile == '') {
-		 $localFile = end(explode('/', $remoteFile));
+		 $localFile = basename($remoteFile);
 	   }
 	   if (ftp_get($this->ftpR, $localFile, $remoteFile, FTP_BINARY)) {
 		 $flag = true;

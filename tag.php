@@ -40,7 +40,7 @@ function echoTagPage()
 	$searchTemplatePath = "/templets/".$GLOBALS['cfg_df_style']."/".$GLOBALS['cfg_df_html']."/tag.html";
 	$pSize = getPageSizeOnCache($searchTemplatePath,"search","");
 	if (empty($pSize)) $pSize=12;
-	$whereStr=" where v_tag like '%$tag%'";
+	$whereStr=" where v_tags like '%$tag%'";
 	$sql="select vids from sea_tags where tag='$tag'";
 	$row = $dsql->GetOne($sql);
 	if(is_array($row))
@@ -54,7 +54,7 @@ function echoTagPage()
 		$TotalResult = 0;
 	}
 	$pCount = ceil($TotalResult/$pSize);
-	$cacheName="parse_tag_";
+	$cacheName="parse_tag_".$GLOBALS['cfg_mskin'].$GLOBALS['isMobile'];
 	if($cfg_iscache){
 		if(chkFileCache($cacheName)){
 			$content = getFileCache($cacheName);

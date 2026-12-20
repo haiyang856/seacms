@@ -1,6 +1,29 @@
 <?php 
 error_reporting(E_ALL);
 
+//页面执行统计：开始时间与SQL查询次数
+if(!isset($ebak_start_time)) $ebak_start_time = microtime(true);
+if(!isset($ebak_query_count)) $ebak_query_count = 0;
+if(!function_exists('Ebak_AddQueryNum')){
+	function Ebak_AddQueryNum(){
+		global $ebak_query_count;
+		$ebak_query_count = isset($ebak_query_count) ? intval($ebak_query_count) + 1 : 1;
+	}
+}
+if(!function_exists('Ebak_GetQueryNum')){
+	function Ebak_GetQueryNum(){
+		global $ebak_query_count;
+		return isset($ebak_query_count) ? intval($ebak_query_count) : 0;
+	}
+}
+if(!function_exists('Ebak_GetPageUseTime')){
+	function Ebak_GetPageUseTime(){
+		global $ebak_start_time;
+		if(empty($ebak_start_time)) return number_format(0, 4, '.', '');
+		return number_format(microtime(true) - $ebak_start_time, 4, '.', '');
+	}
+}
+
 // PHP 8 环境:加载 mysqli 实现的 mysql_* 兼容层
 require_once(dirname(__FILE__) . '/mysql8_compat.php');
 

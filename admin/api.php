@@ -4,7 +4,7 @@
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
   <title>资源站一键采集接口</title>
   <script src="js/common.js" type="text/javascript"></script>
-  <script src="js/main.js" type="text/javascript"></script>
+  <script src="js/main.js?v=20261218" type="text/javascript"></script>
   <script src="js/drag.js" type="text/javascript"></script>
   <link type="text/css" href="img/alerts.css" rel="stylesheet" media="screen">
   <link href="img/style.css" rel="stylesheet" type="text/css" />

@@ -4,6 +4,7 @@ require_once(dirname(__FILE__)."/config.php");
 require_once(sea_DATA."/config.user.inc.php");
 require_once(sea_INC.'/ai.php');
 require_once(sea_INC.'/oss/bootstrap.php');
+require_once(sea_INC.'/meili_search.php');
 
 
 
@@ -103,6 +104,7 @@ elseif($action=="save")
 	$v_lang = cn_substrR($v_lang,10);
 	$v_commend =  empty($v_commend) ? 0 : intval($v_commend);
 	$v_enname = empty($v_enname)?Pinyin($v_name):$v_enname;
+	$v_enname = getUniqueEnname($v_enname, (trim($acttype) == 'edit' && !empty($v_id)) ? intval($v_id) : 0, $v_name);
 	$v_letter = strtoupper(substr($v_enname,0,1));
 	$v_extratype = isset($_POST['v_type_extra']) ? $_POST['v_type_extra'] : array();
 	$v_extrajqtype = isset($_POST['v_jqtype_extra']) ? $_POST['v_jqtype_extra'] : array();
@@ -152,6 +154,7 @@ elseif($action=="save")
 				$dsql->ExecuteNoneQuery("INSERT INTO `sea_playdata`(`v_id`,`tid`,`body`,`body1`) VALUES ('$v_id','$tid','$v_playdata','$v_downdata')");
 				addtags($v_tags,$v_id);
 				clearTypeCache();
+				meili_sync_video($v_id, 'upsert');
 				
 				//推送新增
 				if(!empty($ping))	
@@ -230,6 +233,7 @@ elseif($action=="save")
 			}
 			$v_oldtags = $v_oldtags ? strtolower(addslashes($v_oldtags)) : '';
 			updatetags($v_id, $v_tags, $v_oldtags);
+			meili_sync_video($v_id, 'upsert');
 			
 			//推送更新
 				if(!empty($ping))	
@@ -276,6 +280,7 @@ elseif($action=="lock")
 	$back=$Pirurl;
 	$id = isset($id) && is_numeric($id) ? $id : 0;
 	$dsql->ExecuteNoneQuery("update `sea_data` set v_isunion = '1' where v_id='$id'");
+	meili_sync_video($id, 'upsert');
 	ShowMsg("影片锁定成功",$back);
 	exit();
 }
@@ -284,6 +289,7 @@ elseif($action=="unlock")
 	$back=$Pirurl;
 	$id = isset($id) && is_numeric($id) ? $id : 0;
 	$dsql->ExecuteNoneQuery("update `sea_data` set v_isunion = '0' where v_id='$id'");
+	meili_sync_video($id, 'upsert');
 	ShowMsg("影片解锁成功",$back);
 	exit();
 }
@@ -301,6 +307,7 @@ elseif($action=="lockall")
 	{
 		$dsql->ExecuteNoneQuery("update `sea_data` set v_isunion = '".($rs['v_isunion']==1?0:1)."' where v_id=".$rs['v_id']);
 	}
+	meili_sync_videos(array_map('intval', (array)$e_id), 'upsert');
 	ShowMsg("影片锁定/解锁成功",$back);
 	exit();
 }
@@ -320,6 +327,7 @@ elseif($action=="del")
 	$dsql->ExecuteNoneQuery("delete From `sea_v_role` where v_id='$id'");
 	$dsql->ExecuteNoneQuery("delete From `sea_v_cast` where v_id='$id'");
 	clearTypeCache();
+	meili_sync_video($id, 'delete');
 	ShowMsg("影片删除成功",$back);
 	exit();
 }
@@ -334,6 +342,7 @@ elseif($action=="restoreall")
 	$ids = implode(',',$e_id);
 	$sqlStr="update sea_data set v_recycled=0 where v_id in(".$ids.")";
 	$dsql->ExecuteNoneQuery($sqlStr);
+	meili_sync_videos(array_map('intval', (array)$e_id), 'upsert');
 	ShowMsg("还原操作成功",$back);
 	exit();
 
@@ -371,6 +380,7 @@ elseif($action=="delall")
 	$dsql->ExecuteNoneQuery("delete From `sea_v_role` where v_id in(".$ids.")");
 	$dsql->ExecuteNoneQuery("delete From `sea_v_cast` where v_id in(".$ids.")");
 	clearTypeCache();
+	meili_sync_videos(array_map('intval', (array)$e_id), 'delete');
 	ShowMsg("影片删除成功",$back);
 	exit();
 }
@@ -384,6 +394,7 @@ elseif($action=="psettopic")
 	}
 	$ids = implode(',',$e_id);
 	$dsql->ExecuteNoneQuery("update sea_data set v_topic=".$ptopic." where v_id in(".$ids.")");
+	meili_sync_videos(array_map('intval', (array)$e_id), 'upsert');
 	ShowMsg("专题操作成功",$back);
 	exit();
 }
@@ -397,6 +408,7 @@ elseif($action=="psettype")
 	}
 	$ids = implode(',',$e_id);
 	$dsql->ExecuteNoneQuery("update sea_data set tid=".$movetype." where v_id in(".$ids.")");
+	meili_sync_videos(array_map('intval', (array)$e_id), 'upsert');
 	ShowMsg("批量移动影片成功",$back);
 	exit();
 }
@@ -407,7 +419,16 @@ elseif($action=="deltypedata")
 	$dsql->ExecuteNoneQuery("delete e from `sea_v_episode` e inner join sea_data d on d.v_id=e.v_id where d.tid=".$movetype);
 	$dsql->ExecuteNoneQuery("delete r from `sea_v_role` r inner join sea_data d on d.v_id=r.v_id where d.tid=".$movetype);
 	$dsql->ExecuteNoneQuery("delete c from `sea_v_cast` c inner join sea_data d on d.v_id=c.v_id where d.tid=".$movetype);
+	$delIds = array();
+	$dsql->SetQuery("select v_id from sea_data where tid=".$movetype);
+	$dsql->Execute('meili_del_type_videos');
+	while ($delRow = $dsql->GetArray('meili_del_type_videos')) {
+		$delIds[] = intval($delRow['v_id']);
+	}
 	$dsql->ExecuteNoneQuery("delete from sea_data where tid=".$movetype);
+	if ($delIds) {
+		meili_sync_videos($delIds, 'delete');
+	}
 	ShowMsg("删除分类数据成功",$back);
 	exit();
 }
@@ -420,6 +441,7 @@ elseif($action=="hide")
 		exit();
 	}
 	$dsql->ExecuteNoneQuery("update sea_data set v_recycled=1 where v_id=".$id);
+	meili_sync_video($id, 'upsert');
 	ShowMsg("隐藏影片成功",$back);
 	exit();
 	
@@ -434,6 +456,7 @@ elseif($action=="restore")
 		exit();
 	}
 	$dsql->ExecuteNoneQuery("update sea_data set v_recycled=0 where v_id=".$id);
+	meili_sync_video($id, 'upsert');
 	ShowMsg("还原影片成功",$back);
 	exit();	
 }
@@ -454,6 +477,12 @@ elseif($action=="ai_help")
 elseif($action=="ai_fetch")
 {
 	header('Content-Type: application/json; charset=utf-8');
+	$__aiCfg = deepseek_load_config();
+	if($__aiCfg['open'] !== 'on' || empty(deepseek_ai_active_providers($__aiCfg)))
+	{
+		echo json_encode(array('ok'=>false,'error'=>'AI 功能未开启'), JSON_UNESCAPED_UNICODE);
+		exit;
+	}
 	@set_time_limit(600);
 	$vname = isset($_POST['v_name']) ? trim($_POST['v_name']) : '';
 	if($vname === '')
@@ -698,7 +727,7 @@ function getVerSelect($selectName,$strSelect,$verId)
 function makeRankSelect($selectName,$strSelect,$rankId)
 {
 	global $dsql,$cfg_iscache;
-	$sql="select rank,membername from sea_arcrank order by id asc";
+	$sql="select `rank`,membername from sea_arcrank order by id asc";
 	if($cfg_iscache){
 	$mycachefile=md5('array_Rank_Lists_all');
 	setCache($mycachefile,$sql);
@@ -808,8 +837,10 @@ return rtrim($rstr, ", ");
 
 function repairStr($vstr,$playfrom)
 {
-	$vstr = str_replace(chr(10),"",$vstr);
-	$vstr = explode(chr(13),$vstr);
+	// 兼容 CRLF / LF / CR 换行，统一后再按行拆分剧集，避免仅 LF 提交时多集地址粘连
+	$vstr = str_replace(array("\r\n","\r"), "\n", (string)$vstr);
+	$vstr = explode("\n", $vstr);
+	$vstr = array_values(array_filter($vstr, function($line){ return trim($line) !== ''; }));
 	$stru="";
 	foreach($vstr as $j=>$playurl)
 	{
@@ -831,7 +862,9 @@ function transferUrl($fromStr,$playStr)
 {
 	$playStr = (string)$playStr;
 	$fromStr = (array)$fromStr;
-	$playStr=str_replace(chr(13),"#",str_replace(chr(10),"",str_replace("$$","",str_replace("#","",$playStr))));
+	$playStr=str_replace(array("$$","#"),"",$playStr);
+	$playStr=str_replace(array("\r\n","\r"),"\n",$playStr);
+	$playStr=str_replace("\n","#",$playStr);
 	$playStr=rtrim(rtrim($playStr, ","),"#");
 	$fromArray=$fromStr;
 	$playArray=explode(", ",$playStr);
@@ -881,6 +914,10 @@ function transferUrl($fromStr,$playStr)
 
 function clearTypeCache()
 {
+	if (function_exists('sea_clear_type_cache')) {
+		sea_clear_type_cache();
+		return;
+	}
 	global $cfg_iscache,$cfg_cachemark;
 	if($cfg_iscache)
 	{
@@ -1028,7 +1065,7 @@ function zzget($txt)
 function getjqs($type=0)
 {
 	global $dsql,$cfg_iscache;
-	$sql="select tid,upid,tname,ishidden,-1 as tcount from sea_jqtype group by tname order by upid asc";
+	$sql="select tid,upid,tname,ishidden,-1 as tcount from sea_jqtype group by tid,upid,tname,ishidden order by upid asc,tid asc";
 	$rows=array();
 	$dsql->SetQuery($sql);
 	$dsql->Execute('al');

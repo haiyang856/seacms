@@ -14,7 +14,8 @@ if (!function_exists('msg_check_captcha')) {
     function msg_check_captcha($input)
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
-            @session_start();
+            require_once dirname(__DIR__) . '/session_runtime.php';
+            sea_front_session_start();
         }
         $expect = isset($_SESSION['sea_ckstr']) ? strtolower(trim((string)$_SESSION['sea_ckstr'])) : '';
         $got = strtolower(trim(stripslashes((string)$input)));
@@ -29,51 +30,38 @@ if (!function_exists('msg_check_captcha')) {
 
 if (!function_exists('msg_session_throttle')) {
     /**
-     * 同一会话同一渠道 30 秒内只允许发送一次
+     * 同一 IP 同一渠道 30 秒内只允许发送一次（服务端状态，清 Cookie 无法绕过）
      */
     function msg_session_throttle($channel)
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            @session_start();
+        $channel = strtolower((string)$channel);
+        $ip = function_exists('code_client_ip') ? code_client_ip() : (function_exists('GetIP') ? GetIP() : (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
+        $remain = 0;
+        $ok = sea_state_window_hit('msg:interval:' . $channel . ':' . $ip, 1, 30, $remain);
+        if ($ok) {
+            return array('ok' => true, 'remain' => 0);
         }
-        $now = time();
-        $last = isset($_SESSION['msg_send_ts'][$channel]) ? intval($_SESSION['msg_send_ts'][$channel]) : 0;
-        if ($last > 0 && ($now - $last) < 30) {
-            return array('ok' => false, 'remain' => 30 - ($now - $last));
-        }
-        $_SESSION['msg_send_ts'][$channel] = $now;
-        return array('ok' => true, 'remain' => 0);
+        return array('ok' => false, 'remain' => $remain > 0 ? $remain : 30);
     }
 }
 
 if (!function_exists('msg_ip_throttle')) {
     /**
-     * 单 IP 10 次/小时、20 次/日
+     * 单 IP 验证码发送配额：10 次/小时、20 次/日（服务端状态，按真实 IP 计数）
      */
     function msg_ip_throttle()
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            @session_start();
+        $ip = function_exists('code_client_ip') ? code_client_ip() : (function_exists('GetIP') ? GetIP() : (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
+        $items = array(
+            array('bucket' => 'msg:hour:' . $ip, 'limit' => 10, 'window' => 3600, 'code' => 'HOUR_LIMIT'),
+            array('bucket' => 'msg:day:' . $ip, 'limit' => 20, 'window' => 86400, 'code' => 'DAY_LIMIT')
+        );
+        $remain = 0;
+        $deniedIndex = null;
+        if (!sea_state_window_multi_hit($items, $remain, $deniedIndex)) {
+            $code = ($deniedIndex !== null && isset($items[$deniedIndex]['code'])) ? $items[$deniedIndex]['code'] : 'HOUR_LIMIT';
+            return array('ok' => false, 'code' => $code, 'remain' => $remain);
         }
-        $now = time();
-        $hour = isset($_SESSION['msg_ip_hour']) && is_array($_SESSION['msg_ip_hour']) ? $_SESSION['msg_ip_hour'] : array('t' => $now, 'n' => 0);
-        if (($now - intval($hour['t'])) >= 3600) {
-            $hour = array('t' => $now, 'n' => 0);
-        }
-        if (intval($hour['n']) >= 10) {
-            return array('ok' => false, 'code' => 'HOUR_LIMIT');
-        }
-        $day = isset($_SESSION['msg_ip_day']) && is_array($_SESSION['msg_ip_day']) ? $_SESSION['msg_ip_day'] : array('t' => $now, 'n' => 0);
-        if (($now - intval($day['t'])) >= 86400) {
-            $day = array('t' => $now, 'n' => 0);
-        }
-        if (intval($day['n']) >= 20) {
-            return array('ok' => false, 'code' => 'DAY_LIMIT');
-        }
-        $hour['n'] = intval($hour['n']) + 1;
-        $day['n'] = intval($day['n']) + 1;
-        $_SESSION['msg_ip_hour'] = $hour;
-        $_SESSION['msg_ip_day'] = $day;
         return array('ok' => true);
     }
 }
