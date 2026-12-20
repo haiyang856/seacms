@@ -91,13 +91,37 @@ function remoteFile(string $dir, string $session): string
 
 function remoteCleanupExpired(string $dir, int $now): void
 {
-    $files = glob($dir . '/*.php') ?: [];
-    foreach (array_slice($files, 0, 100) as $file) {
-        if (basename($file) === 'index.php') continue;
-        $data = remoteRead($file);
-        if (($data === null && @filemtime($file) < $now - 86400)
-            || (is_array($data) && (int)($data['expires'] ?? 0) < $now)) {
-            @unlink($file);
+    $files = glob($dir . '/*') ?: [];
+    foreach ($files as $file) {
+        if (!is_file($file) || is_link($file)) continue;
+        $name = basename($file);
+
+        if (preg_match('/^[a-f0-9]{64}\.php$/D', $name)) {
+            $status = '';
+            $data = remoteRead($file, $status);
+            if ($status === 'corrupt') {
+                @unlink($file);
+                continue;
+            }
+            // 文件不存在、无权读取或加锁失败时不能判定为损坏，跳过即可。
+            if ($status !== 'valid' || !is_array($data)) continue;
+            if (!array_key_exists('expires', $data)) {
+                @unlink($file);
+                continue;
+            }
+            $expires = $data['expires'];
+            if (!is_int($expires) && !(is_string($expires) && ctype_digit($expires))) {
+                @unlink($file);
+                continue;
+            }
+            if ((int)$expires < $now) @unlink($file);
+            continue;
+        }
+
+        // 仅清理当前写入逻辑遗留的临时文件，并预留 1 小时避免误删正在写入的新配对。
+        if (preg_match('/^[a-f0-9]{64}\.php\.[0-9]+\.[a-f0-9]{8}\.tmp$/D', $name)) {
+            $mtime = @filemtime($file);
+            if ($mtime !== false && $mtime < $now - 3600) @unlink($file);
         }
     }
 }
@@ -112,8 +136,9 @@ function remoteDecode(string $raw): ?array
     return is_array($data) ? $data : null;
 }
 
-function remoteRead(string $file): ?array
+function remoteRead(string $file, string &$status = ''): ?array
 {
+    $status = 'unreadable';
     if (!is_file($file)) return null;
     $handle = @fopen($file, 'rb');
     if (!$handle) return null;
@@ -121,7 +146,12 @@ function remoteRead(string $file): ?array
     if (flock($handle, LOCK_SH)) {
         $raw = stream_get_contents($handle);
         flock($handle, LOCK_UN);
-        $data = remoteDecode((string)$raw);
+        if ($raw === false) {
+            fclose($handle);
+            return null;
+        }
+        $data = remoteDecode($raw);
+        $status = is_array($data) ? 'valid' : 'corrupt';
     }
     fclose($handle);
     return $data;
@@ -222,7 +252,7 @@ if ($action === 'create' && $method === 'POST') {
         $regSms = $regChannels['sms'];
         $regMail = $regChannels['email'];
     }
-    if (random_int(1, 20) === 1) remoteCleanupExpired($storageDir, $now);
+    remoteCleanupExpired($storageDir, $now);
     remoteWrite($storageDir . '/' . hash('sha256', $session) . '.php', [
         'session' => $session,
         'scope' => $scope,
