@@ -71,6 +71,18 @@ function remoteCaptchaEnabled(string $root): bool
     return intval($cfg_feedback_ck) === 1;
 }
 
+function remoteRegVerifyChannels(string $root): array
+{
+    $config = $root . '/include/messaging/config.php';
+    if (!is_file($config)) return ['sms' => false, 'email' => false];
+    if (!defined('sea_INC')) define('sea_INC', $root . '/include');
+    if (!defined('sea_ROOT')) define('sea_ROOT', $root);
+    require_once $config;
+    if (!function_exists('msg_regverify_channels')) return ['sms' => false, 'email' => false];
+    $channels = msg_regverify_channels();
+    return ['sms' => !empty($channels['sms']), 'email' => !empty($channels['email'])];
+}
+
 function remoteFile(string $dir, string $session): string
 {
     if (!preg_match('/^[a-zA-Z0-9_-]{24,80}$/', $session)) remoteRespond(400, '配对码无效');
@@ -194,6 +206,8 @@ if ($action === 'create' && $method === 'POST') {
     $now = time();
     $distEnabled = false;
     $captchaEnabled = false;
+    $regSms = false;
+    $regMail = false;
     if ($scope === 'auth') {
         $root = dirname(__DIR__, 2);
         if (!defined('sea_INC')) define('sea_INC', $root . '/include');
@@ -204,6 +218,9 @@ if ($action === 'create' && $method === 'POST') {
             require_once $distConfig;
             $distEnabled = function_exists('dist_enabled') && dist_enabled();
         }
+        $regChannels = remoteRegVerifyChannels($root);
+        $regSms = $regChannels['sms'];
+        $regMail = $regChannels['email'];
     }
     if (random_int(1, 20) === 1) remoteCleanupExpired($storageDir, $now);
     remoteWrite($storageDir . '/' . hash('sha256', $session) . '.php', [
@@ -218,6 +235,8 @@ if ($action === 'create' && $method === 'POST') {
         ] : null,
         'dist_enabled' => $distEnabled,
         'captcha_enabled' => $captchaEnabled,
+        'reg_sms' => $regSms,
+        'reg_mail' => $regMail,
         'php_session_id' => $phpSessionId,
         'tv_token_hash' => hash('sha256', $tvToken),
         'phone_token_hash' => hash('sha256', $phoneToken),
@@ -233,6 +252,8 @@ if ($action === 'create' && $method === 'POST') {
         'scope' => $scope,
         'dist_enabled' => $distEnabled,
         'captcha_enabled' => $captchaEnabled,
+        'reg_sms' => $regSms,
+        'reg_mail' => $regMail,
         'expires_in' => $ttl
     ]);
 }
@@ -540,6 +561,94 @@ if ($action === 'captcha' && $method === 'GET') {
     exit;
 }
 
+if ($action === 'sendcode' && $method === 'POST') {
+    if (!$isPhone) remoteRespond(403, '仅手机端可发送验证码');
+    if ($scope !== 'auth') remoteRespond(404, '当前配对不支持发送验证码');
+    $channel = strtolower(trim((string)($_POST['channel'] ?? '')));
+    $target = remoteClean((string)($_POST['target'] ?? ''), 120);
+    $validate = remoteClean((string)($_POST['validate'] ?? ''), 12);
+    if (!in_array($channel, ['sms', 'email'], true)) remoteRespond(400, '验证码类型无效');
+    $root = dirname(__DIR__, 2);
+    if (!defined('sea_INC')) define('sea_INC', $root . '/include');
+    if (!defined('sea_ROOT')) define('sea_ROOT', $root);
+    require_once $root . '/include/state_store.php';
+    require_once $root . '/include/messaging/service.php';
+    if (!msg_regverify_on($channel)) {
+        remoteRespond(400, $channel === 'sms' ? '短信注册验证未启用' : '邮件注册验证未启用');
+    }
+    if ($channel === 'sms') {
+        if (!msg_sms_enabled()) remoteRespond(400, '短信通道未启用');
+    } else {
+        if (!msg_mail_enabled()) remoteRespond(400, '邮件通道未启用');
+        if (trim((string)msg_cfg('smtpserver')) === '' || trim((string)msg_cfg('smtpusermail')) === '') {
+            remoteRespond(400, '邮件通道未配置');
+        }
+    }
+    // 手机端无独立会话，图形验证码答案保存在电视端配对会话中。
+    $sid = (string)($data['php_session_id'] ?? '');
+    if ($sid === '' || !preg_match('/^[a-zA-Z0-9,-]{16,128}$/', $sid)) {
+        remoteRespond(400, '验证码会话无效，请在电视上重新扫码');
+    }
+    ini_set('session.use_cookies', '0');
+    header_register_callback(static function (): void {
+        header_remove('Set-Cookie');
+    });
+    sea_session_configure(SEA_SESSION_FRONT_NAME);
+    session_id($sid);
+    if (!@session_start()) {
+        remoteRespond(400, '验证码会话无效，请在电视上重新扫码');
+    }
+    $expect = isset($_SESSION['sea_ckstr']) ? strtolower(trim((string)$_SESSION['sea_ckstr'])) : '';
+    unset($_SESSION['sea_ckstr'], $_SESSION['sea_ckstr_last']);
+    session_write_close();
+    if ($expect === '' || $validate === '' || !hash_equals($expect, strtolower($validate))) {
+        remoteRespond(400, '图形验证码不正确');
+    }
+    if (!isset($GLOBALS['dsql']) || !is_object($GLOBALS['dsql'])) {
+        require_once $root . '/data/common.inc.php';
+        require_once $root . '/include/common.func.php';
+        require_once $root . '/include/sql.class.php';
+    }
+    global $dsql;
+    if ($channel === 'sms') {
+        if (!preg_match('/^1[3-9]\d{9}$/', $target)) remoteRespond(400, '手机号格式不正确');
+        $t = $dsql->realescape($target);
+        $row = $dsql->GetOne("SELECT id FROM sea_member WHERE phone='$t'");
+        if (is_array($row)) remoteRespond(400, '该账号已注册');
+    } else {
+        if (!filter_var($target, FILTER_VALIDATE_EMAIL)) remoteRespond(400, '邮箱格式不正确');
+        $t = $dsql->realescape($target);
+        $row = $dsql->GetOne("SELECT id FROM sea_member WHERE email='$t'");
+        if (is_array($row)) remoteRespond(400, '该账号已注册');
+    }
+    $GLOBALS['cfg_webname'] = $remoteAppName;
+    $result = msg_send_verification('register', $channel, $target, 0);
+    if (empty($result['ok'])) {
+        switch ((string)($result['code'] ?? '')) {
+            case 'INTERVAL':
+                remoteRespond(429, '请求过于频繁，请稍后再试');
+                break;
+            case 'LIMIT':
+                remoteRespond(429, '操作过于频繁，请稍后再试');
+                break;
+            case 'BAD_TARGET':
+            case 'PARAM':
+                remoteRespond(400, '参数错误');
+                break;
+            case 'CONFIG':
+                remoteRespond(400, '通道未配置');
+                break;
+            default:
+                remoteRespond(400, '验证码发送失败，请稍后重试');
+        }
+    }
+    remoteRespond(200, '验证码已发送', [
+        'interval' => intval($result['interval']),
+        'expire' => intval($result['ttl']),
+        'masked' => msg_mask_target($target, $channel)
+    ]);
+}
+
 if ($action === 'status' && $method === 'GET') {
     if ($isPhone) {
         if (in_array($scope, ['danmaku', 'comment'], true)) {
@@ -560,6 +669,8 @@ if ($action === 'status' && $method === 'GET') {
             'result' => $result,
             'dist_enabled' => !empty($data['dist_enabled']),
             'captcha_enabled' => !empty($data['captcha_enabled']),
+            'reg_sms' => !empty($data['reg_sms']),
+            'reg_mail' => !empty($data['reg_mail']),
             'pool' => $data['pool'] ?? null,
             'brand_name' => $remoteAppName
         ]);
@@ -615,6 +726,8 @@ if ($action === 'send' && $method === 'POST') {
             'repassword' => remoteClean((string)($_POST['repassword'] ?? ''), 128, false),
             'email' => remoteClean((string)($_POST['email'] ?? ''), 120),
             'phone' => remoteClean((string)($_POST['phone'] ?? ''), 30),
+            'sms_code' => remoteClean((string)($_POST['sms_code'] ?? ''), 12),
+            'email_code' => remoteClean((string)($_POST['email_code'] ?? ''), 12),
             'validate' => remoteClean((string)($_POST['validate'] ?? ''), 12),
             'ref' => remoteClean((string)($_POST['ref'] ?? ''), 16)
         ];

@@ -57,7 +57,7 @@ export function useCaptcha() {
   return { enabled, stamp, refresh: () => setStamp(Date.now()) }
 }
 
-export function AuthFields({ mode, values, setValue, captcha, compact = false }) {
+export function AuthFields({ mode, values, setValue, captcha, compact = false, regSms = false, regMail = false, onSendCode, sendingChannel = '', codeCountdown = {}, codeNotice = {} }) {
   const field = (key, label, props = {}) => <label key={key}>
     <span>{label}</span>
     <input
@@ -67,6 +67,33 @@ export function AuthFields({ mode, values, setValue, captcha, compact = false })
       {...props}
     />
   </label>
+  const codeField = (channel, key, label, placeholder) => <label key={key}>
+    <span>{label}</span>
+    <span className="captcha-line">
+      <input
+        className="focusable"
+        value={values[key] || ''}
+        onChange={(event) => setValue(key, event.target.value)}
+        maxLength={6}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        placeholder={placeholder}
+      />
+      <button
+        type="button"
+        className="code-btn focusable"
+        onClick={() => onSendCode?.(channel)}
+        disabled={sendingChannel === channel || (codeCountdown[channel] || 0) > 0}
+      >
+        {sendingChannel === channel
+          ? '发送中…'
+          : (codeCountdown[channel] || 0) > 0
+            ? `${codeCountdown[channel]}s 后重发`
+            : channel === 'sms' ? '获取短信验证码' : '获取邮件验证码'}
+      </button>
+    </span>
+    {codeNotice[channel] ? <small className="code-notice">{codeNotice[channel]}</small> : null}
+  </label>
   return <div className={`auth-fields${compact ? ' is-compact' : ''} is-${mode}`}>
     {mode === 'login'
       ? field('userid', '用户名', { autoComplete: 'username', placeholder: '请输入用户名' })
@@ -75,7 +102,9 @@ export function AuthFields({ mode, values, setValue, captcha, compact = false })
     {mode === 'register' ? <>
       {field('repassword', '确认密码', { type: 'password', autoComplete: 'new-password', maxLength: 128, placeholder: '请再次输入密码' })}
       {field('email', '邮箱（必填）', { type: 'email', autoComplete: 'email', maxLength: 120, placeholder: '用于接收账号相关通知' })}
-      {field('phone', '手机号（选填）', { type: 'tel', autoComplete: 'tel', maxLength: 30, placeholder: '请输入手机号' })}
+      {regMail ? codeField('email', 'email_code', '邮件验证码', '6 位邮件验证码') : null}
+      {field('phone', regSms ? '手机号（必填）' : '手机号（选填）', { type: 'tel', autoComplete: 'tel', maxLength: 30, placeholder: '请输入手机号' })}
+      {regSms ? codeField('sms', 'sms_code', '短信验证码', '6 位短信验证码') : null}
       {values.distEnabled ? field('ref', '邀请码（选填）', { maxLength: 16, placeholder: '4–16 位字母或数字' }) : null}
     </> : null}
     {captcha?.enabled ? <label>
@@ -91,9 +120,14 @@ export function AuthFields({ mode, values, setValue, captcha, compact = false })
 export default function LoginForm({ onClose, onSuccess, initialMode = 'login' }) {
   const { refreshMember, showToast, brandName } = useApp()
   const [mode, setMode] = useState(initialMode)
-  const [values, setValues] = useState({ userid: '', username: '', password: '', repassword: '', email: '', phone: '', ref: '', validate: '' })
+  const [values, setValues] = useState({ userid: '', username: '', password: '', repassword: '', email: '', phone: '', sms_code: '', email_code: '', ref: '', validate: '' })
   const [error, setError] = useState('')
   const [distEnabled, setDistEnabled] = useState(!!(getBootInfo()?.app?.dist_enabled ?? getBootInfo()?.dist_enabled))
+  const [regSms, setRegSms] = useState(Boolean(getBootInfo()?.reg_sms))
+  const [regMail, setRegMail] = useState(Boolean(getBootInfo()?.reg_mail))
+  const [sendingChannel, setSendingChannel] = useState('')
+  const [codeCountdown, setCodeCountdown] = useState({ sms: 0, email: 0 })
+  const [codeNotice, setCodeNotice] = useState({ sms: '', email: '' })
   const [submitting, setSubmitting] = useState(false)
   const [qrOpen, setQrOpen] = useState(false)
   const [pair, setPair] = useState(null)
@@ -105,6 +139,7 @@ export default function LoginForm({ onClose, onSuccess, initialMode = 'login' })
   const pairRef = useRef(null)
   const busyRef = useRef(false)
   const captcha = useCaptcha()
+  const regVerify = regSms || regMail
   const valuesRef = useRef(values)
   valuesRef.current = values
   const modeRef = useRef(mode)
@@ -116,10 +151,78 @@ export default function LoginForm({ onClose, onSuccess, initialMode = 'login' })
   useEffect(() => {
     let alive = true
     ensureToken().then(() => {
-      if (alive) setDistEnabled(!!(getBootInfo()?.app?.dist_enabled ?? getBootInfo()?.dist_enabled))
+      if (!alive) return
+      const boot = getBootInfo()
+      setDistEnabled(!!(boot?.app?.dist_enabled ?? boot?.dist_enabled))
+      setRegSms(Boolean(boot?.reg_sms))
+      setRegMail(Boolean(boot?.reg_mail))
     }).catch(() => {})
     return () => { alive = false }
   }, [])
+
+  useEffect(() => {
+    if (codeCountdown.sms <= 0 && codeCountdown.email <= 0) return undefined
+    const timer = window.setInterval(() => {
+      setCodeCountdown((prev) => ({
+        sms: Math.max(0, prev.sms - 1),
+        email: Math.max(0, prev.email - 1)
+      }))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [codeCountdown.sms > 0, codeCountdown.email > 0])
+
+  const sendCode = async (channel) => {
+    if (sendingChannel) return
+    const current = valuesRef.current
+    const target = channel === 'sms' ? String(current.phone || '').trim() : String(current.email || '').trim()
+    if (!target) {
+      setError(channel === 'sms' ? '请先填写手机号' : '请先填写邮箱')
+      return
+    }
+    if ((captcha.enabled || regVerify) && !String(current.validate || '').trim()) {
+      setError('请先填写图形验证码')
+      return
+    }
+    setSendingChannel(channel)
+    setError('')
+    try {
+      const url = new URL('../../member/sendcode.php', document.baseURI)
+      const body = new URLSearchParams({
+        scene: 'register',
+        channel,
+        target,
+        validate: String(current.validate || '').trim()
+      })
+      const response = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: body.toString()
+      })
+      const data = await response.json().catch(() => null)
+      if (!data) throw new Error('服务器返回异常')
+      if (data.code === 0) {
+        const interval = (data.data && data.data.interval) || 60
+        setCodeCountdown((prev) => ({ ...prev, [channel]: interval }))
+        setCodeNotice((prev) => ({
+          ...prev,
+          [channel]: `验证码已发送${data.data && data.data.masked ? `至 ${data.data.masked}` : ''}`
+        }))
+        setValues((prev) => ({ ...prev, validate: '' }))
+        captcha.refresh()
+      } else {
+        if ([1002, 1003, 1006, 1007].includes(data.code)) {
+          setValues((prev) => ({ ...prev, validate: '' }))
+          captcha.refresh()
+        }
+        throw new Error(data.msg || '发送失败')
+      }
+    } catch (err) {
+      setError(err.message || '发送失败')
+    } finally {
+      setSendingChannel('')
+    }
+  }
 
   const authenticate = async (payload = {}) => {
     if (busyRef.current) return
@@ -131,6 +234,14 @@ export default function LoginForm({ onClose, onSuccess, initialMode = 'login' })
       if (!String(current.username || '').trim() || !current.password) throw new Error('请填写用户名和密码')
       if (current.password !== current.repassword) throw new Error('两次输入的密码不一致')
       if (!String(current.email || '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(current.email)) throw new Error('请正确填写邮箱')
+      if (regVerify) {
+        const smsCode = String(current.sms_code || '').trim()
+        const mailCode = String(current.email_code || '').trim()
+        if (regSms && regMail && !smsCode && !mailCode) throw new Error('请填写短信或邮件验证码')
+        if (regSms && !regMail && !smsCode) throw new Error('请填写短信验证码')
+        if (!regSms && regMail && !mailCode) throw new Error('请填写邮件验证码')
+        if (smsCode && !String(current.phone || '').trim()) throw new Error('请先填写手机号')
+      }
     }
     busyRef.current = true
     setSubmitting(true)
@@ -143,6 +254,8 @@ export default function LoginForm({ onClose, onSuccess, initialMode = 'login' })
           repassword: current.repassword,
           email: String(current.email).trim(),
           phone: String(current.phone || '').trim(),
+          sms_code: String(current.sms_code || '').trim(),
+          email_code: String(current.email_code || '').trim(),
           ref: distEnabled ? String(current.ref || '').trim() : '',
           validate: String(current.validate || '').trim()
         })
@@ -250,6 +363,8 @@ export default function LoginForm({ onClose, onSuccess, initialMode = 'login' })
     url.searchParams.set('scope', 'auth')
     url.searchParams.set('dist', pair.dist_enabled ? '1' : '0')
     url.searchParams.set('captcha', pair.captcha_enabled ? '1' : '0')
+    url.searchParams.set('sms', pair.reg_sms ? '1' : '0')
+    url.searchParams.set('mail', pair.reg_mail ? '1' : '0')
     QRCode.toDataURL(url.toString(), { width: 420, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#111318', light: '#f4f1e9' } })
       .then((image) => { if (!cancelled) setQr(image) })
       .catch((error) => { if (!cancelled) setPairError(error.message || '二维码生成失败') })
@@ -311,7 +426,18 @@ export default function LoginForm({ onClose, onSuccess, initialMode = 'login' })
     {!qrOpen ? <form className={`tv-login-form${mode === 'register' ? ' is-register-form' : ''}`} onSubmit={(event) => { event.preventDefault(); authenticate() }}>
       <button className="auth-qr-switch auth-qr-switch--first focusable" type="button" onClick={openQr} data-focus-key="auth-qr-open" data-autofocus><Icon name="grid" size={22} /><span><strong>手机扫码{mode === 'login' ? '登录' : '注册'}</strong><small>首选方式：用手机输入，避免电视遥控器逐字填写</small></span><Icon name="right" size={18} /></button>
       <div className="auth-form-divider"><span>或使用账号密码</span></div>
-      <AuthFields mode={mode} values={{ ...values, distEnabled }} setValue={setValue} captcha={captcha} />
+      <AuthFields
+        mode={mode}
+        values={{ ...values, distEnabled }}
+        setValue={setValue}
+        captcha={{ ...captcha, enabled: captcha.enabled || (mode === 'register' && regVerify) }}
+        regSms={regSms}
+        regMail={regMail}
+        onSendCode={sendCode}
+        sendingChannel={sendingChannel}
+        codeCountdown={codeCountdown}
+        codeNotice={codeNotice}
+      />
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <button className="btn btn-primary focusable" type="submit" disabled={submitting}>{submitting ? '请稍候…' : mode === 'login' ? '登录' : '注册并登录'}</button>
       <p className="login-note">{mode === 'login' ? '还没有账号？切换到“注册新账号”。' : '注册即创建本站会员账号；若站点开启短信/邮件验证，需按网站提示完成。'}游客仍可使用本机收藏与续播。</p>

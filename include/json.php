@@ -2340,12 +2340,20 @@ switch($ac) {
             json_output(null, 503, '授权服务不可用，请检查 data 目录写入权限');
         }
         $__appPublic = api_app_public();
+        $__regChannels = array('sms' => false, 'email' => false);
+        if (is_file(sea_ROOT . '/include/messaging/config.php')) {
+            require_once(sea_ROOT . '/include/messaging/config.php');
+            $__regChannels = msg_regverify_channels();
+        }
         json_output([
             'token' => $token,
             'expires_in' => API_TOKEN_TTL,
             'server_time' => time(),
             'captcha' => intval($GLOBALS['cfg_feedback_ck']) === 1,
             'captcha_url' => 'include/vdimgck.php',
+            'reg_sms' => !empty($__regChannels['sms']),
+            'reg_mail' => !empty($__regChannels['email']),
+            'reg_verify' => !empty($__regChannels['sms']) || !empty($__regChannels['email']),
             'app' => $__appPublic,
             'splash' => $__appPublic['splash']
         ]);
@@ -2503,10 +2511,42 @@ switch($ac) {
         if (!api_check_captcha($params['validate'] ?? '')) {
             json_output(null, 400, '验证码不正确');
         }
-        if (is_file(sea_ROOT . '/include/messaging/config.php')) {
-            require_once(sea_ROOT . '/include/messaging/config.php');
-            if (function_exists('msg_regverify_enabled') && msg_regverify_enabled()) {
-                json_output(null, 400, '站点已开启短信/邮件注册验证，请前往网页端注册');
+        require_once(sea_ROOT . '/include/messaging/config.php');
+        $regChannels = msg_regverify_channels();
+        $smsVerify = !empty($regChannels['sms']);
+        $mailVerify = !empty($regChannels['email']);
+        if ($smsVerify || $mailVerify) {
+            require_once(sea_ROOT . '/include/messaging/service.php');
+            $smsCode = trim((string)($params['sms_code'] ?? ''));
+            $mailCode = trim((string)($params['email_code'] ?? ''));
+            $verified = false;
+            if ($smsCode !== '') {
+                if (!$smsVerify) {
+                    json_output(null, 400, '短信注册验证未启用');
+                }
+                if ($phone === '') {
+                    json_output(null, 400, '请先填写手机号');
+                }
+                $vr = code_verify('register', 'sms', $phone, $smsCode);
+                if (!empty($vr['ok'])) {
+                    $verified = true;
+                } else {
+                    json_output(null, 400, '短信验证码不正确或已过期');
+                }
+            } elseif ($mailCode !== '') {
+                if (!$mailVerify) {
+                    json_output(null, 400, '邮件注册验证未启用');
+                }
+                $vr = code_verify('register', 'email', $email, $mailCode);
+                if (!empty($vr['ok'])) {
+                    $verified = true;
+                } else {
+                    json_output(null, 400, '邮件验证码不正确或已过期');
+                }
+            }
+            if (!$verified) {
+                $tip = ($smsVerify && $mailVerify) ? '请先获取并填写短信或邮件验证码' : ($smsVerify ? '请先获取并填写短信验证码' : '请先获取并填写邮件验证码');
+                json_output(null, 400, $tip);
             }
         }
         $safeUser = addslashes(RemoveXSS(stripslashes(cn_substr($username, 200))));

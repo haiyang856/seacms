@@ -49,6 +49,8 @@
     .captcha-line input { flex:1; min-width:0; margin-top:0; }
     .captcha-refresh { width:132px; height:50px; flex:0 0 auto; padding:0; overflow:hidden; border:1px solid var(--line); border-radius:12px; background:#fff; }
     .captcha-refresh img { width:100%; height:100%; object-fit:contain; }
+    .code-btn { width:auto; min-width:132px; height:50px; flex:0 0 auto; padding:0 12px; border:1px solid rgba(232,182,111,.3); border-radius:12px; background:rgba(232,182,111,.12); color:#f2cf96; font:inherit; font-size:13px; white-space:nowrap; }
+    .code-btn:disabled { opacity:.55; }
     button.primary { width:100%; min-height:54px; border:0; border-radius:14px; background:var(--accent); color:#20180e; font:inherit; font-size:17px; font-weight:650; }
     button.primary:disabled { opacity:.55; }
     .message { min-height:24px; margin:13px 2px 0; color:var(--accent); font-size:14px; line-height:1.6; }
@@ -101,7 +103,9 @@
     <div id="register-fields" hidden>
       <label>确认密码<input id="repassword" type="password" maxlength="128" autocomplete="new-password" placeholder="请再次输入密码"></label>
       <label>邮箱（必填）<input id="email" type="email" maxlength="120" autocomplete="email" placeholder="请输入正确的邮箱"></label>
+      <label id="email-code-field" hidden>邮件验证码<span class="captcha-line"><input id="email_code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位邮件验证码"><button class="code-btn" id="email-code-btn" type="button">获取邮件验证码</button></span></label>
       <label>手机号（选填）<input id="phone" type="tel" maxlength="30" autocomplete="tel" placeholder="请输入手机号"></label>
+      <label id="sms-code-field" hidden>短信验证码<span class="captcha-line"><input id="sms_code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位短信验证码"><button class="code-btn" id="sms-code-btn" type="button">获取短信验证码</button></span></label>
       <label id="ref-field" hidden>邀请码（选填）<input id="ref" maxlength="16" placeholder="4–16 位字母或数字"></label>
     </div>
     <label id="captcha-field">图形验证码<span class="captcha-line"><input id="validate" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="计算图片中的算式"><button class="captcha-refresh" id="captcha-refresh" type="button"><img id="captcha-img" alt="点击刷新验证码"></button></span></label>
@@ -121,6 +125,10 @@
   let mode = params.get('mode') === 'register' ? 'register' : 'login'
   let distEnabled = params.get('dist') === '1'
   let captchaEnabled = params.get('captcha') !== '0'
+  let regSms = params.get('sms') === '1'
+  let regMail = params.get('mail') === '1'
+  const codeCountdown = { sms: 0, email: 0 }
+  const codeTimers = { sms: 0, email: 0 }
   let alive = true
   let resultTimer = 0
   let brandName = ''
@@ -207,6 +215,8 @@
     $('auth-send').disabled = true
     $('search-send').disabled = true
     $('danmaku-send').disabled = true
+    $('sms-code-btn').disabled = true
+    $('email-code-btn').disabled = true
     setStatus('配对已失效', true)
   }
   async function request(action, options = {}) {
@@ -232,6 +242,9 @@
     url.searchParams.set('t', Date.now())
     $('captcha-img').src = url.toString()
   }
+  function needCaptcha() {
+    return captchaEnabled || (mode === 'register' && (regSms || regMail))
+  }
   function renderMode(options = {}) {
     const register = mode === 'register'
     $('tab-login').classList.toggle('is-selected', !register)
@@ -245,11 +258,85 @@
     $('page-title').textContent = `${register ? '注册' : '登录'}${brandName}账号`
     $('page-intro').textContent = register ? '填写注册资料，电视会自动创建账号并登录。' : '填写账号信息并发送，电视会自动完成登录。'
     $('ref-field').hidden = !register || !distEnabled
-    $('captcha-field').hidden = !captchaEnabled
-    $('validate').required = captchaEnabled
+    $('email-code-field').hidden = !register || !regMail
+    $('sms-code-field').hidden = !register || !regSms
+    const captchaRequired = needCaptcha()
+    $('captcha-field').hidden = !captchaRequired
+    $('validate').required = captchaRequired
     $('message').textContent = ''
-    if (scope === 'auth' && captchaEnabled && options.reloadCaptcha !== false) loadCaptcha()
+    if (scope === 'auth' && captchaRequired && options.reloadCaptcha !== false) loadCaptcha()
   }
+  async function sendCode(channel) {
+    const target = channel === 'sms' ? $('phone').value.trim() : $('email').value.trim()
+    const validate = $('validate').value.trim()
+    const btn = $(channel === 'sms' ? 'sms-code-btn' : 'email-code-btn')
+    if (!alive || !btn || btn.disabled) return
+    if (!target) {
+      $('message').className = 'message error'
+      $('message').textContent = channel === 'sms' ? '请先填写手机号' : '请先填写邮箱'
+      return
+    }
+    if (needCaptcha() && !validate) {
+      $('message').className = 'message error'
+      $('message').textContent = '请先填写图形验证码'
+      return
+    }
+    const oldText = channel === 'sms' ? '获取短信验证码' : '获取邮件验证码'
+    btn.disabled = true
+    btn.textContent = '发送中…'
+    $('message').className = 'message'
+    $('message').textContent = '正在发送验证码…'
+    try {
+      const url = new URL('./remote.php', location.href)
+      url.searchParams.set('action', 'sendcode')
+      url.searchParams.set('session', session)
+      url.searchParams.set('token', token)
+      const response = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: new URLSearchParams({ channel, target, validate })
+      })
+      const data = await response.json().catch(() => null)
+      if (!data) throw new Error('服务器返回异常')
+      if ([403, 410].includes(data.code)) { showExpired(data.msg); return }
+      if (data.code !== 200) {
+        if (/图形验证码/.test(data.msg || '')) {
+          $('validate').value = ''
+          if (needCaptcha()) loadCaptcha()
+        }
+        throw new Error(data.msg || '发送失败')
+      }
+      const interval = (data.data && data.data.interval) || 60
+      codeCountdown[channel] = interval
+      btn.disabled = true
+      btn.textContent = `${interval}s 后重发`
+      clearInterval(codeTimers[channel])
+      let left = interval
+      codeTimers[channel] = setInterval(() => {
+        left -= 1
+        codeCountdown[channel] = Math.max(0, left)
+        if (left <= 0) {
+          clearInterval(codeTimers[channel])
+          btn.disabled = false
+          btn.textContent = oldText
+        } else {
+          btn.textContent = `${left}s 后重发`
+        }
+      }, 1000)
+      $('message').className = 'message'
+      $('message').textContent = `验证码已发送${data.data && data.data.masked ? '至 ' + data.data.masked : ''}`
+      $('validate').value = ''
+      if (needCaptcha()) loadCaptcha()
+    } catch (error) {
+      btn.disabled = false
+      btn.textContent = oldText
+      $('message').className = 'message error'
+      $('message').textContent = error.message || '发送失败'
+    }
+  }
+  $('sms-code-btn').addEventListener('click', () => sendCode('sms'))
+  $('email-code-btn').addEventListener('click', () => sendCode('email'))
   $('tab-login').addEventListener('click', () => { mode = 'login'; renderMode() })
   $('tab-register').addEventListener('click', () => { mode = 'register'; renderMode() })
   $('captcha-refresh').addEventListener('click', loadCaptcha)
@@ -284,14 +371,22 @@
       mode,
       userid: $('userid').value.trim(), username: $('userid').value.trim(),
       password: $('password').value, repassword: $('repassword').value,
-      email: $('email').value.trim(), phone: $('phone').value.trim(), ref: $('ref').value.trim(),
+      email: $('email').value.trim(), phone: $('phone').value.trim(),
+      sms_code: $('sms_code').value.trim(), email_code: $('email_code').value.trim(),
+      ref: $('ref').value.trim(),
       validate: $('validate').value.trim()
     }
     if (!payload.userid || !payload.password) { $('message').className = 'message error'; $('message').textContent = '请填写用户名和密码'; return }
-    if (captchaEnabled && !payload.validate) { $('message').className = 'message error'; $('message').textContent = '请填写图形验证码'; return }
+    if (needCaptcha() && !payload.validate) { $('message').className = 'message error'; $('message').textContent = '请填写图形验证码'; return }
     if (mode === 'register') {
       if (payload.password !== payload.repassword) { $('message').className = 'message error'; $('message').textContent = '两次输入的密码不一致'; return }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) { $('message').className = 'message error'; $('message').textContent = '请正确填写邮箱'; return }
+      if (regSms || regMail) {
+        if (regSms && regMail && !payload.sms_code && !payload.email_code) { $('message').className = 'message error'; $('message').textContent = '请填写短信或邮件验证码'; return }
+        if (regSms && !regMail && !payload.sms_code) { $('message').className = 'message error'; $('message').textContent = '请填写短信验证码'; return }
+        if (!regSms && regMail && !payload.email_code) { $('message').className = 'message error'; $('message').textContent = '请填写邮件验证码'; return }
+        if (payload.sms_code && !payload.phone) { $('message').className = 'message error'; $('message').textContent = '请先填写手机号'; return }
+      }
     }
     $('auth-send').disabled = true
     $('auth-send').textContent = '正在发送…'
@@ -315,7 +410,7 @@
     $('message').textContent = result.ok ? `${result.message}，电视已完成操作。` : `电视返回：${result.message}`
     $('auth-send').disabled = !!result.ok
     $('auth-send').textContent = result.ok ? '已完成' : '重新发送'
-    if (!result.ok) { $('validate').value = ''; if (captchaEnabled) loadCaptcha() }
+    if (!result.ok) { $('validate').value = ''; if (needCaptcha()) loadCaptcha() }
     if (scope === 'danmaku') {
       $('danmaku-message').className = result.ok ? 'message' : 'message error'
       $('danmaku-message').textContent = result.ok ? '弹幕已发布。' : `电视返回：${result.message}`
@@ -343,10 +438,12 @@
       request('status').then((data) => {
         applyBrand(data.brand_name)
         distEnabled = !!data.dist_enabled
+        if (data.reg_sms !== undefined) regSms = !!data.reg_sms
+        if (data.reg_mail !== undefined) regMail = !!data.reg_mail
         const nextCaptcha = data.captcha_enabled !== undefined ? !!data.captcha_enabled : captchaEnabled
         const captchaChanged = nextCaptcha !== captchaEnabled
-        const captchaPending = nextCaptcha && !$('captcha-img').getAttribute('src')
         captchaEnabled = nextCaptcha
+        const captchaPending = needCaptcha() && !$('captcha-img').getAttribute('src')
         renderMode({ reloadCaptcha: captchaChanged || captchaPending })
         if (data.result) {
           renderResult(data.result)

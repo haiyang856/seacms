@@ -141,6 +141,20 @@ if (!function_exists('msg_sms_enabled')) {
     }
 }
 
+if (!function_exists('msg_regverify_channels')) {
+    /**
+     * 当前实际可用的注册验证渠道（开关开启且通道已配置）
+     */
+    function msg_regverify_channels()
+    {
+        $smtpReady = trim((string)msg_cfg('smtpserver')) !== '' && trim((string)msg_cfg('smtpusermail')) !== '';
+        return array(
+            'sms' => msg_sms_enabled() && msg_regverify_on('sms'),
+            'email' => msg_mail_enabled() && msg_regverify_on('email') && $smtpReady
+        );
+    }
+}
+
 if (!function_exists('msg_mail_enabled')) {
     function msg_mail_enabled()
     {
