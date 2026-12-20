@@ -98,16 +98,6 @@ if($action=='send')
 	$ip = GetIP();
 	$dtime = time();
 	$msg = $talkwhat ?? '';
-	//检查评论间隔时间；
-	if(!empty($cfg_comment_times))
-	{
-		$row = $dsql->GetOne("SELECT dtime FROM `sea_comment` WHERE `ip` = '$ip' ORDER BY `id` desc ");
-		if(is_array($row) && $dtime - $row['dtime'] < $cfg_comment_times)
-		{
-			echo "<script>alert('评论太快，请休息一下再来评论！');</script>";
-			exit();
-		}
-	}
 		//检查留言IP
 	/*if(!empty($cfg_banIPS))
 	{
@@ -170,6 +160,12 @@ if($action=='send')
 		if(!ai_input_censor_guard($aiRawText, $itype == 1 ? 'newscomment' : 'comment', $_POST['ai_ticket'] ?? '', $_POST['ai_ts'] ?? 0))
 		{
 			echo "<script>alert('检测到不合规内容！');</script>";
+			exit();
+		}
+		//检查评论间隔时间（服务端原子计数，与 App API 共用 comment:ip 桶）
+		if(!empty($cfg_comment_times) && !sea_server_limit_hit('comment:ip:' . $ip, 1, max(1, intval($cfg_comment_times))))
+		{
+			echo "<script>alert('评论太快，请休息一下再来评论！');</script>";
 			exit();
 		}
 		$inquery = "INSERT INTO `sea_comment`(`v_id`,`uid`,`username`,`ip`,`ischeck`,`report_hidden`,`hidden_reason`,`reply`,`agree`,`anti`,`dtime`,`msg`,`m_type`) VALUES ('$id','$uid','$tmpname','$ip',$ischeck,$publishHidden,'$hiddenReason',$cparent,0,0,'$dtime','$msg','$itype'); ";

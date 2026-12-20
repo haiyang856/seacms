@@ -29,14 +29,6 @@ if ($member_action == 'savereply') {
     }
     $ip = GetIP();
     $dtime = time();
-    if (!empty($cfg_comment_times)) {
-        $last = $dsql->GetOne("SELECT dtime FROM `sea_comment` WHERE `ip` = '$ip' ORDER BY `id` desc ");
-        $last = is_array($last) ? $last : array();
-        if ($dtime - intval($last['dtime'] ?? 0) < $cfg_comment_times) {
-            ShowMsg('评论太快，请休息一下再来评论！', 'index.php?action=Rc', 0, 3000);
-            exit();
-        }
-    }
     $msg = cn_substrR(TrimMsg(unescape($msg)), 1000);
     if (!empty($cfg_banwords)) {
         $myarr = explode('|', $cfg_banwords);
@@ -77,6 +69,11 @@ if ($member_action == 'savereply') {
         $msg = _Replace_Badword($msg);
         require_once sea_INC . '/interaction.php';
         $msg = ci_filter_words($msg);
+        // 评论间隔限频（服务端原子计数，与 App API 共用 comment:ip 桶）
+        if (!empty($cfg_comment_times) && !sea_server_limit_hit('comment:ip:' . $ip, 1, max(1, intval($cfg_comment_times)))) {
+            ShowMsg('评论太快，请休息一下再来评论！', 'index.php?action=Rc', 0, 3000);
+            exit();
+        }
         // TrimMsg/cn_substrR 已做转义，这里不能再 addslashes，否则反斜杠会被重复转义
         $msgDb = $msg;
         $publishHidden = ci_config('comment_publish_hidden', 0) ? 1 : 0;

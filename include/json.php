@@ -1939,6 +1939,12 @@ function add_guestbook($uid, $message) {
         $message = mb_substr($message, 0, 300, 'UTF-8');
     }
 
+    // 留言间隔限频：与网页端 gbook.php 共用同一 IP 桶
+    $feedbackTimes = intval($GLOBALS['cfg_feedback_times'] ?? 0);
+    if ($feedbackTimes > 0 && !sea_server_limit_hit('guestbook:ip:' . api_client_ip(), 1, $feedbackTimes)) {
+        return ['ok' => false, 'error' => '发布频繁，请稍后再操作！'];
+    }
+
     $uname = api_escape($member['username']);
     $msg = api_escape($message);
     $ip = api_escape(api_client_ip());
@@ -2006,6 +2012,12 @@ function add_comment($uid, $vid, $message) {
         }
     }
     $message = ci_filter_words($message);
+
+    // 评论间隔限频：与网页端 cfg_comment_times 配置保持一致
+    $commentTimes = intval($GLOBALS['cfg_comment_times'] ?? 0);
+    if ($commentTimes > 0 && !sea_server_limit_hit('comment:ip:' . api_client_ip(), 1, $commentTimes)) {
+        return ['ok' => false, 'code' => 429, 'reason' => 'rate_limited', 'error' => '评论太快，请休息一下再来评论！'];
+    }
 
     $uname = api_escape($username);
     $msg = api_escape($message);
@@ -2111,6 +2123,12 @@ function add_errand($vid, $message) {
     }
     if (mb_strlen($message, 'UTF-8') > 500) {
         $message = mb_substr($message, 0, 500, 'UTF-8');
+    }
+
+    // 报错间隔限频：与网页端 err.php 共用同一 IP 桶
+    $feedbackTimes = intval($GLOBALS['cfg_feedback_times'] ?? 0);
+    if ($feedbackTimes > 0 && !sea_server_limit_hit('erradd:ip:' . api_client_ip(), 1, $feedbackTimes)) {
+        return ['ok' => false, 'error' => '提交过快，歇会再来报错吧'];
     }
 
     $uid = api_current_uid();
@@ -2855,6 +2873,11 @@ switch($ac) {
             }
         }
         $msg = ci_filter_words($msg);
+        // 评论间隔限频（服务端原子计数，与网页端共用 comment:ip 桶）
+        $commentTimes = intval($GLOBALS['cfg_comment_times'] ?? 0);
+        if ($commentTimes > 0 && !sea_server_limit_hit('comment:ip:' . api_client_ip(), 1, $commentTimes)) {
+            json_output(['reason' => 'rate_limited'], 429, '评论太快，请休息一下再来评论！');
+        }
         $member = $uid > 0 ? api_member_brief($uid) : null;
         if ($uid > 0 && !$member) {
             json_output(null, 2001, '请先登录');
