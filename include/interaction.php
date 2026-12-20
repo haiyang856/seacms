@@ -456,6 +456,11 @@ function ci_react_comment($cid, $uid, $requestedVote)
     if ($cid <= 0) {
         return array('ok' => false, 'code' => 400, 'reason' => 'invalid_comment', 'msg' => '评论参数错误');
     }
+    $clientIp = function_exists('GetIP') ? GetIP() : (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+    $rateBucket = $uid > 0 ? 'commentvote:u:' . $uid : 'commentvote:ip:' . $clientIp;
+    if (!sea_server_limit_hit($rateBucket, 20, 60)) {
+        return array('ok' => false, 'code' => 429, 'reason' => 'rate_limited', 'msg' => '操作太频繁，请稍后再试');
+    }
     $voterKey = ci_comment_voter_key($uid, true);
     $voterSql = ci_escape($voterKey);
     $commentTable = ci_table('comment');
