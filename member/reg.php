@@ -227,9 +227,10 @@ else
 	}
 	$regRefValue = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$regRefValue));
 	$regRefValue = substr($regRefValue, 0, 16);
-	$regSmsOn = (msg_regverify_on('sms') && msg_sms_enabled()) ? '1' : '0';
-	$regMailOn = (msg_regverify_on('email') && msg_mail_enabled() && trim((string)msg_cfg('smtpserver')) !== '' && trim((string)msg_cfg('smtpusermail')) !== '') ? '1' : '0';
-	$regVerify = (msg_regverify_enabled() && ($regSmsOn === '1' || $regMailOn === '1')) ? '1' : '0';
+	$regChannels = msg_regverify_channels();
+	$regSmsOn = !empty($regChannels['sms']) ? '1' : '0';
+	$regMailOn = !empty($regChannels['email']) ? '1' : '0';
+	$regVerify = ($regSmsOn === '1' || $regMailOn === '1') ? '1' : '0';
 
 	$tempfile = sea_ROOT."/templets/".$GLOBALS['cfg_df_style']."/".$GLOBALS['cfg_df_html']."/reg.html";
 	if($GLOBALS['cfg_mskin']!=0 AND $GLOBALS['cfg_mskin']!=3 AND $GLOBALS['cfg_mskin']!=4  AND $GLOBALS['isMobile']==1)
