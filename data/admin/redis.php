@@ -1,5 +1,5 @@
 <?php exit; ?>
-$redis_opt_enabled = 'off';
+$redis_opt_enabled = 'on';
 $redis_connect_timeout_ms = '300';
 $redis_read_timeout_ms = '500';
 $redis_persistent = 'off';
