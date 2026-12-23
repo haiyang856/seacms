@@ -335,7 +335,7 @@ function meili_index_definitions()
 function meili_wait_task(array $cfg, $taskUid, $timeoutSec = 60, $intervalMs = 100)
 {
     $taskUid = intval($taskUid);
-    if ($taskUid <= 0) {
+    if ($taskUid < 0) {
         return array('ok' => false, 'error' => '无效任务 UID');
     }
     $deadline = microtime(true) + max(1, intval($timeoutSec));
@@ -377,7 +377,7 @@ function meili_create_index(array $cfg, $uid, $primaryKey)
         }
         return array('ok' => false, 'error' => $res['error'] !== '' ? $res['error'] : '创建索引失败');
     }
-    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : 0;
+    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : -1;
     return meili_wait_task($cfg, $taskUid, 60);
 }
 
@@ -387,7 +387,7 @@ function meili_apply_settings(array $cfg, $uid, array $settings)
     if (!$res['ok']) {
         return array('ok' => false, 'error' => $res['error'] !== '' ? $res['error'] : '更新索引设置失败');
     }
-    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : 0;
+    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : -1;
     return meili_wait_task($cfg, $taskUid, 120);
 }
 
@@ -425,7 +425,7 @@ function meili_delete_index_if_exists(array $cfg, $uid)
         }
         return array('ok' => false, 'error' => $res['error'] !== '' ? $res['error'] : '删除索引失败');
     }
-    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : 0;
+    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : -1;
     return meili_wait_task($cfg, $taskUid, 120);
 }
 
@@ -435,7 +435,7 @@ function meili_swap_indexes(array $cfg, $first, $second)
     if (!$res['ok']) {
         return array('ok' => false, 'error' => $res['error'] !== '' ? $res['error'] : '切换索引失败');
     }
-    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : 0;
+    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : -1;
     return meili_wait_task($cfg, $taskUid, 120);
 }
 
@@ -2507,7 +2507,7 @@ function meili_index_documents(array $cfg, $uid, array $docs, $waitTimeout = 120
     if (!$res['ok']) {
         return array('ok' => false, 'error' => $res['error'] !== '' ? $res['error'] : '写入文档失败');
     }
-    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : 0;
+    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : -1;
     return meili_wait_task($cfg, $taskUid, $waitTimeout, 80);
 }
 
@@ -2523,7 +2523,7 @@ function meili_delete_documents(array $cfg, $uid, array $ids, $waitTimeout = 120
     if (!$res['ok']) {
         return array('ok' => false, 'error' => $res['error'] !== '' ? $res['error'] : '删除文档失败');
     }
-    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : 0;
+    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : -1;
     return meili_wait_task($cfg, $taskUid, $waitTimeout, 80);
 }
 
@@ -2548,7 +2548,7 @@ function meili_sync_process_row($docType, $docId, $action, array $cfg, $inline =
         if (!$res['ok']) {
             return false;
         }
-        $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : 0;
+        $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : -1;
         $wait = meili_wait_task($cfg, $taskUid, $inline ? 2 : 30, 60);
         if (!$wait['ok']) {
             return false;
@@ -2565,7 +2565,7 @@ function meili_sync_process_row($docType, $docId, $action, array $cfg, $inline =
         if (!$res['ok']) {
             return false;
         }
-        $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : 0;
+        $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : -1;
         $wait = meili_wait_task($cfg, $taskUid, $inline ? 2 : 30, 60);
         if (!$wait['ok']) {
             return false;
@@ -2578,7 +2578,7 @@ function meili_sync_process_row($docType, $docId, $action, array $cfg, $inline =
     if (!$res['ok']) {
         return false;
     }
-    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : 0;
+    $taskUid = is_array($res['data']) && isset($res['data']['taskUid']) ? intval($res['data']['taskUid']) : -1;
     $wait = meili_wait_task($cfg, $taskUid, $inline ? 2 : 30, 60);
     if (!$wait['ok']) {
         return false;
