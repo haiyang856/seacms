@@ -44,6 +44,7 @@ function deepseek_load_config()
     // ===== 默认值 =====
     $cfg = array(
         'open'            => 'off',
+        'admin_assistant' => 'on',
         'provider'        => 'custom',
         'providers'       => array(),
         'api_url'         => 'https://api.deepseek.com/v1',
@@ -74,10 +75,11 @@ function deepseek_load_config()
     );
 
     // 1) 先尝试新变量名（config.php 已 extract）
-    global $ai_open, $ai_provider, $ai_api_url, $ai_api_key, $ai_model, $ai_temperature, $ai_search_correct, $ai_recommend, $ai_search_page, $ai_tmdb_key, $ai_input_censor, $ai_censor_secret;
+    global $ai_open, $ai_admin_assistant, $ai_provider, $ai_api_url, $ai_api_key, $ai_model, $ai_temperature, $ai_search_correct, $ai_recommend, $ai_search_page, $ai_tmdb_key, $ai_input_censor, $ai_censor_secret;
     global $ai_limit_daily, $ai_limit_minute, $ai_usage_date, $ai_usage_day, $ai_usage_minute_key, $ai_usage_minute;
     global $ai_providers;
     if(isset($ai_open))            $cfg['open']            = $ai_open;
+    if(isset($ai_admin_assistant)) $cfg['admin_assistant'] = $ai_admin_assistant;
     if(isset($ai_provider))        $cfg['provider']        = $ai_provider;
     if(isset($ai_providers) && is_array($ai_providers)) $cfg['providers'] = $ai_providers;
     if(isset($ai_api_url))         $cfg['api_url']         = $ai_api_url;
@@ -126,6 +128,7 @@ function deepseek_load_config()
         if(isset($ai_providers) && is_array($ai_providers)) $cfg['providers'] = $ai_providers;
         // 新变量名
         if(isset($ai_open))            $cfg['open']            = $ai_open;
+        if(isset($ai_admin_assistant)) $cfg['admin_assistant'] = $ai_admin_assistant;
         if(isset($ai_provider))        $cfg['provider']        = $ai_provider;
         if(isset($ai_api_url))         $cfg['api_url']         = $ai_api_url;
         if(isset($ai_api_key))         $cfg['api_key']         = $ai_api_key;
@@ -253,7 +256,7 @@ function deepseek_ai_read_vars($path)
     ob_end_clean();
 
     $keys = array(
-        'ai_open', 'ai_provider', 'ai_providers', 'ai_api_url', 'ai_api_key', 'ai_model', 'ai_temperature',
+        'ai_open', 'ai_admin_assistant', 'ai_provider', 'ai_providers', 'ai_api_url', 'ai_api_key', 'ai_model', 'ai_temperature',
         'ai_search_correct', 'ai_recommend', 'ai_search_page', 'ai_tmdb_key', 'ai_input_censor', 'ai_censor_secret',
         'ai_limit_daily', 'ai_limit_minute',
         'ai_usage_date', 'ai_usage_day', 'ai_usage_minute_key', 'ai_usage_minute',
@@ -271,7 +274,7 @@ function deepseek_ai_read_vars($path)
 function deepseek_ai_write_vars($path, $vars)
 {
     $order = array(
-        'ai_open', 'ai_provider', 'ai_providers', 'ai_api_url', 'ai_api_key', 'ai_model', 'ai_temperature',
+        'ai_open', 'ai_admin_assistant', 'ai_provider', 'ai_providers', 'ai_api_url', 'ai_api_key', 'ai_model', 'ai_temperature',
         'ai_search_correct', 'ai_recommend', 'ai_search_page', 'ai_tmdb_key', 'ai_input_censor', 'ai_censor_secret',
         'ai_limit_daily', 'ai_limit_minute',
         'ai_usage_date', 'ai_usage_day', 'ai_usage_minute_key', 'ai_usage_minute',
@@ -281,7 +284,7 @@ function deepseek_ai_write_vars($path, $vars)
     $str = '<?php  ';
     foreach($order as $k)
     {
-        $v = isset($vars[$k]) ? $vars[$k] : (in_array($k, $intKeys, true) ? 0 : '');
+        $v = isset($vars[$k]) ? $vars[$k] : (in_array($k, $intKeys, true) ? 0 : ($k === 'ai_admin_assistant' ? 'on' : ''));
         if(in_array($k, $intKeys, true))
         {
             $str .= '$'.$k.' = '.max(0, intval($v)).'; ';
@@ -798,6 +801,11 @@ function deepseek_ask_help($question, $context = '')
     if($question === '')
     {
         return array('ok'=>false, 'error'=>'请输入您的问题');
+    }
+    $cfg = deepseek_load_config();
+    if(isset($cfg['admin_assistant']) && $cfg['admin_assistant'] !== 'on')
+    {
+        return array('ok'=>false, 'error'=>'后台AI助手未开启');
     }
 
     $systemPrompt = <<<'SYS'
