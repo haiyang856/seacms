@@ -1343,6 +1343,7 @@ function ai_render_provider_row($idx, $row)
 if($action=="set")
 {
 	$ai_open            = isset($_POST['ai_open'])            ? $_POST['ai_open']            : 'off';
+	$ai_admin_assistant = isset($_POST['ai_admin_assistant']) ? $_POST['ai_admin_assistant'] : 'off';
 	$ai_provider        = isset($_POST['ai_provider'])        ? $_POST['ai_provider']        : 'custom';
 	$ai_api_url         = isset($_POST['ai_api_url']) && is_string($_POST['ai_api_url'])      ? trim($_POST['ai_api_url'])   : '';
 	$ai_api_key         = isset($_POST['ai_api_key']) && is_string($_POST['ai_api_key'])      ? $_POST['ai_api_key']         : '';
@@ -1444,6 +1445,7 @@ if($action=="set")
 	$__vars = deepseek_ai_read_vars($__cfg_path);
 
 	$__vars['ai_open']           = $ai_open;
+	$__vars['ai_admin_assistant'] = ($ai_admin_assistant === 'on') ? 'on' : 'off';
 	$__vars['ai_provider']       = $ai_provider;
 	$__vars['ai_providers']      = $ai_providers;
 	$__vars['ai_api_url']        = $ai_api_url;
@@ -1477,6 +1479,7 @@ if($action=="set")
 
 // 读取配置（新变量优先，旧变量 fallback）
 $ai_open           = "off";
+$ai_admin_assistant = "on";
 $ai_provider       = "custom";
 $ai_providers      = array();
 $ai_api_url        = "https://api.deepseek.com/v1";
@@ -1505,6 +1508,7 @@ if(file_exists($__cfg_file))
 	include($__cfg_file);
 	ob_end_clean();
 	$__cfg['ai_open']           = isset($ai_open)           ? $ai_open           : 'off';
+	$__cfg['ai_admin_assistant'] = isset($ai_admin_assistant) ? $ai_admin_assistant : 'on';
 	$__cfg['ai_provider']       = isset($ai_provider)       ? $ai_provider       : 'custom';
 	$__cfg['ai_providers']      = (isset($ai_providers) && is_array($ai_providers)) ? $ai_providers : array();
 	$__cfg['ai_api_url']        = isset($ai_api_url)        ? $ai_api_url        : 'https://api.deepseek.com/v1';
@@ -1829,6 +1833,18 @@ table.ai-table td b{color:#33413f;}
 			<label class="ai-radio"><input type="radio" name="ai_recommend" value="off" <?php if($ai_recommend=='off') echo 'checked';?>> 关闭</label>
 			<label class="ai-radio"><input type="radio" name="ai_recommend" value="on" <?php if($ai_recommend=='on') echo 'checked';?>> 开启</label>
 			<span class="ai-hint">开启后前台右下角出现 AI 推荐浮标，访客点击即可对话获取影片推荐（需同时开启「功能开关」）</span>
+		</div>
+	</div>
+</div>
+
+<div class="ai-settings-section">
+	<div class="ai-settings-head">后台AI助手</div>
+	<div class="ai-field">
+		<label>AI 助手</label>
+		<div class="ai-ctrl">
+			<label class="ai-radio"><input type="radio" name="ai_admin_assistant" value="off" <?php if($ai_admin_assistant!='on') echo 'checked';?>> 关闭</label>
+			<label class="ai-radio"><input type="radio" name="ai_admin_assistant" value="on" <?php if($ai_admin_assistant=='on') echo 'checked';?>> 开启</label>
+			<span class="ai-hint">开启后后台页面右下角显示 AI 助手浮标（需同时开启「功能开关」）</span>
 		</div>
 	</div>
 </div>
