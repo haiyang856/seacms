@@ -353,10 +353,10 @@ $perfItems = array(
 	),
 );
 
-// 函数检测（本项目实际使用的25个常被限制的关键PHP函数）
+// 函数检测（本项目实际使用的23个常被限制的关键PHP函数）
 $needFuncs = array(
-	// 命令执行类（高危，主机商常禁）
-	'exec','shell_exec','proc_open','system','popen','passthru',
+	// 代码/命令执行类（高危，主机商常禁）
+	'eval','exec','shell_exec','proc_open','system','popen','passthru',
 	// 网络连接类（采集/邮件依赖）
 	'fsockopen','pfsockopen','stream_socket_client','dir',
 	// 文件系统类（上传/备份依赖）
@@ -365,13 +365,16 @@ $needFuncs = array(
 	'base64_decode','unserialize','openssl_encrypt',
 	// 信息泄露类
 	'phpinfo','mail',
-	// 图像处理类（缩略图/水印依赖）
-	'imagettftext','imagecreatetruecolor','imagejpeg',
 	// 字符编码类（中文内容依赖）
 	'iconv','mb_strlen'
 );
 $funcStatus = array();
 foreach($needFuncs as $k){
+	if($k === 'eval'){
+		// eval 是语言结构，function_exists('eval') 恒为 false；PHP 7+ 无法通过 disable_functions 禁用
+		$funcStatus[$k] = true;
+		continue;
+	}
 	$funcStatus[$k] = function_exists($k);
 }
 $funcOkCount = count(array_filter($funcStatus));
