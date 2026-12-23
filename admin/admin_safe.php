@@ -1,4 +1,9 @@
 <?php 
+/**
+ * 更新记录（2026-12-23）：
+ * - 文件下载路径校验统一斜杠归一化，兼容 Windows realpath 返回的反斜杠路径；
+ * - 下载前清理全部输出缓冲区，避免下载文件混入页面 HTML 外壳。
+ */
 header('Content-Type:text/html;charset=utf-8');
 require_once(dirname(__FILE__)."/config.php");
 CheckPurview();
@@ -75,8 +80,13 @@ a:hover{color: #f00;text-decoration:none;}
   $real = realpath($file);
   $rootReal = realpath(sea_ROOT);
   $dataReal = realpath(sea_ROOT.'/data');
-  ob_clean();
-  if ($real!==false && $rootReal!==false && strpos($real,$rootReal.'/')===0 && ($dataReal===false || strpos($real,$dataReal.'/')!==0) && is_file($real)) {
+  while (ob_get_level() > 0) {
+      @ob_end_clean();
+  }
+  $realNorm = $real !== false ? str_replace('\\', '/', $real) : '';
+  $rootNorm = $rootReal !== false ? rtrim(str_replace('\\', '/', $rootReal), '/') . '/' : '';
+  $dataNorm = $dataReal !== false ? rtrim(str_replace('\\', '/', $dataReal), '/') . '/' : '';
+  if ($real!==false && $rootReal!==false && $rootNorm !== '' && strpos($realNorm,$rootNorm)===0 && ($dataNorm === '' || strpos($realNorm,$dataNorm)!==0) && is_file($real)) {
    header("Content-type: application/octet-stream");
       header("Content-Disposition: filename=\"".basename($real)."\"");
    echo file_get_contents($real);

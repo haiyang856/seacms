@@ -1,4 +1,11 @@
 <?php
+/**
+ * 更新记录（2026-12-23）：
+ * - meili_job_start()：按 PHP_OS_FAMILY 跨平台启动后台任务（Linux/macOS 用 /bin/sh，Windows 用批处理 + PowerShell），并统一附加 -d memory_limit=-1；
+ * - meili_job_process_alive()：新增 Windows tasklist 检测分支及 POSIX exec 回退；
+ * - meili_job_cli_binary()：新增 Windows php.exe 查找逻辑；
+ * - 修复 PHP-FPM 下 nohup 无法 detach 导致重建索引后台进程立即退出的问题。
+ */
 header('Content-Type:text/html;charset=utf-8');
 require_once(dirname(__FILE__) . '/config.php');
 require_once sea_INC . '/meiliserach.php';
@@ -57,9 +64,11 @@ function meili_job_state_save(array $state)
 
 function meili_job_cli_binary()
 {
+    $isWindows = PHP_OS_FAMILY === 'Windows';
+    $cliName = $isWindows ? 'php.exe' : 'php';
     $candidates = array();
     if (defined('PHP_BINDIR') && PHP_BINDIR !== '') {
-        $candidates[] = PHP_BINDIR . '/php';
+        $candidates[] = PHP_BINDIR . DIRECTORY_SEPARATOR . $cliName;
     }
     if (defined('PHP_BINARY') && PHP_BINARY !== '') {
         $base = strtolower(basename(PHP_BINARY));
@@ -67,12 +76,31 @@ function meili_job_cli_binary()
             $candidates[] = PHP_BINARY;
         }
     }
-    $candidates[] = '/Applications/ServBay/package/php/current/bin/php';
-    $candidates[] = '/Applications/ServBay/script/alias/php';
+    if (!$isWindows) {
+        $candidates[] = '/Applications/ServBay/package/php/current/bin/php';
+        $candidates[] = '/Applications/ServBay/script/alias/php';
+    }
     foreach ($candidates as $candidate) {
-        if ($candidate !== '' && @is_file($candidate) && @is_executable($candidate)) {
+        if ($candidate !== '' && @is_file($candidate) && ($isWindows || @is_executable($candidate))) {
             return $candidate;
         }
+    }
+    if ($isWindows) {
+        $out = array();
+        $code = 0;
+        if (function_exists('exec')) {
+            @exec('where php.exe 2>NUL', $out, $code);
+        } elseif (function_exists('shell_exec')) {
+            $raw = @shell_exec('where php.exe 2>NUL');
+            $out = is_string($raw) ? preg_split('/\r?\n/', trim($raw)) : array();
+        }
+        foreach ($out as $line) {
+            $line = trim((string)$line);
+            if ($line !== '' && @is_file($line)) {
+                return $line;
+            }
+        }
+        return '';
     }
     if (function_exists('shell_exec')) {
         $which = @shell_exec('command -v php 2>/dev/null');
@@ -89,12 +117,34 @@ function meili_job_process_alive($pid)
     if ($pid <= 0) {
         return false;
     }
+    if (PHP_OS_FAMILY === 'Windows') {
+        $out = array();
+        $code = 0;
+        if (function_exists('exec')) {
+            @exec('tasklist /FI "PID eq ' . $pid . '" /NH 2>NUL', $out, $code);
+        } elseif (function_exists('shell_exec')) {
+            $raw = @shell_exec('tasklist /FI "PID eq ' . $pid . '" /NH 2>NUL');
+            $out = is_string($raw) ? preg_split('/\r?\n/', $raw) : array();
+        }
+        foreach ($out as $line) {
+            if (preg_match('/\b' . $pid . '\b/', (string)$line)) {
+                return true;
+            }
+        }
+        return false;
+    }
     if (function_exists('posix_kill')) {
         return @posix_kill($pid, 0);
     }
     if (function_exists('shell_exec')) {
         $out = @shell_exec('ps -p ' . $pid . ' -o pid= 2>/dev/null');
         return is_string($out) && trim($out) !== '';
+    }
+    if (function_exists('exec')) {
+        $out = array();
+        $code = 0;
+        @exec('ps -p ' . $pid . ' -o pid= 2>/dev/null', $out, $code);
+        return !empty($out);
     }
     return false;
 }
@@ -197,17 +247,55 @@ function meili_job_start($type, array $args, $label)
     $exitFile = meili_job_exit_file($type);
     @file_put_contents($logFile, '');
     @unlink($exitFile);
-    $cmdParts = array(escapeshellarg($php), escapeshellarg($worker));
-    foreach ($args as $arg) {
-        $cmdParts[] = escapeshellarg((string)$arg);
+    $pid = 0;
+    if (PHP_OS_FAMILY === 'Windows') {
+        // Windows：写批处理包装器，用 PowerShell Start-Process 隐藏窗口启动并返回 PID
+        $batchFile = str_replace('/', '\\', meili_data_dir() . '/admin/meiliserach_' . $type . '.cmd');
+        $winLogFile = str_replace('/', '\\', $logFile);
+        $winExitFile = str_replace('/', '\\', $exitFile);
+        $parts = array(
+            '"' . str_replace('"', '""', str_replace('/', '\\', $php)) . '"',
+            '-d',
+            'memory_limit=-1',
+            '"' . str_replace('"', '""', str_replace('/', '\\', $worker)) . '"',
+        );
+        foreach ($args as $arg) {
+            $parts[] = '"' . str_replace('"', '""', (string)$arg) . '"';
+        }
+        $batch = "@echo off\r\n"
+            . implode(' ', $parts) . ' > "' . str_replace('"', '""', $winLogFile) . '" 2>&1' . "\r\n"
+            . 'echo %ERRORLEVEL%>"' . str_replace('"', '""', $winExitFile) . '"' . "\r\n";
+        if (@file_put_contents($batchFile, $batch) !== false) {
+            $ps = '$p = Start-Process -FilePath \'cmd.exe\' -ArgumentList \'/c\', (\'"\' + \''
+                . str_replace("'", "''", $batchFile)
+                . '\' + \'"\') -WindowStyle Hidden -PassThru; Write-Output $p.Id';
+            $encoded = function_exists('iconv') ? @iconv('UTF-8', 'UTF-16LE//IGNORE', $ps) : false;
+            if (!is_string($encoded) || $encoded === '') {
+                $encoded = '';
+                $len = strlen($ps);
+                for ($i = 0; $i < $len; $i++) {
+                    $encoded .= $ps[$i] . "\0";
+                }
+            }
+            $output = array();
+            $code = 0;
+            @exec('powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' . base64_encode($encoded), $output, $code);
+            $pid = intval(trim((string)(isset($output[0]) ? $output[0] : '')));
+        }
+    } else {
+        $cmdParts = array(escapeshellarg($php), '-d', 'memory_limit=-1', escapeshellarg($worker));
+        foreach ($args as $arg) {
+            $cmdParts[] = escapeshellarg((string)$arg);
+        }
+        $inner = implode(' ', $cmdParts)
+            . ' > ' . escapeshellarg($logFile) . ' 2>&1; echo $? > ' . escapeshellarg($exitFile);
+        // FPM 环境下没有控制终端，nohup 会报 can't detach from console 而无法启动，改为直接后台启动并重定向标准流
+        $cmd = '/bin/sh -c ' . escapeshellarg($inner) . ' > /dev/null 2>&1 < /dev/null & echo $!';
+        $output = array();
+        $code = 0;
+        @exec($cmd, $output, $code);
+        $pid = intval(trim((string)(isset($output[0]) ? $output[0] : '')));
     }
-    $inner = implode(' ', $cmdParts)
-        . ' > ' . escapeshellarg($logFile) . ' 2>&1; echo $? > ' . escapeshellarg($exitFile);
-    $cmd = 'nohup /bin/sh -c ' . escapeshellarg($inner) . ' > /dev/null 2>&1 < /dev/null & echo $!';
-    $output = array();
-    $code = 0;
-    @exec($cmd, $output, $code);
-    $pid = intval(trim((string)(isset($output[0]) ? $output[0] : '')));
     if ($pid <= 0) {
         return array('ok' => false, 'error' => '后台任务启动失败');
     }

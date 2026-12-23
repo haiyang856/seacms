@@ -9,11 +9,16 @@
  *   php include/crons/meili_worker.php reconcile [videos|credits|danmaku|comments|all]
  *   php include/crons/meili_worker.php status
  *   php include/crons/meili_worker.php reset_circuit
+ *
+ * 更新记录（2026-12-23）：
+ *   CLI 入口设置 memory_limit=-1，避免全量重建索引处理大量数据时内存不足退出。
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit("CLI only\n");
 }
+
+@ini_set('memory_limit', '-1');
 
 define('sea_ROOT', dirname(__DIR__, 2));
 define('sea_INC', sea_ROOT . '/include');

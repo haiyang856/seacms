@@ -1,6 +1,10 @@
 <?php
 /**
  * Meilisearch 搜索服务配置与慢查询日志基础函数
+ *
+ * 更新记录（2026-12-23）：
+ * - meili_process_info()：新增 Windows 分支，改用 PowerShell 读取 Meilisearch 进程信息，POSIX 分支保持 ps 方式；
+ * - meili_disk_info()：新增 Windows 分支，改用 disk_total_space()/disk_free_space()，不再依赖 df 命令。
  */
 
 function meili_config_defaults()
@@ -484,6 +488,32 @@ function meili_process_info()
         return $info;
     }
     $info['available'] = true;
+    if (PHP_OS_FAMILY === 'Windows') {
+        // Windows 下用 PowerShell 读取进程信息，避免依赖 ps/grep
+        $ps = "Get-Process -Name meilisearch -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object { \$_.Id.ToString() + '|' + [math]::Round(\$_.WorkingSet64 / 1MB, 1) + '|' + [math]::Round(\$_.CPU, 1) + '|' + [int]((Get-Date) - \$_.StartTime).TotalSeconds }";
+        $encoded = function_exists('iconv') ? @iconv('UTF-8', 'UTF-16LE//IGNORE', $ps) : false;
+        if (!is_string($encoded) || $encoded === '') {
+            $encoded = '';
+            for ($i = 0, $len = strlen($ps); $i < $len; $i++) {
+                $encoded .= $ps[$i] . "\0";
+            }
+        }
+        $out = @shell_exec('powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' . base64_encode($encoded) . ' 2>NUL');
+        if (!is_string($out) || trim($out) === '') {
+            return $info;
+        }
+        $cols = explode('|', trim($out));
+        if (count($cols) >= 4) {
+            $info['running'] = true;
+            $info['pid'] = trim($cols[0]);
+            $info['memory_mb'] = round(floatval($cols[1]), 1);
+            $info['cpu'] = trim($cols[2]);
+            $uptime = max(0, intval($cols[3]));
+            $days = intval($uptime / 86400);
+            $info['uptime'] = ($days > 0 ? $days . '-' : '') . sprintf('%02d:%02d:%02d', intval(($uptime % 86400) / 3600), intval(($uptime % 3600) / 60), $uptime % 60);
+        }
+        return $info;
+    }
     $out = @shell_exec("ps -axo pid=,etime=,%cpu=,rss=,command= 2>/dev/null | grep -i '[m]eilisearch' | head -1");
     if (!is_string($out) || trim($out) === '') {
         return $info;
@@ -505,6 +535,22 @@ function meili_process_info()
 function meili_disk_info($path = '/')
 {
     $info = array('available' => false, 'total' => 0, 'used' => 0, 'free' => 0);
+    if (PHP_OS_FAMILY === 'Windows') {
+        if (!function_exists('disk_total_space') || !function_exists('disk_free_space')) {
+            return $info;
+        }
+        $drive = getenv('SystemDrive');
+        $target = ($drive !== false && $drive !== '' ? $drive : 'C:') . '\\';
+        $total = @disk_total_space($target);
+        $free = @disk_free_space($target);
+        if ($total !== false && $free !== false && $total > 0) {
+            $info['available'] = true;
+            $info['total'] = (int)$total;
+            $info['free'] = (int)$free;
+            $info['used'] = max(0, (int)$total - (int)$free);
+        }
+        return $info;
+    }
     if (!function_exists('shell_exec')) {
         return $info;
     }

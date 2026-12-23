@@ -1,5 +1,6 @@
 ﻿<!DOCTYPE html>
 <html>
+<!-- 更新记录（2026-12-23）：Windows 磁盘检测改用 disk_total_space()/disk_free_space() 移除 wmic 依赖；Linux 容器保留挂载在 / 的 overlay 根分区磁盘统计。 -->
 <head><meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8" />
 <title>后台首页</title>
@@ -341,26 +342,22 @@ a{text-decoration:none;color:inherit}
       $diskFreeTotal = 0;
       
       if(strtoupper(substr(PHP_OS, 0, 3)) === 'WIN'){
-          $output = shell_exec('wmic logicaldisk get caption,size,freespace 2>&1');
-          if($output !== false){
-              $lines = explode("\n", $output);
-              foreach($lines as $line){
-                  $line = trim($line);
-                  if(preg_match('/^([A-Z]):\s+(\d+)\s+(\d+)/', $line, $matches)){
-                      $drive = $matches[1] . ':';
-                      $freeBytes = (float)$matches[2];
-                      $sizeBytes = (float)$matches[3];
-                      if($sizeBytes > 0){
-                          $diskPartitions[] = array(
-                              'name' => $drive,
-                              'total' => $sizeBytes,
-                              'free' => $freeBytes,
-                              'used' => $sizeBytes - $freeBytes
-                          );
-                          $diskTotal += $sizeBytes;
-                          $diskFreeTotal += $freeBytes;
-                      }
-                  }
+          // 使用 PHP 内置磁盘函数，避免依赖已在新版 Windows 移除的 wmic
+          foreach(range('C', 'Z') as $letter){
+              $drive = $letter . ':';
+              $root = $drive . '\\';
+              if(!@is_dir($root)) continue;
+              $sizeBytes = @disk_total_space($root);
+              $freeBytes = @disk_free_space($root);
+              if($sizeBytes !== false && $freeBytes !== false && $sizeBytes > 0){
+                  $diskPartitions[] = array(
+                      'name' => $drive,
+                      'total' => (float)$sizeBytes,
+                      'free' => (float)$freeBytes,
+                      'used' => (float)$sizeBytes - (float)$freeBytes
+                  );
+                  $diskTotal += (float)$sizeBytes;
+                  $diskFreeTotal += (float)$freeBytes;
               }
           }
       }else{
@@ -376,7 +373,9 @@ a{text-decoration:none;color:inherit}
                   if(!preg_match('/^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(.+)$/', $line, $m)) continue;
                   $fs = $m[1];
                   $mount = trim($m[6]);
-                  if(in_array($fs, array('devfs', 'map', 'tmpfs', 'devtmpfs', 'none', 'udev', 'overlay', 'autofs'), true)) continue;
+                  if(in_array($fs, array('devfs', 'map', 'tmpfs', 'devtmpfs', 'none', 'udev', 'autofs'), true)) continue;
+                  // 容器（Docker 等）根分区常为 overlay，挂在 / 时需要保留；其他 overlay 挂载忽略
+                  if($fs === 'overlay' && $mount !== '/') continue;
                   if(preg_match('#^/(dev|proc|sys|run)(/|$)#', $mount)) continue;
                   // macOS 上 /System/Volumes/* 与 / 属于同一个 APFS 容器，逐个累加会重复计算
                   if($isMac && (preg_match('#^/System/Volumes(/|$)#', $mount) || $mount === '/Volumes/Recovery')) continue;
