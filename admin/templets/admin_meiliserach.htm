@@ -137,12 +137,16 @@
       <div class="meili-card-value"><?php echo $slowLogEnabled ? '<span class="meili-badge meili-badge-ok">记录中</span>' : '<span class="meili-badge meili-badge-off">未记录</span>'; ?> <small>阈值 <?php echo intval($slowLogThreshold); ?> ms</small></div>
     </div>
     <div class="meili-card">
-      <div class="meili-card-label">慢日志总数</div>
-      <div class="meili-card-value"><?php echo intval($slowTotal); ?></div>
+      <div class="meili-card-label">自动同步队列</div>
+      <div class="meili-card-value">
+        <?php if ($autoSyncMode === 'system') { ?><span class="meili-badge meili-badge-ok">系统定时任务</span>
+        <?php } elseif ($autoSyncMode === 'cms') { ?><span class="meili-badge meili-badge-ok">CMS 计划任务</span>
+        <?php } else { ?><span class="meili-badge meili-badge-off">关闭</span><?php } ?>
+      </div>
     </div>
     <div class="meili-card">
-      <div class="meili-card-label">今日慢日志</div>
-      <div class="meili-card-value"><?php echo intval($slowToday); ?></div>
+      <div class="meili-card-label">同步间隔</div>
+      <div class="meili-card-value"><?php echo intval($autoSyncInterval); ?> <small>分钟</small></div>
     </div>
     <div class="meili-card">
       <div class="meili-card-label">索引最后更新</div>
