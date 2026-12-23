@@ -810,7 +810,8 @@ function viewFoot()
 	{
 		require_once(sea_ADMIN.'/../include/ai.php');
 		$ai_cfg = deepseek_load_config();
-		if($ai_cfg['open'] === 'on' && !empty(deepseek_ai_active_providers($ai_cfg)))
+		$ai_admin_assistant_on = isset($ai_cfg['admin_assistant']) ? ($ai_cfg['admin_assistant'] === 'on') : true;
+		if($ai_admin_assistant_on && $ai_cfg['open'] === 'on' && !empty(deepseek_ai_active_providers($ai_cfg)))
 		{
 			// 视频编辑页已有 AI 填写按钮，避免重复占位
 			$scriptName = isset($GLOBALS['s_scriptName']) ? basename($GLOBALS['s_scriptName']) : '';
