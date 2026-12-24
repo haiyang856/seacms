@@ -251,7 +251,7 @@ function upd_action_check()
 	$latestData = $latest['data'];
 	upd_write_ver_cache($latestData);
 	$latestData['time_text'] = $latestData['time'] > 0 ? date('Y-m-d', $latestData['time']) : '';
-	$hasUpdate = ($latestData['time'] > $local['time']);
+	$hasUpdate = ((int)$latestData['time'] !== (int)$local['time']);
 	upd_json(array(
 		'ok'        => true,
 		'local'     => $local,

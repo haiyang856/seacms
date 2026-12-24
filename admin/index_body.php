@@ -88,10 +88,10 @@ if ($updTipRemoteVer === null) {
 	}
 }
 
-// 判断是否有更新（与 admin_update.php 的 hasUpdate 规则一致：仅服务器时间戳更新时才算有升级）
+// 判断是否有更新（与 admin_update.php 的 hasUpdate 规则一致：服务器时间戳与本地不一致即算有升级）
 $updTipHasNew = false;
 if ($updTipRemoteVer !== null) {
-	$updTipHasNew = ($updTipRemoteVer['time'] > $updTipLocalVer['time']);
+	$updTipHasNew = ((int)$updTipRemoteVer['time'] !== (int)$updTipLocalVer['time']);
 }
 $updTipLocalTimeText = $updTipLocalVer['time'] > 0 ? date('Y-m-d', $updTipLocalVer['time']) : '未知';
 $updTipRemoteTimeText = ($updTipRemoteVer !== null && $updTipRemoteVer['time'] > 0) ? date('Y-m-d', $updTipRemoteVer['time']) : '未知';
