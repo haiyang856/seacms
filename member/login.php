@@ -17,7 +17,11 @@ if($cfg_user==0)
 $front='front';
 $hashstr=md5($cfg_dbpwd.$cfg_dbname.$cfg_dbuser.$front); //构造session安全码
 $svali = $_SESSION['sea_ckstr'] ?? '';
-if(isset($dopost) && $dopost=='login')
+// 兼容未携带 dopost 隐藏域的表单提交
+$isLoginPost = (isset($dopost) && $dopost=='login')
+	|| (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD']==='POST'
+		&& (isset($_POST['userid']) || isset($_POST['pwd'])));
+if($isLoginPost)
 {
 	if($cfg_feedback_ck=='1')
 	{
