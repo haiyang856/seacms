@@ -117,6 +117,12 @@ if(empty($dopost))
 {
 	$dopost = '';
 }
+// 兼容未携带 dopost 隐藏域的表单提交
+if($dopost=='' && isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD']==='POST'
+	&& (isset($_POST['userid']) || isset($_POST['pwd'])))
+{
+	$dopost = 'login';
+}
 $hashstr=md5($cfg_dbpwd.$cfg_dbname.$cfg_dbuser); //构造session安全码
 //检测安装目录安全性
 if( is_dir(dirname(__FILE__).'/../install') )
