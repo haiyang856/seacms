@@ -1,0 +1,905 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="robots" content="noindex,nofollow" />
+<title>影片去重优化 - 后台管理</title>
+<link href="img/style.css" rel="stylesheet" type="text/css" />
+<script src="js/jquery.js"></script>
+<script src="js/layer.js"></script>
+<script src="../js/common.js" type="text/javascript"></script>
+<script src="js/main.js" type="text/javascript"></script>
+<style type="text/css">
+.vu-wrap{max-width:1360px;margin:0 auto;padding:12px 16px 28px;font-size:13px;line-height:1.55;color:#25324a}
+.vu-wrap *{box-sizing:border-box}
+.vu-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.vu-tabs a{display:inline-block;padding:8px 18px;border:1px solid #dce1e8;border-radius:6px;text-decoration:none;color:#5b6475;background:#fff}
+.vu-tabs a:hover{border-color:#b9c6d8;background:#f3f6fb;color:#263650;text-decoration:none}
+.vu-tabs a.on{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.vu-panel{border:1px solid #e2e8f1;border-radius:9px;background:#fff;margin:0 0 14px;box-shadow:0 1px 2px rgba(25,42,70,.035)}
+.vu-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;border-bottom:1px solid #eef1f6;background:#f8fafd;font-weight:600;color:#2c3c56}
+.vu-panel-body{padding:14px 16px}
+.vu-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 10px}
+.vu-row:last-child{margin-bottom:0}
+.vu-row label{color:#46566f}
+.vu-row input[type=text],.vu-row input[type=number],.vu-row input[type=date],.vu-row select{height:30px;padding:0 8px;border:1px solid #d5dde9;border-radius:5px;background:#fff;color:#25324a;font-size:13px}
+.vu-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:5px 14px;border:1px solid #cfd8e5;border-radius:6px;background:#fff;color:#46566f;font-size:13px;font-family:inherit;cursor:pointer;text-decoration:none}
+.vu-btn:hover{background:#f3f6fb;border-color:#b9c6d8;color:#263650;text-decoration:none}
+.vu-btn-primary{border-color:#2f6fed;background:#2f6fed;color:#fff;font-weight:600}
+.vu-btn-primary:hover{background:#245bca;border-color:#245bca;color:#fff}
+.vu-btn-danger{border-color:#efcfcf;background:#fff;color:#b53030}
+.vu-btn-warn{border-color:#f0d9a8;background:#fff;color:#a86400}
+.vu-btn:disabled{opacity:.5;cursor:not-allowed}
+.vu-notice{padding:10px 14px;border:1px solid #dce9e5;border-left:4px solid #3b927b;border-radius:7px;background:#f1f8f5;color:#4f6861;margin:0 0 12px}
+.vu-notice-warn{border-color:#f1e3c2;border-left-color:#d99a1b;background:#fdf8ec;color:#7a5a17}
+.vu-notice-error{border-color:#f3d0d0;border-left-color:#d14343;background:#fdf3f3;color:#8f2b2b}
+.vu-progress{height:14px;background:#eee;border-radius:10px;overflow:hidden;margin:8px 0}
+.vu-progress>div{height:100%;width:0;background:linear-gradient(90deg,#2f6fed,#7c3aed);transition:width .2s}
+.vu-work{display:grid;grid-template-columns:340px 1fr;gap:14px;align-items:start}
+.vu-list{border:1px solid #e6ecf5;border-radius:8px;background:#fbfcfe;max-height:640px;overflow:auto}
+.vu-item{padding:10px 12px;border-bottom:1px solid #eef1f6;cursor:pointer}
+.vu-item:last-child{border-bottom:0}
+.vu-item:hover{background:#f2f6fd}
+.vu-item.on{background:#e8f0fe;border-left:3px solid #2f6fed;padding-left:9px}
+.vu-item-title{font-weight:600;color:#25324a;word-break:break-all}
+.vu-item-meta{font-size:12px;color:#7d8a9c;margin-top:3px}
+.vu-badge{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;font-size:11px;line-height:18px;white-space:nowrap;background:#eef2f7;color:#5c6f8c;margin-right:4px}
+.vu-badge-1{background:#e7f8ee;color:#0a7d32}
+.vu-badge-2{background:#fff4df;color:#a86400}
+.vu-badge-3{background:#eef2f7;color:#5c6f8c}
+.vu-badge-4{background:#e7f0ff;color:#1d4ed8}
+.vu-badge-5{background:#ede9fe;color:#6d28d9}
+.vu-badge-6{background:#fff7e6;color:#b45309}
+.vu-badge-7{background:#f3f4f6;color:#6b7280}
+.vu-detail{border:1px solid #e6ecf5;border-radius:8px;background:#fff;padding:14px;min-height:300px}
+.vu-compare{width:100%;border-collapse:collapse;margin:0 0 12px}
+.vu-compare th,.vu-compare td{padding:7px 9px;border:1px solid #e9eef5;text-align:left;vertical-align:top;font-size:12px;word-break:break-all}
+.vu-compare th{background:#f6f8fb;color:#5d6c82;white-space:nowrap}
+.vu-compare td.diff{background:#fff8e6;color:#8a4b00}
+.vu-compare td.same{color:#46566f}
+.vu-evidence{padding:9px 12px;border:1px dashed #dbe4f0;border-radius:6px;background:#f9fbfe;margin:0 0 10px;font-size:12px;color:#4f5f77}
+.vu-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.vu-muted{color:#98a3b3}
+.vu-table{width:100%;border-collapse:collapse;font-size:12px}
+.vu-table th,.vu-table td{padding:7px 9px;border-bottom:1px solid #edf0f4;text-align:left;vertical-align:middle}
+.vu-table th{background:#f6f8fb;color:#5d6c82;white-space:nowrap}
+.vu-count-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.vu-count-tabs button{padding:4px 12px;border:1px solid #d5dde9;border-radius:999px;background:#fff;color:#46566f;font-size:12px;cursor:pointer}
+.vu-count-tabs button.on{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.vu-help h3{margin:14px 0 6px;font-size:14px;color:#2c3c56}
+.vu-help p,.vu-help li{line-height:22px;color:#46566f}
+.vu-check{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+@media (max-width:1000px){.vu-work{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<script type="text/JavaScript">if(parent && parent.$ && parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;工具&nbsp;&raquo;&nbsp;影片去重优化';</script>
+<div class="container" id="cpcontainer">
+<div class="vu-wrap">
+  <nav class="vu-tabs">
+    <a href="#content" id="tab-content" class="on" onclick="return vuSwitchTab('content')">内容对比去重</a>
+    <a href="#ai" id="tab-ai" onclick="return vuSwitchTab('ai')">AI 智能去重</a>
+    <a href="#records" id="tab-records" onclick="return vuSwitchTab('records')">去重记录</a>
+    <a href="#help" id="tab-help" onclick="return vuSwitchTab('help')">使用说明</a>
+  </nav>
+
+  <!-- ================= 内容对比去重 ================= -->
+  <div id="pane-content">
+    <div class="vu-panel">
+      <div class="vu-panel-head"><span>去重设置</span></div>
+      <div class="vu-panel-body">
+        <div class="vu-row">
+          <label>回收站保留天数</label>
+          <input type="number" id="vuCfgTrashDays" value="<?php echo intval($dedupCfg['dedup_trash_days']); ?>" min="1" max="3650" style="width:90px" />
+          <label class="vu-check"><input type="checkbox" id="vuIncludeHidden" /> 包含隐藏数据</label>
+          <label class="vu-check"><input type="checkbox" id="vuCrossTid" checked /> 允许跨分类</label>
+        </div>
+        <div class="vu-row">
+          <label>检测规则</label>
+          <label class="vu-check"><input type="checkbox" id="vuRuleTitle" checked /> 标题归一化</label>
+          <label class="vu-check"><input type="checkbox" id="vuRuleTitleYear" checked /> 标题+年份+地区</label>
+          <label class="vu-check"><input type="checkbox" id="vuRuleAlias" checked /> 别名/英文名</label>
+          <label class="vu-check"><input type="checkbox" id="vuRuleUrl" checked /> 播放地址指纹</label>
+          <label class="vu-check"><input type="checkbox" id="vuRuleContent" checked /> 正文相似度</label>
+          <label class="vu-check"><input type="checkbox" id="vuRuleTid" checked /> 同分类加权</label>
+          <label>阈值 <input type="number" id="vuThreshold" value="0.85" step="0.01" min="0.5" max="0.99" style="width:70px" /></label>
+        </div>
+        <div class="vu-row">
+          <label>标题噪声词</label>
+          <input type="text" id="vuCfgNoise" value="<?php echo htmlspecialchars($dedupCfg['dedup_ignore_words'], ENT_QUOTES, 'UTF-8'); ?>" style="width:660px;max-width:100%" />
+        </div>
+        <div class="vu-row" style="margin-top:12px;padding-top:12px;border-top:1px dashed #e2e8f1">
+          <button class="vu-btn vu-btn-primary" onclick="vuStartScan()">开始扫描</button>
+          <button class="vu-btn" onclick="vuResumeTask()">继续上次任务</button>
+          <span class="vu-muted" id="vuTaskInfo"></span>
+          <span class="vu-muted" id="vuScanHint"><?php if($runningTask){ echo '存在未完成任务 #'.intval($runningTask['id']).'，可点击“继续上次任务”'; } ?></span>
+        </div>
+        <div id="vuScanProgress" style="display:none">
+          <div class="vu-row" style="margin-top:10px">
+            <span id="vuStageLabel" style="font-weight:600;color:#2f6fed">准备中</span>
+            <span id="vuProgressText" class="vu-muted"></span>
+            <button class="vu-btn vu-btn-warn" id="vuPauseBtn" onclick="vuPauseScan()">暂停</button>
+            <button class="vu-btn vu-btn-danger" onclick="vuCancelScan()">中断</button>
+          </div>
+          <div class="vu-progress"><div id="vuProgressBar"></div></div>
+          <div class="vu-muted" id="vuProgressDetail"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="vu-panel">
+      <div class="vu-panel-head"><span>结果工作台</span><span id="vuTaskSelectWrap"></span></div>
+      <div class="vu-panel-body">
+        <div class="vu-count-tabs" id="vuCountTabs"></div>
+        <div class="vu-row">
+          <input type="text" id="vuKeyword" placeholder="按标题 / ID 搜索" style="width:220px" />
+          <button class="vu-btn" onclick="vuLoadGroups(1)">查询</button>
+          <button class="vu-btn" onclick="vuSelectAllGroups(true)">全选本页</button>
+          <button class="vu-btn vu-btn-primary" onclick="vuBatchApply('merge_hide')">批量合并+锁定+隐藏</button>
+          <button class="vu-btn vu-btn-danger" onclick="vuBatchApply('merge')">批量合并+删除</button>
+          <button class="vu-btn vu-btn-danger" onclick="vuBatchApply('delete')">批量删除</button>
+          <button class="vu-btn vu-btn-warn" onclick="vuBatchApply('hide')">批量隐藏锁定</button>
+          <span class="vu-muted" id="vuGroupTotal"></span>
+        </div>
+        <div class="vu-work">
+          <div class="vu-list" id="vuGroupList"><div class="vu-muted" style="padding:20px;text-align:center">暂无数据，请先执行扫描</div></div>
+          <div class="vu-detail" id="vuGroupDetail"><div class="vu-muted">选择左侧分组查看对比与操作</div></div>
+        </div>
+        <div class="cuspages" id="vuGroupPager"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= AI 智能去重 ================= -->
+  <div id="pane-ai" style="display:none">
+    <?php if(!$aiStatus['ok']){ ?>
+    <div class="vu-notice vu-notice-warn"><?php echo htmlspecialchars($aiStatus['error'], ENT_QUOTES, 'UTF-8'); ?> <a href="admin_ai.php?tab=settings" onclick="if(parent&&parent.addTab){parent.addTab('admin_ai.php?tab=settings','AI 配置');return false;}" style="color:#2563eb">前往 AI 设置 &raquo;</a></div>
+    <?php } else { ?>
+    <div class="vu-notice">AI 智能去重已就绪：使用 AI 接口池轮换判定。<?php echo (isset($aiCfg['ai_dedup_auto_apply']) && $aiCfg['ai_dedup_auto_apply'] === 'on') ? '已开启“自动执行高置信结果”，置信度≥0.95 且同年同分类的重复项会自动合并+删除，其余仅作建议。' : '结果仅作建议，不会自动删除数据。'; ?></div>
+    <?php } ?>
+    <div class="vu-panel">
+      <div class="vu-panel-head"><span>AI 判定参数</span><span class="vu-muted">保存在 AI 配置中，不影响其他 AI 功能</span></div>
+      <div class="vu-panel-body">
+        <div class="vu-row">
+          <label for="vuAiBatchSize">单次判定对数</label>
+          <input type="number" id="vuAiBatchSize" min="5" max="20" value="<?php echo intval($aiCfg['ai_dedup_batch_size']); ?>" style="width:70px" />
+          <span class="vu-muted">对</span>
+          <label for="vuAiMaxPairs">单任务上限</label>
+          <input type="number" id="vuAiMaxPairs" min="1" max="2000" value="<?php echo intval($aiCfg['ai_dedup_max_pairs']); ?>" style="width:80px" />
+          <span class="vu-muted">对</span>
+          <label for="vuAiDailyLimit">每日上限</label>
+          <input type="number" id="vuAiDailyLimit" min="0" value="<?php echo intval($aiCfg['ai_dedup_daily_limit']); ?>" style="width:80px" />
+          <span class="vu-muted">次（0=不限）</span>
+        </div>
+        <div class="vu-row">
+          <label for="vuAiMinConf">最低置信度</label>
+          <input type="number" id="vuAiMinConf" min="0" max="1" step="0.01" value="<?php echo htmlspecialchars((string)$aiCfg['ai_dedup_min_confidence'], ENT_QUOTES, 'UTF-8'); ?>" style="width:70px" />
+          <label>自动执行高置信结果</label>
+          <label class="vu-check"><input type="radio" name="vuAiAutoApply" value="off" <?php echo $aiCfg['ai_dedup_auto_apply'] !== 'on' ? 'checked' : ''; ?> /> 关闭</label>
+          <label class="vu-check"><input type="radio" name="vuAiAutoApply" value="on" <?php echo $aiCfg['ai_dedup_auto_apply'] === 'on' ? 'checked' : ''; ?> /> 开启</label>
+          <button class="vu-btn vu-btn-primary" onclick="vuSaveAiSettings()">保存参数</button>
+        </div>
+      </div>
+    </div>
+    <div class="vu-panel">
+      <div class="vu-panel-head">AI 判定配置</div>
+      <div class="vu-panel-body">
+        <div class="vu-row">
+          <label>候选来源</label>
+          <label class="vu-check"><input type="radio" name="vuAiSource" value="reuse" checked /> 复用内容对比的「高度疑似 / 疑似」结果（推荐，省 token）</label>
+        </div>
+        <div class="vu-row">
+          <button class="vu-btn vu-btn-primary" onclick="vuAiEstimate()">预估待判定</button>
+          <button class="vu-btn" onclick="vuAiStart()">开始 AI 判定</button>
+          <button class="vu-btn" onclick="vuAiRetry()">重试失败项</button>
+          <span class="vu-muted" id="vuAiTaskInfo"></span>
+        </div>
+        <div id="vuAiEstimateBox" class="vu-notice" style="display:none"></div>
+        <div id="vuAiProgressBox" style="display:none">
+          <div class="vu-row">
+            <span id="vuAiCurrent" style="color:#2f6fed"></span>
+            <button class="vu-btn vu-btn-warn" id="vuAiPauseBtn" onclick="vuAiTogglePause()">暂停</button>
+            <button class="vu-btn vu-btn-danger" onclick="vuAiAbort()">中断</button>
+          </div>
+          <div class="vu-progress"><div id="vuAiBar"></div></div>
+          <div class="vu-muted" id="vuAiStats"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 去重记录 ================= -->
+  <div id="pane-records" style="display:none">
+    <div class="vu-panel">
+      <div class="vu-panel-head"><span>任务记录</span><button class="vu-btn" onclick="vuLoadTasks()">刷新</button></div>
+      <div class="vu-panel-body" id="vuTasksBox"><span class="vu-muted">加载中...</span></div>
+    </div>
+    <div class="vu-panel">
+      <div class="vu-panel-head"><span>操作日志</span><button class="vu-btn" onclick="vuLoadLogs(1)">刷新</button></div>
+      <div class="vu-panel-body" id="vuLogsBox"><span class="vu-muted">加载中...</span></div>
+    </div>
+    <div class="vu-panel">
+      <div class="vu-panel-head"><span>回收站</span>
+        <span>
+          <input type="text" id="vuTrashKw" placeholder="标题 / ID" style="height:28px;width:140px" />
+          <button class="vu-btn" onclick="vuLoadTrash(1)">查询</button>
+          <button class="vu-btn vu-btn-danger" onclick="vuPurgeExpired()">清理已过期</button>
+        </span>
+      </div>
+      <div class="vu-panel-body" id="vuTrashBox"><span class="vu-muted">加载中...</span></div>
+    </div>
+    <div class="vu-panel">
+      <div class="vu-panel-head"><span>忽略列表（已标记非重复）</span><button class="vu-btn" onclick="vuLoadIgnore(1)">刷新</button></div>
+      <div class="vu-panel-body" id="vuIgnoreBox"><span class="vu-muted">加载中...</span></div>
+    </div>
+  </div>
+
+  <!-- ================= 使用说明 ================= -->
+  <div id="pane-help" style="display:none">
+    <div class="vu-panel">
+      <div class="vu-panel-head">使用说明</div>
+      <div class="vu-panel-body vu-help">
+        <h3>一、前置准备</h3>
+        <p>1. 大批量操作前请先备份数据库（后台「数据库备份」）。</p>
+        <p>2. 建议在低峰时段执行；同一时间只运行一个去重任务。</p>
+        <p>3. 若站点为静态生成模式，隐藏并锁定/合并后需重新生成相关静态页。</p>
+        <p>4. 使用 AI 智能去重前，请先到「AI 配置」开启 AI 总开关并确保至少有一个可用接口。</p>
+        <h3>二、内容对比去重</h3>
+        <p>1. 在「内容对比去重」选择范围与规则，点击「开始扫描」，等待进度完成；可暂停/中断，任务会保存，可点击「继续上次任务」续跑。</p>
+        <p>2. 结果按「确定重复 / 高度疑似 / 疑似」分档；点击左侧分组查看右侧字段对比与命中证据。</p>
+        <p>3. 确认后选择主记录并执行「合并并删除 / 仅删除 / 仅隐藏并锁定」；不是重复的点击「标记非重复」，后续扫描会跳过该记录对。</p>
+        <p>4. 删除/合并前会写入回收站快照（默认保留 30 天），可在「去重记录 → 回收站」恢复；「隐藏并锁定」不删除数据（v_recycled=1、v_isunion=1），采集时自动跳过，可在后台影片列表手动还原/解锁。</p>
+        <h3>三、AI 智能去重</h3>
+        <p>1. 建议先完成一次内容对比扫描，然后在「AI 智能去重」点击「预估待判定」，查看待判定对数、缓存命中与预计请求数。</p>
+        <p>2. 点击「开始 AI 判定」，可暂停/中断，任务游标会保存，可稍后继续。</p>
+        <p>3. AI 结论：重复 / 同作品变体 / 存疑 / 非重复；「非重复」会自动写入忽略列表。AI 仅提供建议，默认不会自动删除任何数据。</p>
+        <h3>四、安全与注意事项</h3>
+        <p>1. 同名不等于重复：同名翻拍、续集、不同季、电影与剧集不是重复，建议人工抽查。</p>
+        <p>2. 删除不删除磁盘图片文件，避免与主记录共用图片导致破图；孤儿图片请用「图片管理」处理。</p>
+        <p>3. 回收站过期清理后不可恢复，请确认后再清理。</p>
+        <p>4. 前台仍显示已删除数据时，请等待 Meilisearch 同步队列，或重新生成静态页、清理缓存。</p>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<?php viewFoot(); ?>
+<script type="text/javascript">
+var VU = {
+  csrf: '<?php echo admin_csrf_token(); ?>',
+  latestTaskId: <?php echo $latestDone ? intval($latestDone['id']) : 0; ?>,
+  runningTaskId: <?php echo $runningTask ? intval($runningTask['id']) : 0; ?>,
+  aiReady: <?php echo $aiStatus['ok'] ? 'true' : 'false'; ?>,
+  aiAutoApply: <?php echo (isset($aiCfg['ai_dedup_auto_apply']) && $aiCfg['ai_dedup_auto_apply'] === 'on') ? 'true' : 'false'; ?>,
+  aiError: <?php echo json_encode($aiStatus['ok'] ? '' : $aiStatus['error'], JSON_UNESCAPED_UNICODE); ?>
+};
+var vuState = {
+  taskId: VU.latestTaskId,
+  level: 0,
+  status: 0,
+  page: 1,
+  groups: [],
+  selected: {},
+  currentGroup: null,
+  scanRunning: false,
+  scanPaused: false,
+  scanAbort: false,
+  scanRetry: 0,
+  aiQueue: [],
+  aiTotal: 0,
+  aiDone: 0,
+  aiCounts: {},
+  aiPaused: false,
+  aiAbort: false,
+  aiRunning: false,
+  aiEstimate: null
+};
+var VU_LEVEL_NAMES = {1:'确定重复',2:'高度疑似',3:'疑似',4:'AI重复',5:'AI同作品变体',6:'AI存疑',7:'AI非重复'};
+var VU_AI_NAMES = {duplicate:'重复',variant:'同作品变体',not_duplicate:'非重复',uncertain:'存疑',error:'失败'};
+
+function vuEsc(s){ s = (s===null||s===undefined) ? '' : String(s); return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function vuApi(action, data, method){
+  method = method || 'POST';
+  var url = 'admin_vunique.php?action=' + encodeURIComponent(action);
+  var opt = { method: method, headers: { 'X-CSRF-Token': VU.csrf } };
+  if(method === 'GET'){
+    if(data){ var qs = []; for(var k in data){ if(data.hasOwnProperty(k) && data[k] !== '' && data[k] !== undefined && data[k] !== null) qs.push(encodeURIComponent(k)+'='+encodeURIComponent(data[k])); } if(qs.length) url += '&' + qs.join('&'); }
+  } else {
+    var fd = new FormData();
+    for(var k in data){
+      if(!data.hasOwnProperty(k)) continue;
+      var v = data[k];
+      if(Array.isArray(v)){ for(var i=0;i<v.length;i++) fd.append(k + '[]', v[i]); }
+      else if(typeof v === 'boolean') fd.append(k, v ? '1' : '0');
+      else if(v !== undefined && v !== null) fd.append(k, v);
+    }
+    opt.body = fd;
+  }
+  return fetch(url, opt).then(function(resp){
+    return resp.text().then(function(txt){
+      try { return JSON.parse(txt); }
+      catch(e){ throw new Error('返回非 JSON：' + txt.substring(0, 160)); }
+    });
+  });
+}
+function vuSwitchTab(name){
+  var tabs = ['content','ai','records','help'];
+  for(var i=0;i<tabs.length;i++){
+    document.getElementById('pane-' + tabs[i]).style.display = (tabs[i] === name) ? '' : 'none';
+    document.getElementById('tab-' + tabs[i]).className = (tabs[i] === name) ? 'on' : '';
+  }
+  if(name === 'records'){ vuLoadTasks(); vuLoadLogs(1); vuLoadTrash(1); vuLoadIgnore(1); }
+  if(name === 'ai' && vuState.taskId <= 0){ vuAiEstimate(); }
+  return false;
+}
+function vuShowMsg(res, okText){
+  if(!res || !res.ok){ alert((res && res.error) ? res.error : '操作失败'); return false; }
+  if(okText) alert(okText);
+  return true;
+}
+
+/* ============ 扫描 ============ */
+function vuCollectSettings(){
+  return {
+    dedup_trash_days: document.getElementById('vuCfgTrashDays').value,
+    dedup_ignore_words: document.getElementById('vuCfgNoise').value
+  };
+}
+function vuStartScan(){
+  if(vuState.scanRunning){ alert('扫描进行中'); return; }
+  var data = {
+    include_hidden: document.getElementById('vuIncludeHidden').checked,
+    allow_cross_tid: document.getElementById('vuCrossTid').checked,
+    rule_title: document.getElementById('vuRuleTitle').checked,
+    rule_title_year: document.getElementById('vuRuleTitleYear').checked,
+    rule_alias: document.getElementById('vuRuleAlias').checked,
+    rule_url: document.getElementById('vuRuleUrl').checked,
+    rule_content: document.getElementById('vuRuleContent').checked,
+    rule_tid: document.getElementById('vuRuleTid').checked,
+    threshold: document.getElementById('vuThreshold').value
+  };
+  if(!confirm('确认开始扫描？\n扫描过程会重建指纹表，期间请勿同时运行其他去重任务。')) return;
+  vuApi('settings_save', vuCollectSettings()).then(function(sres){
+    if(!sres || !sres.ok){
+      alert('保存设置失败：' + ((sres && sres.error) || '未知错误'));
+      return null;
+    }
+    return vuApi('scan_start', data).then(function(res){
+      if(!vuShowMsg(res)) return;
+      vuState.taskId = res.task_id;
+      vuState.scanRunning = true; vuState.scanPaused = false; vuState.scanAbort = false; vuState.scanRetry = 0;
+      var pauseBtn = document.getElementById('vuPauseBtn');
+      if(pauseBtn){ pauseBtn.disabled = false; pauseBtn.textContent = '暂停'; pauseBtn.onclick = vuPauseScan; }
+      document.getElementById('vuScanProgress').style.display = '';
+      document.getElementById('vuScanHint').innerHTML = '任务 #' + res.task_id + ' 已创建';
+      vuUpdateProgress({stage_label:'准备中', percent:0, processed_docs:0, total_docs:res.total, pair_total:0});
+      vuScanLoop();
+    });
+  }).catch(function(e){ alert(e.message); });
+}
+function vuResumeTask(){
+  var tid = VU.runningTaskId || vuState.taskId;
+  if(!tid){ alert('没有可继续的任务'); return; }
+  vuState.taskId = tid;
+  vuState.scanRunning = true; vuState.scanPaused = false; vuState.scanAbort = false; vuState.scanRetry = 0;
+  var pauseBtn = document.getElementById('vuPauseBtn');
+  if(pauseBtn){ pauseBtn.disabled = false; pauseBtn.textContent = '暂停'; pauseBtn.onclick = vuPauseScan; }
+  document.getElementById('vuScanProgress').style.display = '';
+  // 若任务处于暂停/失败状态，先恢复为 running 再继续推进
+  vuApi('task_resume', {task_id: tid}).then(function(){ vuScanLoop(); }).catch(function(e){ alert(e.message); });
+}
+function vuScanLoop(){
+  if(vuState.scanPaused || vuState.scanAbort) return;
+  vuApi('scan_step', {task_id: vuState.taskId}).then(function(res){
+    vuState.scanRetry = 0;
+    if(!res.ok){
+      vuState.scanRunning = false;
+      document.getElementById('vuScanHint').innerHTML = '扫描出错：' + vuEsc(res.error || '未知错误');
+      alert(res.error || '扫描失败');
+      return;
+    }
+    if(res.paused){ vuState.scanPaused = true; vuState.scanRunning = false; return; }
+    if(res.busy){
+      document.getElementById('vuScanHint').innerHTML = '上一步仍在服务端执行，等待结果...';
+      setTimeout(vuScanLoop, 800);
+      return;
+    }
+    var t = res.task || {};
+    vuUpdateProgress(t);
+    if(res.done || t.status === 'done'){
+      vuState.scanRunning = false;
+      document.getElementById('vuPauseBtn').disabled = true;
+      document.getElementById('vuScanHint').innerHTML = '任务 #' + vuState.taskId + ' 已完成';
+      vuLoadGroups(1);
+      return;
+    }
+    setTimeout(vuScanLoop, 200);
+  }).catch(function(e){
+    vuState.scanRetry = (vuState.scanRetry || 0) + 1;
+    if(vuState.scanRetry <= 3){
+      document.getElementById('vuScanHint').innerHTML = '请求超时或网络波动，正在重试（' + vuState.scanRetry + '/3）...';
+      setTimeout(vuScanLoop, 1500 * vuState.scanRetry);
+    } else {
+      vuState.scanRunning = false;
+      document.getElementById('vuScanHint').innerHTML = '扫描请求超时，已暂停。可点击“继续上次任务”从断点继续。';
+      alert('扫描请求超时：' + e.message + '\n任务进度已保存，可点击“继续上次任务”从断点继续。');
+    }
+  });
+}
+function vuUpdateProgress(t){
+  var pct = parseInt(t.percent || 0, 10);
+  document.getElementById('vuStageLabel').innerHTML = vuEsc(t.stage_label || t.stage || '处理中');
+  document.getElementById('vuProgressBar').style.width = pct + '%';
+  document.getElementById('vuProgressText').innerHTML = pct + '%';
+  var detail = '';
+  if((t.stage === 'fp' || !t.stage)) detail = '已处理 ' + (t.processed_docs||0) + ' / ' + (t.total_docs||0) + ' 条影片';
+  else if(t.stage === 'candidate') detail = '正在生成候选对...';
+  else if(t.stage === 'score') detail = '候选对 ' + (t.pair_total||0) + '，已评分 ' + (t.processed_docs||0);
+  else if(t.stage === 'cluster') detail = '正在分组聚类...';
+  else if(t.stage === 'finalize' || t.status === 'done') detail = '扫描完成，共生成 ' + (t.pair_total||0) + ' 个候选对';
+  document.getElementById('vuProgressDetail').innerHTML = vuEsc(detail);
+  document.getElementById('vuTaskInfo').innerHTML = '当前任务 #' + (t.id || vuState.taskId);
+}
+function vuPauseScan(){
+  vuApi('task_pause', {task_id: vuState.taskId}).then(function(res){
+    if(res.ok){ vuState.scanPaused = true; vuState.scanRunning = false; var btn = document.getElementById('vuPauseBtn'); btn.textContent = '继续'; btn.onclick = vuContinueScan; }
+  });
+}
+function vuContinueScan(){
+  var btn = document.getElementById('vuPauseBtn');
+  btn.textContent = '暂停'; btn.onclick = vuPauseScan;
+  vuState.scanPaused = false; vuState.scanRunning = true;
+  vuApi('task_resume', {task_id: vuState.taskId}).then(function(){ vuScanLoop(); });
+}
+function vuCancelScan(){
+  if(!confirm('确认中断当前任务？已生成的数据会保留。')) return;
+  vuState.scanAbort = true; vuState.scanRunning = false;
+  vuApi('task_cancel', {task_id: vuState.taskId}).then(function(){ document.getElementById('vuScanHint').innerHTML = '任务已中断'; });
+}
+
+/* ============ 分组列表 ============ */
+function vuLoadGroups(page){
+  vuState.page = page || 1;
+  var kw = document.getElementById('vuKeyword').value.trim();
+  vuApi('group_list', {task_id: vuState.taskId, level: vuState.level, status: vuState.status, keyword: kw, page: vuState.page, page_size: 20}, 'GET').then(function(res){
+    if(!res.ok){ document.getElementById('vuGroupList').innerHTML = '<div class="vu-muted" style="padding:20px;text-align:center">' + vuEsc(res.error || '加载失败') + '</div>'; return; }
+    vuState.taskId = res.task_id;
+    vuState.groups = res.list || [];
+    vuState.selected = {};
+    vuRenderCountTabs(res.counts || {}, res.total || 0);
+    var per = res.per || 20;
+    var totalPages = Math.max(1, Math.ceil((res.total || 0) / per));
+    document.getElementById('vuGroupTotal').innerHTML = '共 ' + (res.total||0) + ' 组，第 ' + res.page + ' / ' + totalPages + ' 页';
+    var html = '';
+    for(var i=0;i<vuState.groups.length;i++){
+      var g = vuState.groups[i];
+      var badge = 'vu-badge-' + g.level;
+      var aiTag = g.ai_verdict ? ' <span class="vu-badge vu-badge-' + (g.level) + '">AI:' + vuEsc(VU_AI_NAMES[g.ai_verdict] || g.ai_verdict) + ' ' + (g.ai_confidence||0) + '</span>' : '';
+      html += '<div class="vu-item" id="vuItem' + g.id + '" onclick="vuSelectGroup(' + g.id + ')">'
+        + '<div class="vu-item-title"><input type="checkbox" onclick="event.stopPropagation();vuToggleSelect(' + g.id + ',this.checked)" style="margin-right:6px" />'
+        + '<span class="vu-badge ' + badge + '">' + (VU_LEVEL_NAMES[g.level] || '未知') + ' ' + g.score + '</span>' + vuEsc(g.master_name || ('#' + g.master_id)) + ' ×' + g.member_count + '</div>'
+        + '<div class="vu-item-meta">#' + g.id + ' · ' + vuEsc(g.master_year || '-') + ' · ' + vuEsc(g.master_type || '-') + aiTag + '</div></div>';
+    }
+    if(!html) html = '<div class="vu-muted" style="padding:20px;text-align:center">当前筛选条件下暂无分组</div>';
+    document.getElementById('vuGroupList').innerHTML = html;
+    vuRenderPager(res.total || 0, res.page || 1, per);
+    if(vuState.groups.length > 0 && !vuState.currentGroup) vuSelectGroup(vuState.groups[0].id);
+    else document.getElementById('vuGroupDetail').innerHTML = '<div class="vu-muted">选择左侧分组查看对比与操作</div>';
+  }).catch(function(e){ alert(e.message); });
+}
+function vuRenderPager(total, page, per){
+  var box = document.getElementById('vuGroupPager');
+  if(!box) return;
+  var pages = Math.max(1, Math.ceil(total / per));
+  if(total <= 0){ box.innerHTML = ''; return; }
+  var html = '<div class="pages">页' + page + '/' + pages + ' 数' + per + '/' + total
+    + ' <a href="javascript:;" onclick="vuLoadGroups(1)">首页</a>'
+    + ' <a href="javascript:;" onclick="vuLoadGroups(' + Math.max(1, page - 1) + ')">上一页</a> ';
+  var start = Math.max(1, page - 3), end = Math.min(pages, page + 3);
+  for(var i = start; i <= end; i++){
+    if(i === page) html += '<strong>' + i + '</strong> ';
+    else html += '<a href="javascript:;" onclick="vuLoadGroups(' + i + ')">' + i + '</a> ';
+  }
+  html += '<a href="javascript:;" onclick="vuLoadGroups(' + Math.min(pages, page + 1) + ')">下一页</a>'
+    + ' <a href="javascript:;" onclick="vuLoadGroups(' + pages + ')">尾页</a>'
+    + '&nbsp;&nbsp;跳转 <input type="text" id="vuSkipPage" value="" onkeyup="this.value=this.value.replace(/[^\\d]+/,\'\')" style="width:40px"/>'
+    + '&nbsp;&nbsp;<input type="button" value="确 定" class="btn" onclick="vuJumpPage()"/>'
+    + '</div>';
+  box.innerHTML = html;
+}
+function vuJumpPage(){
+  var el = document.getElementById('vuSkipPage');
+  var n = el ? parseInt(el.value, 10) : 0;
+  if(!n || n < 1){ alert('请输入正确的页码'); return; }
+  vuLoadGroups(n);
+}
+function vuRenderCountTabs(counts, total){
+  var html = '';
+  html += '<button class="' + (vuState.level === 0 ? 'on' : '') + '" onclick="vuSetLevel(0)">全部 ' + total + '</button>';
+  var levels = [1,2,3,4,5,6,7];
+  for(var i=0;i<levels.length;i++){
+    var lv = levels[i];
+    html += '<button class="' + (vuState.level === lv ? 'on' : '') + '" onclick="vuSetLevel(' + lv + ')">' + VU_LEVEL_NAMES[lv] + ' ' + (counts[lv] || 0) + '</button>';
+  }
+  document.getElementById('vuCountTabs').innerHTML = html;
+}
+function vuSetLevel(lv){ vuState.level = lv; vuState.currentGroup = null; vuLoadGroups(1); }
+function vuSelectAllGroups(checked){
+  var boxes = document.querySelectorAll('#vuGroupList input[type=checkbox]');
+  for(var i=0;i<boxes.length;i++){ boxes[i].checked = checked; }
+  vuState.selected = {};
+  if(checked){ for(var j=0;j<vuState.groups.length;j++) vuState.selected[vuState.groups[j].id] = 1; }
+}
+function vuToggleSelect(cid, checked){ if(checked) vuState.selected[cid] = 1; else delete vuState.selected[cid]; }
+
+/* ============ 分组详情与操作 ============ */
+function vuSelectGroup(cid){
+  vuState.currentGroup = cid;
+  var items = document.querySelectorAll('.vu-item');
+  for(var i=0;i<items.length;i++) items[i].className = 'vu-item';
+  var el = document.getElementById('vuItem' + cid);
+  if(el) el.className = 'vu-item on';
+  document.getElementById('vuGroupDetail').innerHTML = '<div class="vu-muted">加载中...</div>';
+  vuApi('group_detail', {cluster_id: cid}, 'GET').then(function(res){
+    if(!res.ok){ document.getElementById('vuGroupDetail').innerHTML = '<div class="vu-muted">' + vuEsc(res.error) + '</div>'; return; }
+    vuRenderDetail(res.cluster, res.rows || []);
+  }).catch(function(e){ alert(e.message); });
+}
+function vuRenderDetail(c, rows){
+  if(!rows.length){ document.getElementById('vuGroupDetail').innerHTML = '<div class="vu-muted">分组内记录已不存在</div>'; return; }
+  var fields = [
+    ['v_id','ID'],['v_name','标题'],['v_enname','英文名'],['v_nickname','别名'],
+    ['v_publishyear','年份'],['v_publisharea','地区'],['tname','分类'],['v_lang','语言'],
+    ['v_director','导演'],['v_actor','主演'],['v_total','集数'],['v_tags','标签'],
+    ['v_hit','点击量'],['v_addtime_text','添加时间'],['v_recycled','隐藏(1=是)'],['v_isunion','锁定(1=是)'],['play_count','播放源数'],['content_len','简介字数'],['content_excerpt','简介摘要']
+  ];
+  var html = '<div style="margin-bottom:8px"><span class="vu-badge vu-badge-' + c.level + '">' + (VU_LEVEL_NAMES[c.level] || '') + ' ' + c.score + '</span>'
+    + '<span class="vu-muted">分组 #' + c.id + ' · 任务 #' + c.task_id + ' · 成员 ' + c.member_ids + '</span></div>';
+  if(c.ai_verdict){
+    html += '<div class="vu-evidence"><b>AI 结论：</b>' + vuEsc(VU_AI_NAMES[c.ai_verdict] || c.ai_verdict) + '（置信度 ' + c.ai_confidence + '）'
+      + (c.ai_reason ? ' · 理由：' + vuEsc(c.ai_reason) : '')
+      + (c.ai_master_id ? ' · 建议主记录：#' + c.ai_master_id : '') + '</div>';
+  }
+  if(c.match_detail && c.match_detail.rules){
+    html += '<div class="vu-evidence"><b>命中证据：</b>' + vuEsc(c.match_detail.rules.join(' / '))
+      + (c.match_detail.url_jaccard ? ' · 播放地址重叠 ' + c.match_detail.url_jaccard : '')
+      + (c.match_detail.content_similarity ? ' · 正文相似度 ' + c.match_detail.content_similarity : '')
+      + (c.match_detail.note ? ' · <span style="color:#b45309">' + vuEsc(c.match_detail.note) + '</span>' : '')
+      + '</div>';
+  }
+  var maxMemberId = 0;
+  for(var mi=0;mi<rows.length;mi++){ if(rows[mi].v_id > maxMemberId) maxMemberId = rows[mi].v_id; }
+  html += '<table class="vu-compare"><thead><tr><th style="width:90px">字段</th>';
+  for(var i=0;i<rows.length;i++){
+    var isMaster = (rows[i].v_id === maxMemberId);
+    html += '<th><label class="vu-check"><input type="radio" name="vuMaster" value="' + rows[i].v_id + '" ' + (isMaster ? 'checked' : '') + ' /> 主记录 #' + rows[i].v_id + (isMaster ? '（推荐）' : '') + '</label></th>';
+  }
+  html += '</tr></thead><tbody>';
+  for(var f=0;f<fields.length;f++){
+    var key = fields[f][0], label = fields[f][1];
+    var vals = [], same = true;
+    for(var r=0;r<rows.length;r++){ var v = rows[r][key]; if(v===null||v===undefined) v=''; vals.push(String(v)); }
+    for(var k=1;k<vals.length;k++){ if(vals[k] !== vals[0]) { same = false; break; } }
+    html += '<tr><th>' + label + '</th>';
+    for(var r2=0;r2<rows.length;r2++){
+      html += '<td class="' + (same ? 'same' : 'diff') + '">' + vuEsc(vals[r2]) + '</td>';
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  html += '<div class="vu-actions"><span style="font-weight:600">合并选项：</span>'
+    + '<label class="vu-check"><input type="checkbox" id="vuOptFill" checked /> 空字段补全</label>'
+    + '<label class="vu-check"><input type="checkbox" id="vuOptPlay" checked /> 合并播放源</label>'
+    + '<label class="vu-check"><input type="checkbox" id="vuOptDown" checked /> 合并下载源</label>'
+    + '<label class="vu-check"><input type="checkbox" id="vuOptExtra" checked /> 迁移分集/角色/演员</label>'
+    + '<label class="vu-check"><input type="checkbox" id="vuOptContent" checked /> 采用更长简介</label></div>';
+  html += '<div class="vu-actions">'
+    + '<button class="vu-btn vu-btn-primary" onclick="vuApplyGroup(\'merge_hide\')">合并+锁定+隐藏</button>'
+    + '<button class="vu-btn vu-btn-danger" onclick="vuApplyGroup(\'merge\')">合并+删除</button>'
+    + '<button class="vu-btn vu-btn-danger" onclick="vuApplyGroup(\'delete\')">仅删除重复项</button>'
+    + '<button class="vu-btn vu-btn-warn" onclick="vuApplyGroup(\'hide\')">仅隐藏并锁定重复项</button>'
+    + '<button class="vu-btn" onclick="vuIgnoreGroup()">标记非重复</button>'
+    + '<button class="vu-btn" onclick="vuAiRecheck()">AI 复核本组</button>';
+  for(var e=0;e<rows.length;e++){
+    html += '<button class="vu-btn" onclick="vuOpenEdit(' + rows[e].v_id + ')">编辑 #' + rows[e].v_id + '</button>';
+  }
+  html += '</div>';
+  document.getElementById('vuGroupDetail').innerHTML = html;
+}
+function vuOpenEdit(vid){
+  var url = 'admin_video.php?action=edit&id=' + encodeURIComponent(vid);
+  if(window.layer && typeof layer.open === 'function'){
+    layer.open({ type: 2, title: '编辑影片 #' + vid, area: ['100%', '100%'], shade: 0, move: false, content: url });
+  } else {
+    window.open(url, '_blank');
+  }
+}
+function vuMasterId(){
+  var els = document.getElementsByName('vuMaster');
+  for(var i=0;i<els.length;i++){ if(els[i].checked) return parseInt(els[i].value, 10); }
+  return 0;
+}
+function vuApplyGroup(op){
+  var cid = vuState.currentGroup;
+  var master = vuMasterId();
+  if(!cid || !master){ alert('请选择分组与主记录'); return; }
+  var data = { cluster_id: cid, master_id: master, op: op };
+  if(op === 'merge' || op === 'merge_hide'){
+    data.fill_empty = document.getElementById('vuOptFill').checked;
+    data.merge_play = document.getElementById('vuOptPlay').checked;
+    data.merge_down = document.getElementById('vuOptDown').checked;
+    data.transfer_extra = document.getElementById('vuOptExtra').checked;
+    data.longer_content = document.getElementById('vuOptContent').checked;
+  }
+  vuApi('group_apply', data).then(function(res){
+    if(!vuShowMsg(res, '处理完成')) return;
+    vuState.currentGroup = null;
+    vuLoadGroups(vuState.page);
+  }).catch(function(e){ alert(e.message); });
+}
+function vuIgnoreGroup(){
+  var cid = vuState.currentGroup;
+  if(!cid) return;
+  if(!confirm('确认标记该分组为「非重复」？后续扫描将跳过该记录对。')) return;
+  vuApi('group_ignore', {cluster_id: cid}).then(function(res){
+    if(!vuShowMsg(res, '已标记非重复')) return;
+    vuState.currentGroup = null;
+    vuLoadGroups(vuState.page);
+  }).catch(function(e){ alert(e.message); });
+}
+function vuBatchApply(op){
+  var ids = [];
+  for(var k in vuState.selected){ if(vuState.selected.hasOwnProperty(k)) ids.push(k); }
+  if(!ids.length){ alert('请先勾选要处理的分组'); return; }
+  var batchMap = {merge:'按推荐主记录合并+删除', merge_hide:'按推荐主记录合并+锁定+隐藏', delete:'仅删除重复项', hide:'仅隐藏并锁定重复项'};
+  var batchAct = batchMap[op] || '处理重复项';
+  var batchHide = (op === 'hide' || op === 'merge_hide');
+  var batchTip = batchHide ? '重复记录不会被删除，可在后台影片列表还原/解锁。' : '删除的记录会写入回收站，可在「去重记录 → 回收站」恢复。';
+  if(!confirm('确认批量处理 ' + ids.length + ' 个分组？\n动作：' + batchAct + '\n' + batchTip)) return;
+  var idx = 0, okCount = 0, errList = [];
+  function next(){
+    if(idx >= ids.length){
+      alert('批量处理完成：成功 ' + okCount + ' 组' + (errList.length ? '，失败 ' + errList.length + ' 组：\n' + errList.join('\n') : ''));
+      vuLoadGroups(vuState.page);
+      return;
+    }
+    var chunk = ids.slice(idx, idx + 5);
+    idx += 5;
+    vuApi('group_batch_apply', {cluster_ids: chunk, op: op, strategy: 'recommend', fill_empty: true, merge_play: true, merge_down: true, transfer_extra: true, longer_content: true}).then(function(res){
+      if(res.ok){ okCount += res.success; if(res.errors && res.errors.length) errList = errList.concat(res.errors); }
+      else errList.push(res.error || '请求失败');
+      next();
+    }).catch(function(e){ errList.push(e.message); next(); });
+  }
+  next();
+}
+/* ============ AI 智能去重 ============ */
+function vuSaveAiSettings(){
+  var autoEls = document.getElementsByName('vuAiAutoApply');
+  var autoVal = 'off';
+  for(var i=0;i<autoEls.length;i++){ if(autoEls[i].checked) autoVal = autoEls[i].value; }
+  var data = {
+    ai_dedup_batch_size: document.getElementById('vuAiBatchSize').value,
+    ai_dedup_max_pairs: document.getElementById('vuAiMaxPairs').value,
+    ai_dedup_daily_limit: document.getElementById('vuAiDailyLimit').value,
+    ai_dedup_min_confidence: document.getElementById('vuAiMinConf').value,
+    ai_dedup_auto_apply: autoVal
+  };
+  vuApi('ai_settings_save', data).then(function(res){
+    vuShowMsg(res, 'AI 判定参数已保存');
+  }).catch(function(e){ alert(e.message); });
+}
+function vuAiEstimate(){
+  if(!VU.aiReady){ alert(VU.aiError || 'AI 智能去重未开启'); return Promise.resolve(null); }
+  var box = document.getElementById('vuAiEstimateBox');
+  box.style.display = ''; box.innerHTML = '正在统计待判定候选...';
+  return vuApi('ai_estimate', {task_id: vuState.taskId}).then(function(res){
+    if(!res.ok){ box.innerHTML = '<span style="color:#b42318">' + vuEsc(res.error) + '</span>'; return null; }
+    vuState.aiEstimate = res;
+    vuState.taskId = res.task_id;
+    var limitText = res.daily_limit > 0 ? (res.daily_used + ' / ' + res.daily_limit) : (res.daily_used + ' / 不限');
+    box.innerHTML = '任务 #' + res.task_id + '：待判定 <b>' + res.total + '</b> 对，缓存命中 <b>' + res.cached + '</b> 对，需调用 <b>' + res.requests + '</b> 次（每次最多 ' + res.batch_size + ' 对）；今日已用 ' + limitText + ' 次。';
+    document.getElementById('vuAiTaskInfo').innerHTML = '候选上限 ' + res.max_pairs + ' 对';
+    return res;
+  }).catch(function(e){ box.innerHTML = '<span style="color:#b42318">' + vuEsc(e.message) + '</span>'; return null; });
+}
+function vuAiStart(){
+  if(!VU.aiReady){ alert(VU.aiError || 'AI 智能去重未开启'); return; }
+  if(vuState.aiRunning){ alert('AI 判定进行中'); return; }
+  vuAiEstimate().then(function(res){
+    if(!res) return;
+    if(res.total === 0){ alert('没有需要 AI 判定的候选对。请先完成内容对比扫描，或点击“重试失败项”。'); return; }
+    var aiTip = VU.aiAutoApply ? '已开启自动执行高置信重复（置信度≥0.95 且同年同分类将自动合并+删除）。' : 'AI 仅提供建议，不会自动删除数据。';
+    if(!confirm('确认开始 AI 判定？\n待判定：' + res.total + ' 对\n需调用：约 ' + res.requests + ' 次\n今日已用：' + res.daily_used + (res.daily_limit > 0 ? ' / ' + res.daily_limit : ' / 不限') + '\n' + aiTip)) return;
+    vuState.aiQueue = (res.pair_ids || []).slice();
+    vuState.aiTotal = vuState.aiQueue.length;
+    vuState.aiDone = 0;
+    vuState.aiCounts = {};
+    vuState.aiPaused = false; vuState.aiAbort = false; vuState.aiRunning = true;
+    document.getElementById('vuAiProgressBox').style.display = '';
+    document.getElementById('vuAiPauseBtn').textContent = '暂停';
+    vuAiUpdateUi();
+    vuAiLoop();
+  });
+}
+function vuAiLoop(){
+  if(vuState.aiPaused || vuState.aiAbort || !vuState.aiQueue.length){
+    if(vuState.aiRunning && (vuState.aiAbort || !vuState.aiQueue.length)) vuAiFinish();
+    return;
+  }
+  var batchSize = (vuState.aiEstimate && vuState.aiEstimate.batch_size) ? vuState.aiEstimate.batch_size : 10;
+  var ids = vuState.aiQueue.splice(0, batchSize);
+  var doneBefore = vuState.aiDone;
+  document.getElementById('vuAiCurrent').innerHTML = '正在判定第 ' + (doneBefore + 1) + ' ~ ' + (doneBefore + ids.length) + ' / ' + vuState.aiTotal + ' 对...';
+  vuApi('ai_judge', {task_id: vuState.taskId, pair_ids: ids}).then(function(res){
+    if(!res.ok){
+      vuState.aiRunning = false;
+      alert(res.error || 'AI 判定失败');
+      vuAiUpdateUi();
+      return;
+    }
+    vuState.aiDone += ids.length;
+    for(var k in res.summary){ if(res.summary.hasOwnProperty(k)) vuState.aiCounts[k] = (vuState.aiCounts[k] || 0) + res.summary[k]; }
+    vuAiUpdateUi();
+    setTimeout(vuAiLoop, 150);
+  }).catch(function(e){
+    vuState.aiRunning = false;
+    alert(e.message);
+    vuAiUpdateUi();
+  });
+}
+function vuAiUpdateUi(){
+  var pct = vuState.aiTotal > 0 ? Math.floor(vuState.aiDone * 100 / vuState.aiTotal) : 0;
+  document.getElementById('vuAiBar').style.width = pct + '%';
+  var parts = [];
+  for(var k in vuState.aiCounts){ if(vuState.aiCounts.hasOwnProperty(k)) parts.push((VU_AI_NAMES[k] || k) + ' ' + vuState.aiCounts[k]); }
+  document.getElementById('vuAiStats').innerHTML = '进度 ' + vuState.aiDone + ' / ' + vuState.aiTotal + '（' + pct + '%）' + (parts.length ? ' · ' + parts.join(' / ') : '');
+}
+function vuAiFinish(){
+  vuState.aiRunning = false;
+  vuState.aiQueue = [];
+  document.getElementById('vuAiCurrent').innerHTML = '判定完成';
+  document.getElementById('vuAiPauseBtn').disabled = true;
+  alert('AI 判定完成：共 ' + vuState.aiDone + ' 对。结果已合并到「内容对比去重」工作台，请切换查看 AI 分档。');
+  vuState.level = 4;
+  vuSwitchTab('content');
+  vuLoadGroups(1);
+}
+function vuAiTogglePause(){
+  vuState.aiPaused = !vuState.aiPaused;
+  var btn = document.getElementById('vuAiPauseBtn');
+  btn.textContent = vuState.aiPaused ? '继续' : '暂停';
+  if(!vuState.aiPaused) vuAiLoop();
+}
+function vuAiAbort(){
+  if(!confirm('确认中断 AI 判定？已判定结果已保存，可稍后继续。')) return;
+  vuState.aiAbort = true;
+  vuState.aiRunning = false;
+  document.getElementById('vuAiCurrent').innerHTML = '已中断';
+}
+function vuAiRetry(){
+  if(!vuState.taskId){ alert('暂无任务'); return; }
+  vuApi('ai_retry', {task_id: vuState.taskId}).then(function(res){
+    if(!vuShowMsg(res, '失败项已重置，可重新开始 AI 判定')) return;
+    vuAiEstimate();
+  }).catch(function(e){ alert(e.message); });
+}
+function vuAiRecheck(){
+  var cid = vuState.currentGroup;
+  if(!cid) return;
+  if(!VU.aiReady){ alert(VU.aiError || 'AI 智能去重未开启'); return; }
+  if(!confirm('确认使用 AI 复核当前分组？')) return;
+  vuApi('ai_group_recheck', {cluster_id: cid}).then(function(res){
+    if(!vuShowMsg(res, 'AI 复核完成')) return;
+    vuSelectGroup(cid);
+    vuLoadGroups(vuState.page);
+  }).catch(function(e){ alert(e.message); });
+}
+
+/* ============ 去重记录 ============ */
+function vuLoadTasks(){
+  vuApi('task_list', {page: 1}, 'GET').then(function(res){
+    var box = document.getElementById('vuTasksBox');
+    if(!res.ok){ box.innerHTML = '<span class="vu-muted">' + vuEsc(res.error) + '</span>'; return; }
+    var html = '<table class="vu-table"><thead><tr><th>任务</th><th>状态</th><th>阶段</th><th>影片数</th><th>候选对</th><th>AI判定</th><th>操作人</th><th>创建时间</th><th>完成时间</th></tr></thead><tbody>';
+    for(var i=0;i<res.list.length;i++){
+      var t = res.list[i];
+      html += '<tr><td>#' + t.id + '</td><td>' + vuEsc(t.status) + '</td><td>' + vuEsc(t.stage) + '</td><td>' + t.total_docs + '</td><td>' + t.pair_total + '</td><td>' + t.pair_judged + '</td><td>' + vuEsc(t.admin_id) + '</td><td>' + vuEsc(t.created_at) + '</td><td>' + vuEsc(t.finished_at) + '</td></tr>';
+    }
+    html += '</tbody></table>';
+    if(!res.list.length) html = '<span class="vu-muted">暂无任务记录</span>';
+    box.innerHTML = html;
+  }).catch(function(e){ document.getElementById('vuTasksBox').innerHTML = vuEsc(e.message); });
+}
+function vuLoadLogs(page){
+  vuApi('log_list', {page: page || 1}, 'GET').then(function(res){
+    var box = document.getElementById('vuLogsBox');
+    if(!res.ok){ box.innerHTML = '<span class="vu-muted">' + vuEsc(res.error) + '</span>'; return; }
+    var names = {merge:'合并+删除',merge_hide:'合并+锁定+隐藏',delete:'仅删除',hide:'仅隐藏并锁定',ignore:'标记非重复',restore:'恢复',purge:'清理回收站',auto_apply:'AI自动执行'};
+    var html = '<table class="vu-table"><thead><tr><th>时间</th><th>动作</th><th>任务/分组</th><th>主记录</th><th>目标ID</th><th>操作人</th></tr></thead><tbody>';
+    for(var i=0;i<res.list.length;i++){
+      var l = res.list[i];
+      html += '<tr><td>' + vuEsc(l.created_at) + '</td><td>' + vuEsc(names[l.action] || l.action) + '</td><td>#' + l.task_id + ' / #' + l.cluster_id + '</td><td>' + (l.master_id || '-') + '</td><td>' + vuEsc(l.target_ids) + '</td><td>' + vuEsc(l.admin_id) + '</td></tr>';
+    }
+    html += '</tbody></table>';
+    if(!res.list.length) html = '<span class="vu-muted">暂无操作日志</span>';
+    box.innerHTML = html + '<div class="vu-muted" style="margin-top:6px">共 ' + res.total + ' 条，第 ' + res.page + ' 页</div>';
+  }).catch(function(e){ document.getElementById('vuLogsBox').innerHTML = vuEsc(e.message); });
+}
+function vuLoadTrash(page){
+  var kw = document.getElementById('vuTrashKw').value.trim();
+  vuApi('trash_list', {page: page || 1, keyword: kw}, 'GET').then(function(res){
+    var box = document.getElementById('vuTrashBox');
+    if(!res.ok){ box.innerHTML = '<span class="vu-muted">' + vuEsc(res.error) + '</span>'; return; }
+    var html = '<table class="vu-table"><thead><tr><th>ID</th><th>影片ID</th><th>标题</th><th>删除时间</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+    for(var i=0;i<res.list.length;i++){
+      var r = res.list[i];
+      var st = r.restored_at ? '已恢复' : (r.expired ? '已过期' : '可恢复');
+      html += '<tr><td>' + r.id + '</td><td>' + r.v_id + '</td><td>' + vuEsc(r.title) + '</td><td>' + vuEsc(r.created_at) + '</td><td>' + vuEsc(r.purge_after) + '</td><td>' + st + '</td><td>'
+        + (!r.restored_at ? '<button class="vu-btn" onclick="vuRestoreTrash(' + r.id + ')">恢复</button> <button class="vu-btn vu-btn-danger" onclick="vuPurgeTrash(' + r.id + ')">彻底删除</button>' : '')
+        + '</td></tr>';
+    }
+    html += '</tbody></table>';
+    if(!res.list.length) html = '<span class="vu-muted">回收站为空</span>';
+    box.innerHTML = html + '<div class="vu-muted" style="margin-top:6px">共 ' + res.total + ' 条，第 ' + res.page + ' 页</div>';
+  }).catch(function(e){ document.getElementById('vuTrashBox').innerHTML = vuEsc(e.message); });
+}
+function vuRestoreTrash(id){
+  if(!confirm('确认恢复该记录？系统会恢复关联表数据并同步 Meilisearch。')) return;
+  vuApi('trash_restore', {trash_id: id}).then(function(res){
+    if(!vuShowMsg(res, '恢复成功')) return;
+    vuLoadTrash(1);
+  }).catch(function(e){ alert(e.message); });
+}
+function vuPurgeTrash(id){
+  if(!confirm('确认彻底删除？此操作不可恢复！')) return;
+  vuApi('trash_purge', {trash_ids: [id]}).then(function(res){
+    if(!vuShowMsg(res, '已彻底删除')) return;
+    vuLoadTrash(1);
+  }).catch(function(e){ alert(e.message); });
+}
+function vuPurgeExpired(){
+  if(!confirm('确认清理所有已过期回收站记录？此操作不可恢复！')) return;
+  vuApi('trash_purge', {purge_expired: true}).then(function(res){
+    if(!vuShowMsg(res)) return;
+    alert('已清理 ' + (res.purged || 0) + ' 条过期记录');
+    vuLoadTrash(1);
+  }).catch(function(e){ alert(e.message); });
+}
+function vuLoadIgnore(page){
+  vuApi('ignore_list', {page: page || 1}, 'GET').then(function(res){
+    var box = document.getElementById('vuIgnoreBox');
+    if(!res.ok){ box.innerHTML = '<span class="vu-muted">' + vuEsc(res.error) + '</span>'; return; }
+    var html = '<table class="vu-table"><thead><tr><th>记录A</th><th>记录B</th><th>操作人</th><th>时间</th><th>操作</th></tr></thead><tbody>';
+    for(var i=0;i<res.list.length;i++){
+      var r = res.list[i];
+      html += '<tr><td>#' + r.a_id + ' ' + vuEsc(r.a_name) + '</td><td>#' + r.b_id + ' ' + vuEsc(r.b_name) + '</td><td>' + vuEsc(r.admin_id) + '</td><td>' + vuEsc(r.created_at) + '</td><td><button class="vu-btn" onclick="vuRemoveIgnore(' + r.a_id + ',' + r.b_id + ')">移除忽略</button></td></tr>';
+    }
+    html += '</tbody></table>';
+    if(!res.list.length) html = '<span class="vu-muted">暂无忽略记录</span>';
+    box.innerHTML = html + '<div class="vu-muted" style="margin-top:6px">共 ' + res.total + ' 条，第 ' + res.page + ' 页</div>';
+  }).catch(function(e){ document.getElementById('vuIgnoreBox').innerHTML = vuEsc(e.message); });
+}
+function vuRemoveIgnore(a, b){
+  if(!confirm('确认移除该忽略记录？下次扫描会重新检测该记录对。')) return;
+  vuApi('ignore_remove', {a_id: a, b_id: b}).then(function(res){
+    if(!vuShowMsg(res, '已移除')) return;
+    vuLoadIgnore(1);
+  }).catch(function(e){ alert(e.message); });
+}
+
+
+/* 初始化 */
+(function(){
+  var hash = (location.hash || '').replace('#','');
+  if(hash && ['content','ai','records','help'].indexOf(hash) >= 0) vuSwitchTab(hash);
+  if(VU.latestTaskId > 0){
+    vuState.taskId = VU.latestTaskId;
+    vuLoadGroups(1);
+  } else if(VU.runningTaskId > 0){
+    vuState.taskId = VU.runningTaskId;
+  }
+})();
+</script>
+</body>
+</html>

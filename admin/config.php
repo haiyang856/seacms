@@ -48,7 +48,7 @@ $adminGroupAllow = array(
 		'admin_video.php','admin_tempvideo.php','admin_type.php','admin_jqtype.php','admin_credits.php','admin_v_mod.php',
 		'admin_pseudo.php','admin_plus.php','admin_topic.php','admin_topic_vod.php','admin_topic_news.php',
 		'admin_type_news.php','admin_news.php',
-		'admin_makehtml.php','admin_datarelate.php',
+		'admin_makehtml.php','admin_datarelate.php','admin_vunique.php',
 		'upload.php'
 	),
 	3 => array(
@@ -65,7 +65,7 @@ $adminGroupMenu = array(
 		'gathersoft' => array(20),
 		'webhelper' => array(18,19),
 		'make'    => array(),
-		'tool'    => array(1,2,3,4,5,6,8),
+		'tool'    => array(22,1,2,3,4,5,6,8),
 	),
 	3 => array(
 		'user' => array(4,5,6,7,10),

@@ -1,6 +1,8 @@
 <?php
 header('Content-Type:text/html;charset=utf-8');
 require_once(dirname(__FILE__)."/config.php");
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 CheckPurview();
 require_once(sea_INC.'/ai.php');
 require_once(sea_INC.'/meili_search.php');
@@ -1468,6 +1470,8 @@ if($action=="set")
 
 	$__saved = deepseek_ai_write_vars($__cfg_path, $__vars);
 	if($__lock) { flock($__lock, LOCK_UN); fclose($__lock); }
+	clearstatcache(true, $__cfg_path);
+	if(function_exists('opcache_invalidate')) @opcache_invalidate($__cfg_path, true);
 	if(!$__saved)
 	{
 		ShowMsg("保存失败，请检查 data/admin/ai.php 是否可写!","admin_ai.php?tab=settings");

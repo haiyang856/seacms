@@ -1270,3 +1270,167 @@ CREATE TABLE `sea_ai_rotate` (
   `updated_at` int unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`scope`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `sea_dedup_fp`;
+CREATE TABLE `sea_dedup_fp` (
+  `v_id` int unsigned NOT NULL,
+  `title_norm` varchar(255) NOT NULL DEFAULT '',
+  `title_hash` char(32) NOT NULL DEFAULT '',
+  `title_year_hash` char(32) NOT NULL DEFAULT '',
+  `year` smallint NOT NULL DEFAULT 0,
+  `area` varchar(20) NOT NULL DEFAULT '',
+  `tid` smallint unsigned NOT NULL DEFAULT 0,
+  `content_hash` char(32) NOT NULL DEFAULT '',
+  `content_simhash` char(16) NOT NULL DEFAULT '',
+  `url_set_hash` char(32) NOT NULL DEFAULT '',
+  `url_count` smallint unsigned NOT NULL DEFAULT 0,
+  `has_down` tinyint unsigned NOT NULL DEFAULT 0,
+  `complete_score` tinyint unsigned NOT NULL DEFAULT 0,
+  `source_ver` int unsigned NOT NULL DEFAULT 0,
+  `updated_at` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`v_id`),
+  KEY `idx_title` (`title_hash`),
+  KEY `idx_title_year` (`title_year_hash`),
+  KEY `idx_content` (`content_hash`),
+  KEY `idx_sim` (`content_simhash`),
+  KEY `idx_urlset` (`url_set_hash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `sea_dedup_key`;
+CREATE TABLE `sea_dedup_key` (
+  `v_id` int unsigned NOT NULL,
+  `key_type` tinyint unsigned NOT NULL,
+  `key_hash` char(32) NOT NULL,
+  `extra` varchar(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (`key_type`,`key_hash`,`v_id`),
+  KEY `idx_vid` (`v_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `sea_dedup_task`;
+CREATE TABLE `sea_dedup_task` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `mode` varchar(10) NOT NULL DEFAULT 'content',
+  `scope_json` text,
+  `status` varchar(12) NOT NULL DEFAULT 'pending',
+  `stage` varchar(12) NOT NULL DEFAULT 'fp',
+  `cursor` int unsigned NOT NULL DEFAULT 0,
+  `pair_cursor` bigint unsigned NOT NULL DEFAULT 0,
+  `total_docs` int unsigned NOT NULL DEFAULT 0,
+  `processed_docs` int unsigned NOT NULL DEFAULT 0,
+  `pair_total` int unsigned NOT NULL DEFAULT 0,
+  `pair_judged` int unsigned NOT NULL DEFAULT 0,
+  `stats_json` text,
+  `admin_id` varchar(30) NOT NULL DEFAULT '',
+  `created_at` int unsigned NOT NULL DEFAULT 0,
+  `updated_at` int unsigned NOT NULL DEFAULT 0,
+  `finished_at` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_status` (`status`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `sea_dedup_pair`;
+CREATE TABLE `sea_dedup_pair` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `task_id` int unsigned NOT NULL,
+  `a_id` int unsigned NOT NULL,
+  `b_id` int unsigned NOT NULL,
+  `score` decimal(5,2) NOT NULL DEFAULT 0,
+  `level` tinyint unsigned NOT NULL DEFAULT 0,
+  `match_json` text,
+  `ai_verdict` varchar(16) NOT NULL DEFAULT '',
+  `ai_confidence` decimal(5,2) NOT NULL DEFAULT 0,
+  `ai_reason` varchar(255) NOT NULL DEFAULT '',
+  `ai_master_id` int unsigned NOT NULL DEFAULT 0,
+  `ai_merge_advice` varchar(20) NOT NULL DEFAULT '',
+  `ai_model` varchar(64) NOT NULL DEFAULT '',
+  `ai_time` int unsigned NOT NULL DEFAULT 0,
+  `status` tinyint unsigned NOT NULL DEFAULT 0,
+  `created_at` int unsigned NOT NULL DEFAULT 0,
+  `updated_at` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_pair` (`task_id`,`a_id`,`b_id`),
+  KEY `idx_task_level` (`task_id`,`level`,`status`),
+  KEY `idx_ids` (`a_id`,`b_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `sea_dedup_cluster`;
+CREATE TABLE `sea_dedup_cluster` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `task_id` int unsigned NOT NULL,
+  `cluster_key` char(32) NOT NULL,
+  `member_ids` text NOT NULL,
+  `master_id` int unsigned NOT NULL DEFAULT 0,
+  `level` tinyint unsigned NOT NULL DEFAULT 1,
+  `score` decimal(5,2) NOT NULL DEFAULT 0,
+  `match_json` text,
+  `ai_verdict` varchar(16) NOT NULL DEFAULT '',
+  `ai_confidence` decimal(5,2) NOT NULL DEFAULT 0,
+  `ai_reason` varchar(255) NOT NULL DEFAULT '',
+  `ai_master_id` int unsigned NOT NULL DEFAULT 0,
+  `status` tinyint unsigned NOT NULL DEFAULT 0,
+  `handled_by` varchar(30) NOT NULL DEFAULT '',
+  `handled_at` int unsigned NOT NULL DEFAULT 0,
+  `created_at` int unsigned NOT NULL DEFAULT 0,
+  `updated_at` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_cluster` (`task_id`,`cluster_key`),
+  KEY `idx_task_status` (`task_id`,`level`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `sea_dedup_ai_cache`;
+CREATE TABLE `sea_dedup_ai_cache` (
+  `cache_key` char(40) NOT NULL,
+  `a_id` int unsigned NOT NULL,
+  `b_id` int unsigned NOT NULL,
+  `verdict` varchar(16) NOT NULL,
+  `confidence` decimal(5,2) NOT NULL DEFAULT 0,
+  `reason` varchar(255) NOT NULL DEFAULT '',
+  `canonical_title` varchar(120) NOT NULL DEFAULT '',
+  `master_id` int unsigned NOT NULL DEFAULT 0,
+  `merge_advice` varchar(20) NOT NULL DEFAULT '',
+  `model` varchar(64) NOT NULL DEFAULT '',
+  `raw_json` text,
+  `created_at` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`cache_key`),
+  KEY `idx_pair` (`a_id`,`b_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `sea_dedup_ignore`;
+CREATE TABLE `sea_dedup_ignore` (
+  `a_id` int unsigned NOT NULL,
+  `b_id` int unsigned NOT NULL,
+  `admin_id` varchar(30) NOT NULL DEFAULT '',
+  `created_at` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`a_id`,`b_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `sea_dedup_trash`;
+CREATE TABLE `sea_dedup_trash` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `log_id` bigint unsigned NOT NULL DEFAULT 0,
+  `v_id` int unsigned NOT NULL,
+  `title` varchar(255) NOT NULL DEFAULT '',
+  `snapshot_json` longtext NOT NULL,
+  `created_at` int unsigned NOT NULL DEFAULT 0,
+  `restored_at` int unsigned NOT NULL DEFAULT 0,
+  `purge_after` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_vid` (`v_id`),
+  KEY `idx_purge` (`restored_at`,`purge_after`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `sea_dedup_log`;
+CREATE TABLE `sea_dedup_log` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `task_id` int unsigned NOT NULL DEFAULT 0,
+  `cluster_id` bigint unsigned NOT NULL DEFAULT 0,
+  `action` varchar(16) NOT NULL,
+  `master_id` int unsigned NOT NULL DEFAULT 0,
+  `target_ids` text NOT NULL,
+  `detail_json` text,
+  `admin_id` varchar(30) NOT NULL DEFAULT '',
+  `created_at` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_task` (`task_id`),
+  KEY `idx_time` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

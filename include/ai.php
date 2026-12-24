@@ -51,6 +51,7 @@ function sea_ai_stat_scene_labels()
         'search_correct' => '搜索纠错',
         'help'           => '后台 AI 助手',
         'reslib'         => '资源库分类映射',
+        'dedup'          => '智能去重',
     );
 }
 
@@ -144,9 +145,10 @@ function sea_ai_stat_record($scene, $model, $ok, $usage = array(), $durationMs =
  *
  * @return array
  */
-function deepseek_load_config()
+function deepseek_load_config($reload = false)
 {
     static $cfg = null;
+    if($reload) $cfg = null;
     if($cfg !== null) return $cfg;
 
     // ===== 默认值 =====
@@ -162,6 +164,11 @@ function deepseek_load_config()
         'ai_search_correct' => 'off',
         'ai_recommend'    => 'off',
         'ai_search_page'  => 'off',
+        'ai_dedup_batch_size' => 10,
+        'ai_dedup_max_pairs' => 300,
+        'ai_dedup_daily_limit' => 100,
+        'ai_dedup_min_confidence' => 0.75,
+        'ai_dedup_auto_apply' => 'off',
         'tmdb_key'        => '',
         'input_censor'    => 'off',
         'censor_secret'   => '',
@@ -185,7 +192,7 @@ function deepseek_load_config()
     // 1) 先尝试新变量名（config.php 已 extract）
     global $ai_open, $ai_admin_assistant, $ai_provider, $ai_api_url, $ai_api_key, $ai_model, $ai_temperature, $ai_search_correct, $ai_recommend, $ai_search_page, $ai_tmdb_key, $ai_input_censor, $ai_censor_secret;
     global $ai_limit_daily, $ai_limit_minute, $ai_usage_date, $ai_usage_day, $ai_usage_minute_key, $ai_usage_minute;
-    global $ai_providers;
+    global $ai_providers, $ai_dedup_batch_size, $ai_dedup_max_pairs, $ai_dedup_daily_limit, $ai_dedup_min_confidence, $ai_dedup_auto_apply;
     if(isset($ai_open))            $cfg['open']            = $ai_open;
     if(isset($ai_admin_assistant)) $cfg['admin_assistant'] = $ai_admin_assistant;
     if(isset($ai_provider))        $cfg['provider']        = $ai_provider;
@@ -197,6 +204,11 @@ function deepseek_load_config()
     if(isset($ai_search_correct))  $cfg['ai_search_correct'] = $ai_search_correct;
     if(isset($ai_recommend))       $cfg['ai_recommend']    = $ai_recommend;
     if(isset($ai_search_page))     $cfg['ai_search_page']   = $ai_search_page;
+    if(isset($ai_dedup_batch_size))$cfg['ai_dedup_batch_size'] = intval($ai_dedup_batch_size);
+    if(isset($ai_dedup_max_pairs)) $cfg['ai_dedup_max_pairs'] = intval($ai_dedup_max_pairs);
+    if(isset($ai_dedup_daily_limit))$cfg['ai_dedup_daily_limit'] = intval($ai_dedup_daily_limit);
+    if(isset($ai_dedup_min_confidence))$cfg['ai_dedup_min_confidence'] = floatval($ai_dedup_min_confidence);
+    if(isset($ai_dedup_auto_apply))$cfg['ai_dedup_auto_apply'] = $ai_dedup_auto_apply;
     if(isset($ai_tmdb_key))        $cfg['tmdb_key']        = $ai_tmdb_key;
     if(isset($ai_input_censor))    $cfg['input_censor']    = $ai_input_censor;
     if(isset($ai_censor_secret))   $cfg['censor_secret']   = $ai_censor_secret;
@@ -245,6 +257,11 @@ function deepseek_load_config()
         if(isset($ai_search_correct))  $cfg['ai_search_correct'] = $ai_search_correct;
         if(isset($ai_recommend))       $cfg['ai_recommend']    = $ai_recommend;
         if(isset($ai_search_page))     $cfg['ai_search_page']   = $ai_search_page;
+        if(isset($ai_dedup_batch_size))$cfg['ai_dedup_batch_size'] = intval($ai_dedup_batch_size);
+        if(isset($ai_dedup_max_pairs)) $cfg['ai_dedup_max_pairs'] = intval($ai_dedup_max_pairs);
+        if(isset($ai_dedup_daily_limit))$cfg['ai_dedup_daily_limit'] = intval($ai_dedup_daily_limit);
+        if(isset($ai_dedup_min_confidence))$cfg['ai_dedup_min_confidence'] = floatval($ai_dedup_min_confidence);
+        if(isset($ai_dedup_auto_apply))$cfg['ai_dedup_auto_apply'] = $ai_dedup_auto_apply;
         if(isset($ai_tmdb_key))        $cfg['tmdb_key']        = $ai_tmdb_key;
         if(isset($ai_input_censor))    $cfg['input_censor']    = $ai_input_censor;
         if(isset($ai_censor_secret))   $cfg['censor_secret']   = $ai_censor_secret;
@@ -366,6 +383,7 @@ function deepseek_ai_read_vars($path)
     $keys = array(
         'ai_open', 'ai_admin_assistant', 'ai_provider', 'ai_providers', 'ai_api_url', 'ai_api_key', 'ai_model', 'ai_temperature',
         'ai_search_correct', 'ai_recommend', 'ai_search_page', 'ai_tmdb_key', 'ai_input_censor', 'ai_censor_secret',
+        'ai_dedup_batch_size', 'ai_dedup_max_pairs', 'ai_dedup_daily_limit', 'ai_dedup_min_confidence', 'ai_dedup_auto_apply',
         'ai_limit_daily', 'ai_limit_minute',
         'ai_usage_date', 'ai_usage_day', 'ai_usage_minute_key', 'ai_usage_minute',
     );
@@ -384,15 +402,21 @@ function deepseek_ai_write_vars($path, $vars)
     $order = array(
         'ai_open', 'ai_admin_assistant', 'ai_provider', 'ai_providers', 'ai_api_url', 'ai_api_key', 'ai_model', 'ai_temperature',
         'ai_search_correct', 'ai_recommend', 'ai_search_page', 'ai_tmdb_key', 'ai_input_censor', 'ai_censor_secret',
+        'ai_dedup_batch_size', 'ai_dedup_max_pairs', 'ai_dedup_daily_limit', 'ai_dedup_min_confidence', 'ai_dedup_auto_apply',
         'ai_limit_daily', 'ai_limit_minute',
         'ai_usage_date', 'ai_usage_day', 'ai_usage_minute_key', 'ai_usage_minute',
     );
-    $intKeys = array('ai_limit_daily', 'ai_limit_minute', 'ai_usage_day', 'ai_usage_minute');
+    $intKeys = array('ai_dedup_batch_size', 'ai_dedup_max_pairs', 'ai_dedup_daily_limit', 'ai_limit_daily', 'ai_limit_minute', 'ai_usage_day', 'ai_usage_minute');
 
+    $defaults = array(
+        'ai_open' => 'off', 'ai_admin_assistant' => 'on',
+        'ai_dedup_batch_size' => 10, 'ai_dedup_max_pairs' => 300,
+        'ai_dedup_daily_limit' => 100, 'ai_dedup_min_confidence' => '0.75', 'ai_dedup_auto_apply' => 'off',
+    );
     $str = '<?php  ';
     foreach($order as $k)
     {
-        $v = isset($vars[$k]) ? $vars[$k] : (in_array($k, $intKeys, true) ? 0 : ($k === 'ai_admin_assistant' ? 'on' : ''));
+        $v = isset($vars[$k]) ? $vars[$k] : (isset($defaults[$k]) ? $defaults[$k] : (in_array($k, $intKeys, true) ? 0 : ''));
         if(in_array($k, $intKeys, true))
         {
             $str .= '$'.$k.' = '.max(0, intval($v)).'; ';
@@ -415,6 +439,9 @@ function deepseek_ai_write_vars($path, $vars)
         @unlink($tmp);
         return false;
     }
+    // 立即清除 OPcache 与文件状态缓存，避免保存后跳转仍读到旧配置
+    clearstatcache(true, $path);
+    if(function_exists('opcache_invalidate')) @opcache_invalidate($path, true);
     return true;
 }
 

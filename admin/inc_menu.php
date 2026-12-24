@@ -108,10 +108,10 @@ $menu=array (
 	'tool'=>array (
 		'link'=>"admin_datarelate.php?action=repeat",
 		0=>"工具",
-		1=>"<a target='I2' href='admin_datarelate.php?action=repeat'>影片数据检测</a>",
+		22=>"<a target='I2' href='admin_vunique.php'>影片去重优化</a>",
+		1=>"<a target='I2' href='admin_datarelate.php?action=repeat'>异常数据检测</a>",
 		2=>"<a target='I2' href='admin_datarelate.php?action=batch'>数据批量替换</a>",
 		3=>"<a target='I2' href='admin_datarelate.php?action=delvideoform'>删除指定来源</a>",
-		4=>"<a target='I2' href='admin_datarelate.php?action=repairplaydata'>修复数据格式</a>",		
 		5=>"<a target='I2' href='admin_datarelate.php?action=randomsetscore'>批量设置评分</a>",
 		6=>"<a target='I2' href='admin_datarelate.php?action=randomset'>批量设置点击量</a>",
 		7=>"",
