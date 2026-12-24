@@ -66,6 +66,7 @@ dedup_ensure_tables($dsql);
 /* ================= 页面渲染 ================= */
 if($action === '')
 {
+    dedup_cleanup_expired_logs($dsql);
     $dedupCfg = dedup_load_config();
     $aiStatus = ai_dedup_status();
     $aiCfg = $aiStatus['cfg'];
@@ -942,9 +943,11 @@ if($action === 'settings_save')
 {
     $input = array(
         'dedup_trash_days' => isset($_POST['dedup_trash_days']) ? intval($_POST['dedup_trash_days']) : 30,
+        'dedup_log_days' => isset($_POST['dedup_log_days']) ? intval($_POST['dedup_log_days']) : 90,
         'dedup_ignore_words' => isset($_POST['dedup_ignore_words']) ? (string)$_POST['dedup_ignore_words'] : '',
     );
     if(!dedup_save_config($input)) vu_fail('保存失败，请检查 data/admin 目录是否可写');
+    dedup_cleanup_expired_logs($dsql);
     vu_json(array('ok' => true, 'config' => dedup_load_config(true)));
 }
 

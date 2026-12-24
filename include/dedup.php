@@ -21,6 +21,7 @@ function dedup_default_config()
 {
     return array(
         'dedup_trash_days'      => 30,
+        'dedup_log_days'        => 90,
         'dedup_ignore_words'    => '高清,超清,蓝光,HD,BD,TC,TS,CAM,1080P,4K,中字,国语,粤语,双语,完整版,未删减,导演剪辑版,全集,完结',
     );
 }
@@ -44,6 +45,7 @@ function dedup_load_config($reload = false)
         }
     }
     $cfg['dedup_trash_days'] = max(1, intval($cfg['dedup_trash_days']));
+    $cfg['dedup_log_days'] = max(1, intval($cfg['dedup_log_days']));
     return $cfg;
 }
 
@@ -51,6 +53,7 @@ function dedup_save_config(array $input)
 {
     $cfg = dedup_default_config();
     $cfg['dedup_trash_days'] = max(1, min(3650, isset($input['dedup_trash_days']) ? intval($input['dedup_trash_days']) : 30));
+    $cfg['dedup_log_days'] = max(1, min(3650, isset($input['dedup_log_days']) ? intval($input['dedup_log_days']) : 90));
     $words = isset($input['dedup_ignore_words']) && is_string($input['dedup_ignore_words']) ? trim($input['dedup_ignore_words']) : '';
     $cfg['dedup_ignore_words'] = $words !== '' ? $words : dedup_default_config()['dedup_ignore_words'];
 
@@ -1164,6 +1167,14 @@ function dedup_delete_video_data($dsql, $vid)
     $dsql->ExecuteNoneQuery("DELETE FROM sea_dedup_key WHERE v_id={$vid}");
     dedup_clean_tags($dsql, $vid);
     dedup_meili_sync($vid, 'delete');
+}
+
+function dedup_cleanup_expired_logs($dsql)
+{
+    $cfg = dedup_load_config();
+    $days = max(1, intval($cfg['dedup_log_days']));
+    $cutoff = time() - $days * 86400;
+    return max(0, intval($dsql->ExecuteNoneQuery2("DELETE FROM sea_dedup_log WHERE created_at > 0 AND created_at < {$cutoff}")));
 }
 
 function dedup_log_insert($dsql, $taskId, $clusterId, $action, $masterId, array $targetIds, $detail, $adminId)
