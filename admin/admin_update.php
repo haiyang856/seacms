@@ -382,6 +382,7 @@ function upd_should_skip($rel)
 	if (preg_match('#^member/templets/default(/|$)#i', $rel)) return true;
 	if ($rel === 'install/install_lock.txt') return true;
 	if ($rel === 'js/play.js') return true;
+	if ($rel === 'js/seajump.js') return true;
 	return false;
 }
 
