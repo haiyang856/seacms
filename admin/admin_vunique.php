@@ -48,6 +48,19 @@ function vu_bool($key, $default = false)
     return in_array(strtolower(trim((string)$v)), array('1','on','true','yes'), true);
 }
 
+// 按推荐主记录（或 AI 主记录）执行单个分组的批量处理
+function vu_batch_apply_cluster($dsql, $cluster, $act, $strategy, $options, $adminName)
+{
+    $cid = intval($cluster['id']);
+    $members = array_values(array_filter(array_map('intval', explode(',', (string)$cluster['member_ids']))));
+    $master = !empty($members) ? max($members) : intval($cluster['master_id']);
+    if($strategy === 'ai' && intval($cluster['ai_master_id']) > 0 && in_array(intval($cluster['ai_master_id']), $members, true))
+    {
+        $master = intval($cluster['ai_master_id']);
+    }
+    dedup_apply_group($dsql, $cid, $master, $act, $options, $adminName);
+}
+
 dedup_ensure_tables($dsql);
 
 /* ================= 页面渲染 ================= */
@@ -346,7 +359,7 @@ if($action === 'task_pause' || $action === 'task_resume' || $action === 'task_ca
 if($action === 'task_list')
 {
     $page = max(1, isset($_GET['page']) ? intval($_GET['page']) : 1);
-    $per = 15;
+    $per = 20;
     $row = $dsql->GetOne("SELECT COUNT(*) AS c FROM sea_dedup_task");
     $total = is_array($row) ? intval($row['c']) : 0;
     $offset = ($page - 1) * $per;
@@ -506,13 +519,7 @@ if($action === 'group_batch_apply')
         {
             $cluster = $dsql->GetOne("SELECT * FROM sea_dedup_cluster WHERE id=" . intval($cid));
             if(!is_array($cluster)) throw new Exception('分组不存在');
-            $members = array_values(array_filter(array_map('intval', explode(',', (string)$cluster['member_ids']))));
-            $master = !empty($members) ? max($members) : intval($cluster['master_id']);
-            if($strategy === 'ai' && intval($cluster['ai_master_id']) > 0 && in_array(intval($cluster['ai_master_id']), $members, true))
-            {
-                $master = intval($cluster['ai_master_id']);
-            }
-            dedup_apply_group($dsql, $cid, $master, $act, $options, $adminName);
+            vu_batch_apply_cluster($dsql, $cluster, $act, $strategy, $options, $adminName);
             $success++;
         }
         catch(Exception $e)
@@ -521,6 +528,71 @@ if($action === 'group_batch_apply')
         }
     }
     vu_json(array('ok' => true, 'success' => $success, 'failed' => count($failList), 'errors' => $failList));
+}
+
+if($action === 'group_batch_page')
+{
+    $taskId = isset($_POST['task_id']) ? intval($_POST['task_id']) : 0;
+    if($taskId <= 0) vu_fail('缺少任务参数，请刷新列表后重试');
+    $act = isset($_POST['op']) ? trim((string)$_POST['op']) : '';
+    if(!in_array($act, array('merge', 'merge_hide', 'delete', 'hide'), true)) vu_fail('无效操作');
+    $strategy = isset($_POST['strategy']) ? trim((string)$_POST['strategy']) : 'recommend';
+    $level = isset($_POST['level']) ? intval($_POST['level']) : 0;
+    $keyword = isset($_POST['keyword']) ? trim((string)$_POST['keyword']) : '';
+    $afterId = isset($_POST['after_id']) ? intval($_POST['after_id']) : 0;
+    $limit = isset($_POST['limit']) ? intval($_POST['limit']) : 5;
+    if($limit < 1) $limit = 1;
+    if($limit > 20) $limit = 20;
+    $options = array(
+        'fill_empty' => vu_bool('fill_empty', true) ? 1 : 0,
+        'merge_play' => vu_bool('merge_play', true) ? 1 : 0,
+        'merge_down' => vu_bool('merge_down', true) ? 1 : 0,
+        'transfer_extra' => vu_bool('transfer_extra', true) ? 1 : 0,
+        'longer_content' => vu_bool('longer_content', true) ? 1 : 0,
+    );
+
+    // 游标分页：仅处理待处理(status=0)且 id 大于游标的分组，已处理的分组会变为 status=2 不再命中
+    $where = "task_id={$taskId} AND status=0 AND id>{$afterId}";
+    if($level > 0) $where .= " AND level={$level}";
+    if($keyword !== '')
+    {
+        $kw = $dsql->realescape($keyword);
+        $where .= " AND (EXISTS (SELECT 1 FROM sea_data d WHERE d.v_id=master_id AND d.v_name LIKE '%{$kw}%') OR EXISTS (SELECT 1 FROM sea_data d WHERE FIND_IN_SET(d.v_id,member_ids) AND d.v_name LIKE '%{$kw}%'))";
+    }
+    $row = $dsql->GetOne("SELECT COUNT(*) AS c FROM sea_dedup_cluster WHERE {$where}");
+    $remainingBefore = is_array($row) ? intval($row['c']) : 0;
+
+    $rows = array();
+    $dsql->SetQuery("SELECT * FROM sea_dedup_cluster WHERE {$where} ORDER BY id ASC LIMIT {$limit}");
+    $dsql->Execute('vu_batch_page');
+    while($c = $dsql->GetArray('vu_batch_page')) $rows[] = $c;
+
+    $success = 0;
+    $failList = array();
+    $lastId = $afterId;
+    foreach($rows as $cluster)
+    {
+        $cid = intval($cluster['id']);
+        if($cid > $lastId) $lastId = $cid;
+        try
+        {
+            vu_batch_apply_cluster($dsql, $cluster, $act, $strategy, $options, $adminName);
+            $success++;
+        }
+        catch(Exception $e)
+        {
+            $failList[] = '#' . $cid . '：' . $e->getMessage();
+        }
+    }
+    vu_json(array(
+        'ok' => true,
+        'processed' => count($rows),
+        'success' => $success,
+        'failed' => count($failList),
+        'errors' => $failList,
+        'last_id' => $lastId,
+        'remaining' => max(0, $remainingBefore - count($rows)),
+    ));
 }
 
 if($action === 'group_ignore')
