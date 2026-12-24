@@ -1470,10 +1470,10 @@ if($action=="set")
 	if($__lock) { flock($__lock, LOCK_UN); fclose($__lock); }
 	if(!$__saved)
 	{
-		ShowMsg("保存失败，请检查 data/admin/ai.php 是否可写!","admin_ai.php");
+		ShowMsg("保存失败，请检查 data/admin/ai.php 是否可写!","admin_ai.php?tab=settings");
 		exit;
 	}
-	ShowMsg("成功保存设置!","admin_ai.php");
+	ShowMsg("成功保存设置!","admin_ai.php?tab=settings");
 	exit;
 }
 
@@ -1648,6 +1648,175 @@ $creditsTotal   = $creditsStats['1']['total'] + $creditsStats['2']['total'];
 $__picRow = $dsql->GetOne("SELECT COUNT(*) AS c FROM sea_credits WHERE name<>'' AND pic=''");
 $__picRow = is_array($__picRow) ? $__picRow : array();
 $creditsPicPending = intval($__picRow['c']);
+
+// ====== 标签切换：看板 / 设置 ======
+$aiTab = isset($_GET['tab']) ? preg_replace('/[^a-z]/', '', strtolower((string)$_GET['tab'])) : '';
+if(!in_array($aiTab, array('dashboard', 'settings'), true)) $aiTab = 'dashboard';
+
+function ai_dash_num($n)
+{
+	$n = intval($n);
+	if($n >= 100000000) return rtrim(rtrim(number_format($n / 100000000, 2, '.', ''), '0'), '.').' 亿';
+	if($n >= 10000) return rtrim(rtrim(number_format($n / 10000, 2, '.', ''), '0'), '.').' 万';
+	return number_format($n);
+}
+
+function ai_dash_rate($ok, $all)
+{
+	$all = intval($all);
+	if($all <= 0) return '—';
+	return round(intval($ok) * 100 / $all, 1).'%';
+}
+
+function ai_dash_norm($row)
+{
+	$row = is_array($row) ? $row : array();
+	$calls = isset($row['calls']) ? intval($row['calls']) : 0;
+	$success = isset($row['success']) ? intval($row['success']) : 0;
+	return array(
+		'calls'      => $calls,
+		'success'    => $success,
+		'fail'       => isset($row['fail']) ? intval($row['fail']) : 0,
+		'prompt'     => isset($row['prompt_tokens']) ? intval($row['prompt_tokens']) : 0,
+		'completion' => isset($row['completion_tokens']) ? intval($row['completion_tokens']) : 0,
+		'total'      => isset($row['total_tokens']) ? intval($row['total_tokens']) : 0,
+		'cache'      => isset($row['cache_tokens']) ? intval($row['cache_tokens']) : 0,
+		'duration'   => isset($row['duration_ms']) ? intval($row['duration_ms']) : 0,
+	);
+}
+
+// ====== 看板数据（仅看板页加载） ======
+$aiDash = array(
+	'ready'  => false,
+	'today'  => ai_dash_norm(array()),
+	'all'    => ai_dash_norm(array()),
+	'days'   => array(),
+	'scenes' => array(),
+	'models' => array(),
+	'badLevel' => array('3'=>0, '2'=>0, '1'=>0, '0'=>0),
+	'badCat'   => array(),
+);
+$__sceneLabels = function_exists('sea_ai_stat_scene_labels') ? sea_ai_stat_scene_labels() : array();
+
+if($aiTab === 'dashboard')
+{
+	$__todayStr = date('Y-m-d');
+	$__fromStr  = date('Y-m-d', strtotime('-6 days'));
+	$__fromTs   = strtotime($__fromStr.' 00:00:00');
+	$__statTbl  = sea_state_table('ai_stat');
+	$__statTblName = str_replace('`', '', $__statTbl);
+	$__chk = $dsql->GetOne("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".addslashes($__statTblName)."'");
+	$__hasStatTbl = (is_array($__chk) && !empty($__chk));
+	$aiDash['ready'] = $__hasStatTbl;
+
+	$__statFields = "SUM(calls) AS calls,SUM(success) AS success,SUM(fail) AS fail,"
+		."SUM(prompt_tokens) AS prompt_tokens,SUM(completion_tokens) AS completion_tokens,"
+		."SUM(total_tokens) AS total_tokens,SUM(cache_tokens) AS cache_tokens,SUM(duration_ms) AS duration_ms";
+	$__dailyRaw = array();
+
+	if($__hasStatTbl)
+	{
+		$r = $dsql->GetOne("SELECT {$__statFields} FROM {$__statTbl} WHERE stat_date='{$__todayStr}'");
+		if(is_array($r)) $aiDash['today'] = ai_dash_norm($r);
+
+		$r = $dsql->GetOne("SELECT {$__statFields} FROM {$__statTbl}");
+		if(is_array($r)) $aiDash['all'] = ai_dash_norm($r);
+
+		$dsql->SetQuery("SELECT scene,{$__statFields} FROM {$__statTbl} GROUP BY scene ORDER BY SUM(calls) DESC");
+		$dsql->Execute("ai_dash_scene");
+		while($r = $dsql->GetArray("ai_dash_scene"))
+		{
+			$one = ai_dash_norm($r);
+			$one['scene'] = isset($r['scene']) ? $r['scene'] : '';
+			$aiDash['scenes'][] = $one;
+		}
+
+		$dsql->SetQuery("SELECT model,{$__statFields} FROM {$__statTbl} GROUP BY model ORDER BY SUM(calls) DESC LIMIT 20");
+		$dsql->Execute("ai_dash_model");
+		while($r = $dsql->GetArray("ai_dash_model"))
+		{
+			$one = ai_dash_norm($r);
+			$one['model'] = isset($r['model']) ? $r['model'] : '';
+			$aiDash['models'][] = $one;
+		}
+
+		$dsql->SetQuery("SELECT stat_date,{$__statFields} FROM {$__statTbl} WHERE stat_date>='{$__fromStr}' GROUP BY stat_date");
+		$dsql->Execute("ai_dash_day");
+		while($r = $dsql->GetArray("ai_dash_day"))
+		{
+			$one = ai_dash_norm($r);
+			$__dailyRaw[$r['stat_date']] = $one;
+		}
+	}
+
+	// 前台 AI 每日调用量（sea_ai_usage 仅保留近 7 天）
+	$__feRaw = array();
+	$__usageTbl = sea_state_table('ai_usage');
+	$__usageTblName = str_replace('`', '', $__usageTbl);
+	$__chk2 = $dsql->GetOne("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".addslashes($__usageTblName)."'");
+	if(is_array($__chk2) && !empty($__chk2))
+	{
+		$dsql->SetQuery("SELECT period_key,usage_count FROM {$__usageTbl} WHERE usage_type='day' AND period_key>='{$__fromStr}'");
+		$dsql->Execute("ai_dash_fe");
+		while($r = $dsql->GetArray("ai_dash_fe"))
+		{
+			$__feRaw[$r['period_key']] = intval($r['usage_count']);
+		}
+	}
+
+	// 近 7 日合规审查记录 / 新增违规
+	$__censorRaw = array();
+	$dsql->SetQuery("SELECT FROM_UNIXTIME(addtime,'%Y-%m-%d') AS d,COUNT(*) AS c,SUM(bad) AS b FROM sea_ai_censor WHERE addtime>={$__fromTs} GROUP BY d");
+	$dsql->Execute("ai_dash_censor");
+	while($r = $dsql->GetArray("ai_dash_censor"))
+	{
+		$__censorRaw[$r['d']] = array('c'=>intval($r['c']), 'b'=>intval($r['b']));
+	}
+
+	for($i = 0; $i < 7; $i++)
+	{
+		$d = date('Y-m-d', strtotime("-{$i} days"));
+		$one = isset($__dailyRaw[$d]) ? $__dailyRaw[$d] : ai_dash_norm(array());
+		$one['date'] = $d;
+		$one['fe'] = isset($__feRaw[$d]) ? $__feRaw[$d] : 0;
+		$one['censor'] = isset($__censorRaw[$d]) ? $__censorRaw[$d]['c'] : 0;
+		$one['bad'] = isset($__censorRaw[$d]) ? $__censorRaw[$d]['b'] : 0;
+		$aiDash['days'][] = $one;
+	}
+
+	// 违规程度分布
+	$dsql->SetQuery("SELECT level,COUNT(*) AS c FROM sea_ai_censor WHERE bad=1 GROUP BY level");
+	$dsql->Execute("ai_dash_lv");
+	while($r = $dsql->GetArray("ai_dash_lv"))
+	{
+		$lv = intval($r['level']);
+		$aiDash['badLevel'][$lv] = intval($r['c']);
+	}
+
+	// 违规类别 TOP
+	$dsql->SetQuery("SELECT category,COUNT(*) AS c FROM sea_ai_censor WHERE bad=1 AND category<>'' GROUP BY category ORDER BY c DESC LIMIT 8");
+	$dsql->Execute("ai_dash_cat");
+	while($r = $dsql->GetArray("ai_dash_cat"))
+	{
+		$aiDash['badCat'][] = array('name'=>$r['category'], 'count'=>intval($r['c']));
+	}
+}
+
+// 看板辅助展示值
+$__dashToday = $aiDash['today'];
+$__dashAll   = $aiDash['all'];
+$__dashWeekCalls = 0;
+$__dashWeekOk    = 0;
+foreach($aiDash['days'] as $__d)
+{
+	$__dashWeekCalls += $__d['calls'];
+	$__dashWeekOk    += $__d['success'];
+}
+$__activeProviders = deepseek_ai_active_providers($aiCfg);
+$__providerTotal   = is_array($ai_providers) ? count($ai_providers) : 0;
+$__providerActive  = is_array($__activeProviders) ? count($__activeProviders) : 0;
+$__dashAvgMs = $__dashToday['calls'] > 0 ? round($__dashToday['duration'] / $__dashToday['calls']) : 0;
+$__dashCacheRate = $__dashToday['prompt'] > 0 ? round($__dashToday['cache'] * 100 / $__dashToday['prompt'], 1) : 0;
 ?>
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">
@@ -1748,6 +1917,38 @@ table.ai-table td b{color:#33413f;}
 	.ai-field{flex-direction:column;gap:4px;}
 	.ai-field > label{flex:none;text-align:left;line-height:1.6;}
 }
+/* 标签导航 */
+.ai-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;}
+.ai-tabs a{display:inline-block;padding:8px 20px;border:1px solid #dbe7e4;border-radius:6px;text-decoration:none;color:#4c5c59;background:#fff;font-size:13px;line-height:1.5;transition:background .15s,border-color .15s,color .15s;}
+.ai-tabs a:hover{border-color:#a9cfc8;background:#f3f9f8;color:#123c36;text-decoration:none;}
+.ai-tabs a.on{background:#0f766e;border-color:#0f766e;color:#fff;font-weight:600;}
+.ai-tabs a.on:hover{background:#115e59;border-color:#115e59;color:#fff;}
+/* 看板 */
+.ai-dash-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px;}
+.ai-dash-card{border:1px solid #dbe7e4;border-radius:8px;background:#fff;padding:13px 15px;box-shadow:0 1px 2px rgba(16,40,34,.04);}
+.ai-dash-label{color:#7b8b88;font-size:12px;margin:0 0 6px;}
+.ai-dash-value{font-size:19px;font-weight:700;color:#123c36;line-height:1.35;word-break:break-all;font-variant-numeric:tabular-nums;}
+.ai-dash-value small{font-size:12px;font-weight:400;color:#7b8b88;}
+.ai-dash-meta{font-size:12px;font-weight:400;color:#5b6b68;line-height:1.7;}
+.ai-dash-panel{border:1px solid #dbe7e4;border-radius:8px;background:#fff;margin:0 0 14px;overflow:hidden;box-shadow:0 1px 2px rgba(16,40,34,.04);}
+.ai-dash-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;border-bottom:1px solid #eef3f2;background:#f5faf9;}
+.ai-dash-panel-head h2{margin:0;font-size:14px;font-weight:700;color:#1f4640;}
+.ai-dash-panel-body{overflow-x:auto;}
+table.ai-dash-table{width:100%;border-collapse:collapse;}
+table.ai-dash-table th,table.ai-dash-table td{padding:9px 12px;border-bottom:1px solid #eef2f1;text-align:left;font-size:13px;color:#33413f;white-space:nowrap;font-variant-numeric:tabular-nums;}
+table.ai-dash-table th{background:#f8fbfa;color:#5b6b68;font-size:12px;font-weight:600;}
+table.ai-dash-table tr:last-child td{border-bottom:0;}
+.ai-dash-empty{padding:26px 16px;text-align:center;color:#98a5a3;font-size:13px;}
+.ai-dash-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;line-height:18px;white-space:nowrap;background:#eef3f2;color:#4c5c59;}
+.ai-dash-badge-ok{background:#e7f7ef;color:#0a7d32;}
+.ai-dash-badge-warn{background:#fff4df;color:#a86400;}
+.ai-dash-badge-danger{background:#fdecec;color:#b42318;}
+.ai-dash-muted{color:#98a5a3;}
+.ai-dash-notice{margin:0 0 14px;padding:10px 14px;border:1px solid #f1e3c2;border-left:4px solid #d99a1b;border-radius:6px;background:#fdf8ec;color:#7a5a17;font-size:13px;line-height:1.8;}
+.ai-dash-notice a{color:#1d4ed8;}
+.ai-dash-bar{display:inline-block;width:90px;height:6px;border-radius:3px;background:#eef3f2;vertical-align:middle;margin-right:6px;overflow:hidden;}
+.ai-dash-bar i{display:block;height:100%;background:#0f766e;border-radius:3px;}
+@media screen and (max-width:900px){.ai-dash-cards{grid-template-columns:repeat(2,minmax(0,1fr));}}
 </style>
 </head>
 <body>
@@ -1755,6 +1956,218 @@ table.ai-table td b{color:#33413f;}
 <div class="r_main">
   <div class="r_content">
     <div class="r_content_1">
+<nav class="ai-tabs">
+	<a href="?tab=dashboard" class="<?php echo $aiTab === 'dashboard' ? 'on' : ''; ?>">看板</a>
+	<a href="?tab=settings" class="<?php echo $aiTab === 'settings' ? 'on' : ''; ?>">设置</a>
+</nav>
+<?php if($aiTab === 'dashboard') { ?>
+<?php if(!$aiOpenOn || $__providerActive <= 0) { ?>
+<div class="ai-dash-notice">AI 功能当前未开启或没有可用接口，看板数据不会继续更新。<a href="?tab=settings">前往设置</a></div>
+<?php } ?>
+<?php if(!$aiDash['ready']) { ?>
+<div class="ai-dash-notice">AI 消耗统计表尚未初始化，首次调用 AI 接口后将自动开始统计 Token 消耗；下方业务数据统计不受影响。</div>
+<?php } ?>
+
+<div class="ai-dash-cards">
+	<div class="ai-dash-card">
+		<div class="ai-dash-label">AI 功能状态</div>
+		<div class="ai-dash-value"><?php echo $aiOpenOn ? '<span class="ai-dash-badge ai-dash-badge-ok">已开启</span>' : '<span class="ai-dash-badge ai-dash-badge-danger">已关闭</span>'; ?></div>
+		<div class="ai-dash-meta">可用接口 <?php echo intval($__providerActive); ?> / 共 <?php echo intval($__providerTotal); ?> 个</div>
+	</div>
+	<div class="ai-dash-card">
+		<div class="ai-dash-label">今日 AI 调用</div>
+		<div class="ai-dash-value"><?php echo ai_dash_num($__dashToday['calls']); ?> <small>次</small></div>
+		<div class="ai-dash-meta">成功 <?php echo intval($__dashToday['success']); ?> · 失败 <?php echo intval($__dashToday['fail']); ?> · 成功率 <?php echo ai_dash_rate($__dashToday['success'], $__dashToday['calls']); ?></div>
+	</div>
+	<div class="ai-dash-card">
+		<div class="ai-dash-label">今日 Token 消耗</div>
+		<div class="ai-dash-value"><?php echo ai_dash_num($__dashToday['total']); ?></div>
+		<div class="ai-dash-meta">输入 <?php echo ai_dash_num($__dashToday['prompt']); ?> · 输出 <?php echo ai_dash_num($__dashToday['completion']); ?> · 缓存命中 <?php echo ai_dash_num($__dashToday['cache']); ?></div>
+	</div>
+	<div class="ai-dash-card">
+		<div class="ai-dash-label">累计 Token 消耗</div>
+		<div class="ai-dash-value"><?php echo ai_dash_num($__dashAll['total']); ?></div>
+		<div class="ai-dash-meta">累计调用 <?php echo ai_dash_num($__dashAll['calls']); ?> 次 · 成功率 <?php echo ai_dash_rate($__dashAll['success'], $__dashAll['calls']); ?></div>
+	</div>
+</div>
+
+<div class="ai-dash-cards">
+	<div class="ai-dash-card">
+		<div class="ai-dash-label">今日前台调用</div>
+		<div class="ai-dash-value"><?php echo ai_dash_num($__usageDayShow); ?> <small>次</small></div>
+		<div class="ai-dash-meta">本分钟 <?php echo intval($__usageMinuteShow); ?> 次 · 每日限额 <?php echo intval($ai_limit_daily) > 0 ? intval($ai_limit_daily).' 次' : '不限'; ?> · 每分钟限额 <?php echo intval($ai_limit_minute) > 0 ? intval($ai_limit_minute).' 次' : '不限'; ?></div>
+	</div>
+	<div class="ai-dash-card">
+		<div class="ai-dash-label">近 7 日调用</div>
+		<div class="ai-dash-value"><?php echo ai_dash_num($__dashWeekCalls); ?> <small>次</small></div>
+		<div class="ai-dash-meta">成功 <?php echo ai_dash_num($__dashWeekOk); ?> 次 · 成功率 <?php echo ai_dash_rate($__dashWeekOk, $__dashWeekCalls); ?></div>
+	</div>
+	<div class="ai-dash-card">
+		<div class="ai-dash-label">今日平均耗时</div>
+		<div class="ai-dash-value"><?php echo $__dashAvgMs > 0 ? intval($__dashAvgMs).' <small>ms</small>' : '<span class="ai-dash-muted">—</span>'; ?></div>
+		<div class="ai-dash-meta">今日缓存命中率 <?php echo $__dashCacheRate; ?>%（命中 <?php echo ai_dash_num($__dashToday['cache']); ?> / 输入 <?php echo ai_dash_num($__dashToday['prompt']); ?>）</div>
+	</div>
+	<div class="ai-dash-card">
+		<div class="ai-dash-label">待处理业务</div>
+		<div class="ai-dash-value"><?php echo ai_dash_num($__ai_count + $censorPending + $creditsPending); ?> <small>条</small></div>
+		<div class="ai-dash-meta">视频 <?php echo intval($__ai_count); ?> · 合规待检测 <?php echo intval($censorPending); ?> · 待补全人员 <?php echo intval($creditsPending); ?></div>
+	</div>
+</div>
+
+<div class="ai-dash-panel">
+	<div class="ai-dash-panel-head"><h2>近 7 天消耗趋势</h2><span class="ai-dash-meta">按自然日统计</span></div>
+	<div class="ai-dash-panel-body">
+	<table class="ai-dash-table">
+		<thead><tr>
+			<th>日期</th><th>调用次数</th><th>成功 / 失败</th><th>成功率</th><th>输入 Token</th><th>输出 Token</th><th>总 Token</th><th>缓存命中</th><th>前台调用</th><th>平均耗时</th><th>审查记录</th><th>新增违规</th>
+		</tr></thead>
+		<tbody>
+		<?php foreach($aiDash['days'] as $__d) { ?>
+		<tr>
+			<td><?php echo htmlspecialchars($__d['date']); ?></td>
+			<td><?php echo intval($__d['calls']); ?></td>
+			<td><?php echo intval($__d['success']); ?> / <span class="<?php echo intval($__d['fail']) > 0 ? 'ai-count-red' : 'ai-dash-muted'; ?>"><?php echo intval($__d['fail']); ?></span></td>
+			<td><?php echo ai_dash_rate($__d['success'], $__d['calls']); ?></td>
+			<td><?php echo number_format(intval($__d['prompt'])); ?></td>
+			<td><?php echo number_format(intval($__d['completion'])); ?></td>
+			<td><b><?php echo number_format(intval($__d['total'])); ?></b></td>
+			<td><?php echo number_format(intval($__d['cache'])); ?></td>
+			<td><?php echo intval($__d['fe']); ?></td>
+			<td><?php echo $__d['calls'] > 0 ? intval(round($__d['duration'] / $__d['calls'])).' ms' : '<span class="ai-dash-muted">—</span>'; ?></td>
+			<td><?php echo intval($__d['censor']); ?></td>
+			<td><?php echo intval($__d['bad']) > 0 ? '<span class="ai-count-red">'.intval($__d['bad']).'</span>' : '0'; ?></td>
+		</tr>
+		<?php } ?>
+		</tbody>
+	</table>
+	</div>
+</div>
+
+<div class="ai-dash-panel">
+	<div class="ai-dash-panel-head"><h2>按场景消耗</h2><span class="ai-dash-meta">累计统计</span></div>
+	<div class="ai-dash-panel-body">
+	<?php if(empty($aiDash['scenes'])) { ?>
+	<div class="ai-dash-empty">暂无场景消耗数据</div>
+	<?php } else { ?>
+	<table class="ai-dash-table">
+		<thead><tr><th>场景</th><th>调用次数</th><th>成功 / 失败</th><th>成功率</th><th>输入 Token</th><th>输出 Token</th><th>总 Token</th><th>缓存命中</th><th>平均耗时</th></tr></thead>
+		<tbody>
+		<?php foreach($aiDash['scenes'] as $__s) { $__sName = isset($__sceneLabels[$__s['scene']]) ? $__sceneLabels[$__s['scene']] : ($__s['scene'] !== '' ? $__s['scene'] : '其他'); ?>
+		<tr>
+			<td><?php echo htmlspecialchars($__sName); ?></td>
+			<td><?php echo intval($__s['calls']); ?></td>
+			<td><?php echo intval($__s['success']); ?> / <span class="<?php echo intval($__s['fail']) > 0 ? 'ai-count-red' : 'ai-dash-muted'; ?>"><?php echo intval($__s['fail']); ?></span></td>
+			<td><?php echo ai_dash_rate($__s['success'], $__s['calls']); ?></td>
+			<td><?php echo number_format(intval($__s['prompt'])); ?></td>
+			<td><?php echo number_format(intval($__s['completion'])); ?></td>
+			<td><b><?php echo number_format(intval($__s['total'])); ?></b></td>
+			<td><?php echo number_format(intval($__s['cache'])); ?></td>
+			<td><?php echo $__s['calls'] > 0 ? intval(round($__s['duration'] / $__s['calls'])).' ms' : '<span class="ai-dash-muted">—</span>'; ?></td>
+		</tr>
+		<?php } ?>
+		</tbody>
+	</table>
+	<?php } ?>
+	</div>
+</div>
+
+<div class="ai-dash-panel">
+	<div class="ai-dash-panel-head"><h2>按模型消耗</h2><span class="ai-dash-meta">累计统计，最多显示 20 个模型</span></div>
+	<div class="ai-dash-panel-body">
+	<?php if(empty($aiDash['models'])) { ?>
+	<div class="ai-dash-empty">暂无模型消耗数据</div>
+	<?php } else { ?>
+	<table class="ai-dash-table">
+		<thead><tr><th>模型</th><th>调用次数</th><th>成功 / 失败</th><th>成功率</th><th>输入 Token</th><th>输出 Token</th><th>总 Token</th><th>缓存命中</th></tr></thead>
+		<tbody>
+		<?php foreach($aiDash['models'] as $__m) { ?>
+		<tr>
+			<td><?php echo $__m['model'] !== '' ? htmlspecialchars($__m['model']) : '<span class="ai-dash-muted">未知模型</span>'; ?></td>
+			<td><?php echo intval($__m['calls']); ?></td>
+			<td><?php echo intval($__m['success']); ?> / <span class="<?php echo intval($__m['fail']) > 0 ? 'ai-count-red' : 'ai-dash-muted'; ?>"><?php echo intval($__m['fail']); ?></span></td>
+			<td><?php echo ai_dash_rate($__m['success'], $__m['calls']); ?></td>
+			<td><?php echo number_format(intval($__m['prompt'])); ?></td>
+			<td><?php echo number_format(intval($__m['completion'])); ?></td>
+			<td><b><?php echo number_format(intval($__m['total'])); ?></b></td>
+			<td><?php echo number_format(intval($__m['cache'])); ?></td>
+		</tr>
+		<?php } ?>
+		</tbody>
+	</table>
+	<?php } ?>
+	</div>
+</div>
+
+<div class="ai-dash-panel">
+	<div class="ai-dash-panel-head"><h2>批量 AI 处理视频数据</h2><span class="ai-dash-meta">已处理指 v_ai=1 的影片</span></div>
+	<div class="ai-dash-panel-body">
+	<?php
+		$__aiDone = max(0, intval($__ai_total) - intval($__ai_count));
+		$__aiPct  = intval($__ai_total) > 0 ? round($__aiDone * 100 / intval($__ai_total), 1) : 0;
+	?>
+	<table class="ai-dash-table">
+		<thead><tr><th>数据范围</th><th>视频总数</th><th>已处理</th><th>待处理</th><th>完成率</th></tr></thead>
+		<tbody>
+		<tr>
+			<td>全部影片</td>
+			<td><?php echo intval($__ai_total); ?></td>
+			<td><?php echo intval($__aiDone); ?></td>
+			<td><?php echo intval($__ai_count) > 0 ? '<span class="ai-count">'.intval($__ai_count).'</span>' : '0'; ?></td>
+			<td><span class="ai-dash-bar"><i style="width:<?php echo $__aiPct; ?>%;"></i></span><?php echo $__aiPct; ?>%</td>
+		</tr>
+		</tbody>
+	</table>
+	</div>
+</div>
+
+<div class="ai-dash-panel">
+	<div class="ai-dash-panel-head"><h2>内容合规审查</h2><span class="ai-dash-meta">待检测 <?php echo intval($censorPending); ?> 条 · 违规 <?php echo intval($censorBad); ?> 条</span></div>
+	<div class="ai-dash-panel-body">
+	<table class="ai-dash-table">
+		<thead><tr><th>数据来源</th><th>已检测</th><th>总数</th><th>待检测</th><th>违规记录</th><th>检测进度</th></tr></thead>
+		<tbody>
+		<?php foreach($censorStats as $src=>$st) { $__cp = intval($st['total']) > 0 ? round(intval($st['done']) * 100 / intval($st['total']), 1) : 0; ?>
+		<tr>
+			<td><?php echo htmlspecialchars($st['label']); ?></td>
+			<td><?php echo intval($st['done']); ?></td>
+			<td><?php echo intval($st['total']); ?></td>
+			<td><?php echo intval($st['pending']) > 0 ? '<span class="ai-count">'.intval($st['pending']).'</span>' : '0'; ?></td>
+			<td><?php echo intval($st['bad']) > 0 ? '<span class="ai-count-red">'.intval($st['bad']).'</span>' : '0'; ?></td>
+			<td><span class="ai-dash-bar"><i style="width:<?php echo $__cp; ?>%;"></i></span><?php echo $__cp; ?>%</td>
+		</tr>
+		<?php } ?>
+		</tbody>
+	</table>
+	<div style="padding:10px 14px;border-top:1px solid #eef2f1;font-size:12px;color:#5b6b68;line-height:1.9;">
+		违规程度：<span class="ai-count-red">严重 <?php echo intval($aiDash['badLevel'][3]); ?></span> · 一般 <?php echo intval($aiDash['badLevel'][2]); ?> · 轻微 <?php echo intval($aiDash['badLevel'][1]); ?><?php if(intval($aiDash['badLevel'][0]) > 0) { ?> · 未分级 <?php echo intval($aiDash['badLevel'][0]); ?><?php } ?>
+		<?php if(!empty($aiDash['badCat'])) { ?>
+		<br>违规类别 TOP：
+		<?php foreach($aiDash['badCat'] as $__c) { ?><span class="ai-dash-badge ai-dash-badge-danger" style="margin-right:6px;"><?php echo htmlspecialchars($__c['name']); ?> <?php echo intval($__c['count']); ?></span><?php } ?>
+		<?php } ?>
+	</div>
+	</div>
+</div>
+
+<div class="ai-dash-panel">
+	<div class="ai-dash-panel-head"><h2>演职人员 AI 补全</h2><span class="ai-dash-meta">共 <?php echo intval($creditsTotal); ?> 人 · 待补头像 <?php echo intval($creditsPicPending); ?> 人</span></div>
+	<div class="ai-dash-panel-body">
+	<table class="ai-dash-table">
+		<thead><tr><th>类型</th><th>总数</th><th>已补全</th><th>待补全</th><th>补全率</th></tr></thead>
+		<tbody>
+		<?php foreach($creditsStats as $__tp=>$st) { $__rp = intval($st['total']) > 0 ? round(intval($st['filled']) * 100 / intval($st['total']), 1) : 0; ?>
+		<tr>
+			<td><?php echo htmlspecialchars($st['label']); ?></td>
+			<td><?php echo intval($st['total']); ?></td>
+			<td><?php echo intval($st['filled']); ?></td>
+			<td><?php echo intval($st['pending']) > 0 ? '<span class="ai-count">'.intval($st['pending']).'</span>' : '0'; ?></td>
+			<td><span class="ai-dash-bar"><i style="width:<?php echo $__rp; ?>%;"></i></span><?php echo $__rp; ?>%</td>
+		</tr>
+		<?php } ?>
+		</tbody>
+	</table>
+	</div>
+</div>
+<?php } else { ?>
 <form action="admin_ai.php?action=set" method="post" id="ai_form">
 <div class="ai-settings-section">
 	<div class="ai-settings-head">AI 接口列表</div>
@@ -3501,6 +3914,7 @@ function aiProviderRemove(btn)
     }
 })();
 </script>
+<?php } ?>
 
 </div>
   </div>

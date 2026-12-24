@@ -32,6 +32,114 @@ if(!defined('sea_INC'))
 require_once(dirname(__FILE__) . '/state_store.php');
 
 /**
+ * AI 消耗统计：场景名称映射（后台看板展示用）
+ *
+ * @return array
+ */
+function sea_ai_stat_scene_labels()
+{
+    return array(
+        'video'          => '影片资料',
+        'episode'        => '分集剧情',
+        'role'           => '角色表',
+        'role_intro'     => '角色简介',
+        'credits'        => '演职人员资料',
+        'censor'         => '内容合规审查',
+        'recommend'      => '影片推荐',
+        'suggest'        => '推荐片名建议',
+        'hot'            => '热门影片',
+        'search_correct' => '搜索纠错',
+        'help'           => '后台 AI 助手',
+        'reslib'         => '资源库分类映射',
+    );
+}
+
+/**
+ * AI 消耗统计表建表语句（表缺失时自动创建，失败静默忽略）
+ *
+ * @param string $table 已转义的表名（含反引号）
+ * @return string
+ */
+function sea_ai_stat_table_sql($table)
+{
+    return "CREATE TABLE IF NOT EXISTS {$table} ("
+        ."`stat_date` date NOT NULL,"
+        ."`scene` varchar(30) NOT NULL DEFAULT '',"
+        ."`model` varchar(64) NOT NULL DEFAULT '',"
+        ."`calls` int unsigned NOT NULL DEFAULT 0,"
+        ."`success` int unsigned NOT NULL DEFAULT 0,"
+        ."`fail` int unsigned NOT NULL DEFAULT 0,"
+        ."`prompt_tokens` bigint unsigned NOT NULL DEFAULT 0,"
+        ."`completion_tokens` bigint unsigned NOT NULL DEFAULT 0,"
+        ."`total_tokens` bigint unsigned NOT NULL DEFAULT 0,"
+        ."`cache_tokens` bigint unsigned NOT NULL DEFAULT 0,"
+        ."`duration_ms` bigint unsigned NOT NULL DEFAULT 0,"
+        ."`updated_at` int unsigned NOT NULL DEFAULT 0,"
+        ."PRIMARY KEY (`stat_date`,`scene`,`model`),"
+        ."KEY `idx_model` (`model`)"
+        .") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+}
+
+/**
+ * 记录一次 AI 接口调用消耗（按天 + 场景 + 模型聚合）
+ *
+ * @param string $scene      场景标识
+ * @param string $model      模型名称
+ * @param bool   $ok         是否成功
+ * @param array  $usage      API 返回的 usage（prompt_tokens / completion_tokens / total_tokens 等）
+ * @param int    $durationMs 耗时（毫秒）
+ * @return void
+ */
+function sea_ai_stat_record($scene, $model, $ok, $usage = array(), $durationMs = 0)
+{
+    if(!function_exists('sea_state_db_run') || !function_exists('sea_state_table')) return;
+
+    $scene = preg_replace('/[^a-z0-9_]/', '', strtolower((string)$scene));
+    if($scene === '') $scene = 'other';
+
+    $model = trim((string)$model);
+    if(function_exists('mb_substr')) $model = mb_substr($model, 0, 64, 'UTF-8');
+    else $model = substr($model, 0, 64);
+
+    $usage = is_array($usage) ? $usage : array();
+    $prompt     = isset($usage['prompt_tokens']) ? max(0, intval($usage['prompt_tokens'])) : 0;
+    $completion = isset($usage['completion_tokens']) ? max(0, intval($usage['completion_tokens'])) : 0;
+    $total      = isset($usage['total_tokens']) ? max(0, intval($usage['total_tokens'])) : ($prompt + $completion);
+    $cache      = 0;
+    if(isset($usage['prompt_cache_hit_tokens'])) $cache = max(0, intval($usage['prompt_cache_hit_tokens']));
+    elseif(isset($usage['prompt_tokens_details']['cached_tokens'])) $cache = max(0, intval($usage['prompt_tokens_details']['cached_tokens']));
+
+    $table = sea_state_table('ai_stat');
+    $sql = "INSERT INTO {$table}"
+        ." (`stat_date`,`scene`,`model`,`calls`,`success`,`fail`,`prompt_tokens`,`completion_tokens`,`total_tokens`,`cache_tokens`,`duration_ms`,`updated_at`)"
+        ." VALUES (?,?,?,1,?,?,?,?,?,?,?,?)"
+        ." ON DUPLICATE KEY UPDATE"
+        ." `calls`=`calls`+1,"
+        ." `success`=`success`+VALUES(`success`),"
+        ." `fail`=`fail`+VALUES(`fail`),"
+        ." `prompt_tokens`=`prompt_tokens`+VALUES(`prompt_tokens`),"
+        ." `completion_tokens`=`completion_tokens`+VALUES(`completion_tokens`),"
+        ." `total_tokens`=`total_tokens`+VALUES(`total_tokens`),"
+        ." `cache_tokens`=`cache_tokens`+VALUES(`cache_tokens`),"
+        ." `duration_ms`=`duration_ms`+VALUES(`duration_ms`),"
+        ." `updated_at`=VALUES(`updated_at`)";
+    $params = array(
+        date('Y-m-d'), $scene, $model,
+        $ok ? 1 : 0, $ok ? 0 : 1,
+        $prompt, $completion, $total, $cache,
+        max(0, intval($durationMs)), time()
+    );
+    $res = sea_state_db_run($sql, 'sssiiiiiiii', $params);
+    if($res === null)
+    {
+        // 表不存在时自动创建后重试一次（如未执行数据库升级）
+        $db = sea_state_db();
+        if($db) @mysqli_query($db, sea_ai_stat_table_sql($table));
+        sea_state_db_run($sql, 'sssiiiiiiii', $params);
+    }
+}
+
+/**
  * 加载 AI 配置（自动新旧变量名兼容 + 文件兜底）
  *
  * @return array
@@ -522,7 +630,7 @@ function deepseek_curl_resolve_option($host, $port)
     return $resolve;
 }
 
-function deepseek_chat($messages, $temperature = 0.7, $expectJson = false, $timeoutSeconds = 60, $maxTokensOverride = 0)
+function deepseek_chat($messages, $temperature = 0.7, $expectJson = false, $timeoutSeconds = 60, $maxTokensOverride = 0, $scene = '')
 {
     $cfg = deepseek_load_config();
 
@@ -571,7 +679,7 @@ function deepseek_chat($messages, $temperature = 0.7, $expectJson = false, $time
             $effTemp = max(0, min(2, floatval($oneTemp)));
         }
 
-        $result = deepseek_chat_provider($one, $messages, $effTemp, $maxTokens, (bool)$expectJson, $timeoutSeconds, $maxAttempts);
+        $result = deepseek_chat_provider($one, $messages, $effTemp, $maxTokens, (bool)$expectJson, $timeoutSeconds, $maxAttempts, $scene);
         if(!empty($result['ok'])) return $result;
         $lastError = $result['error'];
     }
@@ -585,8 +693,9 @@ function deepseek_chat($messages, $temperature = 0.7, $expectJson = false, $time
  * @param array $one 接口配置：url / key / model / name
  * @return array ['ok'=>true,'content'=>string] 或 ['ok'=>false,'error'=>string]
  */
-function deepseek_chat_provider($one, $messages, $temperature, $maxTokens, $jsonFormat, $timeoutSeconds, $maxAttempts)
+function deepseek_chat_provider($one, $messages, $temperature, $maxTokens, $jsonFormat, $timeoutSeconds, $maxAttempts, $scene = '')
 {
+    $startedAt = microtime(true);
     // 拼接口地址：兼容用户是否漏了 /chat/completions
     $apiUrl = rtrim($one['url'], '/');
     if(stripos($apiUrl, '/chat/completions') === false)
@@ -648,6 +757,8 @@ function deepseek_chat_provider($one, $messages, $temperature, $maxTokens, $json
                 }
                 else
                 {
+                    $usage = isset($resp['usage']) && is_array($resp['usage']) ? $resp['usage'] : array();
+                    sea_ai_stat_record($scene, isset($one['model']) ? $one['model'] : '', true, $usage, round((microtime(true) - $startedAt) * 1000));
                     return array('ok'=>true, 'content'=>$content);
                 }
             }
@@ -675,6 +786,7 @@ function deepseek_chat_provider($one, $messages, $temperature, $maxTokens, $json
         usleep((int)($delay * 1000000));
     }
 
+    sea_ai_stat_record($scene, isset($one['model']) ? $one['model'] : '', false, array(), round((microtime(true) - $startedAt) * 1000));
     return array('ok'=>false, 'error'=>$lastError, 'retryable'=>true);
 }
 
@@ -761,9 +873,9 @@ function deepseek_chat_post($apiUrl, $payload, $apiKey, $timeoutSeconds)
  *
  * @return array ['ok'=>true,'data'=>array,'content'=>string] 或 ['ok'=>false,'error'=>string]
  */
-function deepseek_chat_json($messages, $temperature = 0.2, $timeoutSeconds = 120, $maxTokensOverride = 0)
+function deepseek_chat_json($messages, $temperature = 0.2, $timeoutSeconds = 120, $maxTokensOverride = 0, $scene = '')
 {
-    $result = deepseek_chat($messages, $temperature, true, $timeoutSeconds, $maxTokensOverride);
+    $result = deepseek_chat($messages, $temperature, true, $timeoutSeconds, $maxTokensOverride, $scene);
     if(!$result['ok']) return array('ok'=>false, 'error'=>$result['error']);
 
     $raw = trim($result['content']);
@@ -776,7 +888,7 @@ function deepseek_chat_json($messages, $temperature = 0.2, $timeoutSeconds = 120
         array('role'=>'system', 'content'=>'你是严格的 JSON 格式化助手。只输出一个合法 JSON 对象，不要解释、不要 Markdown、不要代码块标记。'),
         array('role'=>'user',   'content'=>"请把下面内容整理为严格合法的 JSON，保持原有字段和数据不变：\n".mb_substr($raw, 0, 6000, 'UTF-8')),
     );
-    $fix = deepseek_chat($repair, 0, true, $timeoutSeconds, $maxTokensOverride);
+    $fix = deepseek_chat($repair, 0, true, $timeoutSeconds, $maxTokensOverride, $scene);
     if($fix['ok'])
     {
         $fixRaw = trim($fix['content']);
@@ -834,7 +946,7 @@ SYS;
         array('role' => 'user',   'content' => $userContent),
     );
 
-    $result = deepseek_chat($messages, 0.3, false, 120, 3000);
+    $result = deepseek_chat($messages, 0.3, false, 120, 3000, 'help');
     if(!$result['ok']) return $result;
 
     return array('ok'=>true, 'answer'=>trim($result['content']));
@@ -881,7 +993,7 @@ SYS;
         array('role' => 'user',   'content' => "纠正这个影视搜索关键词：{$keyword}"),
     );
 
-    $result = deepseek_chat($messages, 0.0, false, 5, 500);
+    $result = deepseek_chat($messages, 0.0, false, 5, 500, 'search_correct');
     if(!$result['ok'])
     {
         if(!empty($result['limited']))
@@ -1422,7 +1534,7 @@ SYS;
         array('role' => 'user',   'content' => $userContent),
     );
 
-    $result = deepseek_chat_json($messages, 0.2, 180, 6000);  // 提高上限，避免字段被截断
+    $result = deepseek_chat_json($messages, 0.2, 180, 6000, 'video');  // 提高上限，避免字段被截断
     if(!$result['ok']) return $result;
 
     $data = $result['data'];
@@ -1762,7 +1874,7 @@ SYS;
     );
 
     // 每页 15 集 × 最多 500 字，8000 tokens 足够且不易截断
-    $result = deepseek_chat_json($messages, 0.2, 240, 8000);
+    $result = deepseek_chat_json($messages, 0.2, 240, 8000, 'episode');
     if(!$result['ok']) return $result;
 
     $data = $result['data'];
@@ -1828,7 +1940,7 @@ SYS;
         array('role' => 'user',   'content' => "请整理以下影片的主要角色：《{$videoName}》"),
     );
 
-    $result = deepseek_chat_json($messages, 0.2, 240, 8000);
+    $result = deepseek_chat_json($messages, 0.2, 240, 8000, 'role');
     if(!$result['ok']) return $result;
 
     $data = $result['data'];
@@ -1982,7 +2094,7 @@ SYS;
         'content' => "访客需求：{$question}\n{$hotText}\n候选片单（id|片名|年份|地区|类型|豆瓣|备注|导演演员）：\n".implode("\n", $lines)."\n\n请根据以上候选片单，严格按 JSON 格式输出。",
     );
 
-    $result = deepseek_chat($messages, 0.85, true, 120, 4000);
+    $result = deepseek_chat($messages, 0.85, true, 120, 4000, 'recommend');
     if(!$result['ok']) return $result;
 
     $raw = trim($result['content']);
@@ -2050,7 +2162,7 @@ function deepseek_suggest_titles($question, $siteName = '', $count = 10)
         ),
     );
 
-    $result = deepseek_chat($messages, 0.5, true, 120, 4000);
+    $result = deepseek_chat($messages, 0.5, true, 120, 4000, 'suggest');
     if(!$result['ok']) return $result;
 
     $jsonStr = deepseek_extract_json(trim($result['content']));
@@ -2104,7 +2216,7 @@ function deepseek_hot_movies($siteName = '', $count = 12)
         ),
     );
 
-    $result = deepseek_chat($messages, 0.6, true, 120, 4000);
+    $result = deepseek_chat($messages, 0.6, true, 120, 4000, 'hot');
     if(!$result['ok']) return $result;
 
     $jsonStr = deepseek_extract_json(trim($result['content']));
@@ -2179,7 +2291,7 @@ SYS;
         array('role'=>'user',   'content'=>"内容类型：{$typeLabel}\n待审核内容：\n{$text}"),
     );
 
-    $result = deepseek_chat($messages, 0.1, true, 60, 2500);
+    $result = deepseek_chat($messages, 0.1, true, 60, 2500, 'censor');
     if(!$result['ok']) return $result;
 
     $jsonStr = deepseek_extract_json(trim($result['content']));
@@ -2274,7 +2386,7 @@ SYS;
         array('role'=>'user',   'content'=>"待审核内容（共 ".count($valid)." 条）：\n".implode("\n", $lines)),
     );
 
-    $result = deepseek_chat($messages, 0.1, true, 60, 2500);
+    $result = deepseek_chat($messages, 0.1, true, 60, 2500, 'censor');
     if(!$result['ok']) return array('ok'=>false, 'error'=>$result['error'], 'results'=>$results);
 
     $jsonStr = deepseek_extract_json(trim($result['content']));
@@ -2364,7 +2476,7 @@ SYS;
         array('role'=>'user',   'content'=>"类型：{$typeLabel}\n待补全名单（共 ".count($valid)." 人）：\n".implode("\n", $lines)),
     );
 
-    $result = deepseek_chat($messages, 0.3, true, 120, 4000);
+    $result = deepseek_chat($messages, 0.3, true, 120, 4000, 'credits');
     if(!$result['ok']) return array('ok'=>false, 'error'=>$result['error'], 'results'=>array());
 
     $jsonStr = deepseek_extract_json(trim($result['content']));
@@ -3068,7 +3180,7 @@ SYS;
         array('role' => 'user',   'content' => $userContent),
     );
 
-    $result = deepseek_chat_json($messages, 0.3, 120, 8000);
+    $result = deepseek_chat_json($messages, 0.3, 120, 8000, 'role_intro');
     if(!$result['ok']) return array('ok'=>false, 'error'=>$result['error']);
 
     $data = $result['data'];

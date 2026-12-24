@@ -1245,6 +1245,24 @@ CREATE TABLE `sea_ai_usage` (
   KEY `idx_updated` (`updated_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `sea_ai_stat`;
+CREATE TABLE `sea_ai_stat` (
+  `stat_date` date NOT NULL,
+  `scene` varchar(30) NOT NULL DEFAULT '',
+  `model` varchar(64) NOT NULL DEFAULT '',
+  `calls` int unsigned NOT NULL DEFAULT 0,
+  `success` int unsigned NOT NULL DEFAULT 0,
+  `fail` int unsigned NOT NULL DEFAULT 0,
+  `prompt_tokens` bigint unsigned NOT NULL DEFAULT 0,
+  `completion_tokens` bigint unsigned NOT NULL DEFAULT 0,
+  `total_tokens` bigint unsigned NOT NULL DEFAULT 0,
+  `cache_tokens` bigint unsigned NOT NULL DEFAULT 0,
+  `duration_ms` bigint unsigned NOT NULL DEFAULT 0,
+  `updated_at` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`stat_date`,`scene`,`model`),
+  KEY `idx_model` (`model`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `sea_ai_rotate`;
 CREATE TABLE `sea_ai_rotate` (
   `scope` varchar(30) NOT NULL DEFAULT 'default',

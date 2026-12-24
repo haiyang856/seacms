@@ -576,7 +576,7 @@ elseif($action=="aibind")
 	$aiResp = deepseek_chat(array(
 		array('role'=>'system','content'=>$sysPrompt),
 		array('role'=>'user','content'=>$userPrompt),
-	),0.1,true,120,3000);
+	),0.1,true,120,3000,'reslib');
 	if(!$aiResp['ok'])
 	{
 		echo json_encode(array('ok'=>false,'error'=>'AI 调用失败：'.$aiResp['error']), JSON_UNESCAPED_UNICODE);
