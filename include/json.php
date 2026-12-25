@@ -3423,6 +3423,9 @@ switch($ac) {
         $order = $created['order'];
         $pay = netpay_start_payment($order);
         if (empty($pay['ok'])) {
+            if (empty($pay['keep_order'])) {
+                netpay_close_order($order['orderno'], '发起支付失败');
+            }
             json_output(null, 400, isset($pay['error']) ? $pay['error'] : '发起支付失败');
         }
         json_output([

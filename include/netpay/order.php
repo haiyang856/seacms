@@ -317,11 +317,11 @@ function netpay_credit_order($orderno, $tradeNo = '', $paidAmount = null, $payCh
     if (intval($order['status']) !== 0) {
         return array('ok' => false, 'already' => false, 'message' => '订单状态异常', 'order' => $order);
     }
-    // 金额校验：第三方回调金额不得小于订单金额
+    // 金额校验：按分精确比较，第三方回调金额不得小于订单金额
     if ($paidAmount !== null) {
-        $paid = round(floatval($paidAmount), 2);
-        $expect = round(floatval($order['amount']), 2);
-        if ($paid + 0.02 < $expect) {
+        $paidCent = (int)round(floatval($paidAmount) * 100);
+        $expectCent = (int)round(floatval($order['amount']) * 100);
+        if ($paidCent < $expectCent) {
             return array('ok' => false, 'already' => false, 'message' => '支付金额不匹配', 'order' => $order);
         }
     }

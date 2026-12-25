@@ -112,6 +112,9 @@ while ($item = $dsql->GetArray('member_recharge')) {
         'status'      => member_e(netpay_status_name($status)),
         'statusclass' => in_array($status, array(0, 1, 4), true) ? 'pstatus-' . $status : 'pstatus-unknown',
         'orderno'     => member_e($item['orderno']),
+        'paylink'     => ($status === 0 && $rtype === 2)
+            ? '<a href="index.php?action=netpay&do=pay&orderno=' . member_e(rawurlencode($item['orderno'])) . '" style="margin-left:6px;color:#2563eb;white-space:nowrap;">继续支付</a>'
+            : '',
         'remark'      => member_e($item['remark']),
     );
 }

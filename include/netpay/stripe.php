@@ -127,7 +127,7 @@ function netpay_stripe_session_result($session)
         return array('ok' => false, 'error' => 'Stripe 收款币种不匹配');
     }
     $paidMinor = isset($session['amount_total']) ? intval($session['amount_total']) : 0;
-    if (abs($paidMinor / 100 - $charge['value']) > 0.01) {
+    if ($paidMinor < (int)round($charge['value'] * 100)) {
         return array('ok' => false, 'error' => 'Stripe 支付金额不匹配');
     }
     if (!empty($session['payment_intent'])) {

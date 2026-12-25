@@ -158,6 +158,11 @@ function netpay_mpay_create($order)
         );
     }
     if (intval($resp['code']) < 200 || intval($resp['code']) >= 300) {
+        $errData = json_decode(isset($resp['body']) ? (string)$resp['body'] : '', true);
+        if (is_array($errData) && isset($errData['code']) && intval($errData['code']) === 0) {
+            $msg = isset($errData['msg']) ? trim((string)$errData['msg']) : '';
+            return array('ok' => false, 'error' => 'MPAY 下单失败：' . mb_substr($msg !== '' ? $msg : '请求被拒绝', 0, 80, 'UTF-8'));
+        }
         return array(
             'ok'         => false,
             'keep_order' => true,
@@ -311,7 +316,7 @@ function netpay_mpay_handle_return($query)
     }
     $money = isset($data['money']) ? round(floatval($data['money']), 2) : 0;
     $expect = round(floatval($order['amount']), 2);
-    if ($money + 0.02 < $expect) {
+    if ((int)round($money * 100) < (int)round($expect * 100)) {
         return array('ok' => false, 'error' => 'MPAY 支付金额不匹配');
     }
     $tradeNo = '';

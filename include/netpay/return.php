@@ -1,7 +1,7 @@
 <?php
 /**
  * 在线充值支付完成同步跳转
- * Stripe / PayPal 在此完成同步验单与入账，其余渠道直接跳回充值记录
+ * MPAY / Stripe / PayPal 在此完成同步验单与入账，其余渠道直接跳回充值记录
  */
 @ini_set('display_errors', '0');
 error_reporting(E_ALL & ~E_WARNING & ~E_NOTICE & ~E_DEPRECATED);

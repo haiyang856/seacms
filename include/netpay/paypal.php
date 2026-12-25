@@ -228,7 +228,7 @@ function netpay_paypal_validate_capture($result)
     if (!empty($result['paid_currency']) && $result['paid_currency'] !== $charge['currency']) {
         return array('ok' => false, 'error' => 'PayPal 收款币种不匹配');
     }
-    if (abs(floatval($result['paid_value']) - $charge['value']) > 0.01) {
+    if ((int)round(floatval($result['paid_value']) * 100) < (int)round($charge['value'] * 100)) {
         return array('ok' => false, 'error' => 'PayPal 支付金额不匹配');
     }
     return array(

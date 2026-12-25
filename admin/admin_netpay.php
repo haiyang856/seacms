@@ -460,6 +460,13 @@ $baseUrl = netpay_base_url();
                 </div>
             </div>
             <div class="np-field">
+                <label>订单超时时间</label>
+                <div class="np-control">
+                    <div class="np-inline"><?php echo netpay_admin_input('mpay_order_expire', $config['mpay_order_expire'], 'text', 'class="np-input np-small"'); ?> 秒</div>
+                    <div class="np-note">MPAY 下单接口不支持传入超时时间，请在 MPAY 后台将订单超时设置为不大于该值；本站仅在该时长内允许继续支付，超时后不再补发起支付。</div>
+                </div>
+            </div>
+            <div class="np-field">
                 <label>支付方式</label>
                 <div class="np-control">
                     <div class="np-checks">

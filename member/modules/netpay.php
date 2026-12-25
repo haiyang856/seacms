@@ -94,7 +94,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $netpay_do === 'pay') {
         ShowMsg('订单已关闭，请重新下单', 'index.php?action=netpay');
         exit;
     }
-    if (intval($order['addtime']) + max(60, intval(netpay_cfg('pay_order_expire', 900))) < time()) {
+    $expireKey = $order['channel'] === 'mpay' ? 'mpay_order_expire' : 'pay_order_expire';
+    if (intval($order['addtime']) + max(60, intval(netpay_cfg($expireKey, 900))) < time()) {
         netpay_close_order($order['orderno'], '订单超时');
         ShowMsg('订单已超时，请重新下单', 'index.php?action=netpay');
         exit;

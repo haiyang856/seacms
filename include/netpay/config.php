@@ -49,6 +49,7 @@ function netpay_default_config()
         'mpay_unionpay'       => 'off',
         'mpay_bank'           => 'off',
         'mpay_usdt'           => 'off',
+        'mpay_order_expire'   => '900',
         // USDT 收款（BEpusdt）
         'usdt_enable'         => 'off',
         'usdt_gateway'        => '',
@@ -200,6 +201,9 @@ function netpay_validate_config($input)
     }
     if (strlen($config['mpay_key']) > 256) {
         $errors[] = 'MPAY 商户密钥长度超出限制';
+    }
+    if (!is_numeric($config['mpay_order_expire']) || intval($config['mpay_order_expire']) < 60 || intval($config['mpay_order_expire']) > 86400) {
+        $errors[] = 'MPAY 订单超时时间需为 60～86400 秒之间的整数';
     }
     if ($config['usdt_trade_type'] !== '' && !preg_match('/^[0-9a-zA-Z_.\-]{1,32}$/', $config['usdt_trade_type'])) {
         $errors[] = 'USDT 交易类型格式不正确';
