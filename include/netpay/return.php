@@ -15,6 +15,22 @@ $target = $memberBase . '?action=buy3&paydone=1';
 
 if (isset($_GET['canceled'])) {
     $target = $memberBase . '?action=netpay';
+} elseif ($channel === 'mpay') {
+    require_once(dirname(__FILE__) . '/mpay.php');
+    $result = netpay_mpay_handle_return($_GET);
+    if (!empty($result['ok'])) {
+        $credit = netpay_credit_order(
+            $result['orderno'],
+            isset($result['trade_no']) ? $result['trade_no'] : '',
+            isset($result['amount']) ? $result['amount'] : null,
+            'mpay'
+        );
+        if (empty($credit['ok'])) {
+            $target = $memberBase . '?action=netpay';
+        }
+    } else {
+        $target = $memberBase . '?action=netpay';
+    }
 } elseif ($channel === 'stripe' || $channel === 'paypal') {
     require_once(dirname(__FILE__) . '/' . $channel . '.php');
     if ($channel === 'stripe') {

@@ -1,7 +1,7 @@
 <?php
 /**
  * 在线充值支付回调统一入口
- * 访问方式：/include/netpay/notify.php?channel=alipay|alipay_face|wechat|mazfu|usdt|stripe|paypal
+ * 访问方式：/include/netpay/notify.php?channel=alipay|alipay_face|wechat|mazfu|mpay|usdt|stripe|paypal
  */
 @ini_set('display_errors', '0');
 error_reporting(E_ALL & ~E_WARNING & ~E_NOTICE & ~E_DEPRECATED);
@@ -10,7 +10,7 @@ require_once(dirname(dirname(__FILE__)) . '/common.php');
 require_once(dirname(__FILE__) . '/order.php');
 
 $channel = isset($_GET['channel']) ? strtolower(trim((string)$_GET['channel'])) : '';
-if (!in_array($channel, array('alipay', 'alipay_face', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal'), true)) {
+if (!in_array($channel, array('alipay', 'alipay_face', 'wechat', 'mazfu', 'mpay', 'usdt', 'stripe', 'paypal'), true)) {
     http_response_code(400);
     echo 'invalid channel';
     exit;
@@ -59,6 +59,15 @@ if ($channel === 'mazfu') {
     unset($input['channel']);
     $result = netpay_mazfu_verify_notify($input);
     echo netpay_notify_handle($result, 'mazfu') ? 'success' : 'fail';
+    exit;
+}
+
+if ($channel === 'mpay') {
+    header('Content-Type: text/plain; charset=utf-8');
+    require_once(dirname(__FILE__) . '/mpay.php');
+    // MPAY 通知地址中已有的查询参数（包含本站 channel）会一并参与签名，保留原始 GET 参数验签
+    $result = netpay_mpay_verify_notify($_GET);
+    echo netpay_notify_handle($result, 'mpay') ? 'success' : 'fail';
     exit;
 }
 

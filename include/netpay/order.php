@@ -38,7 +38,7 @@ function netpay_create_order($uid, $uname, $amount, $currency, $channel, $extra 
     if (!in_array($currency, array('CNY', 'USDT'), true)) {
         return array('ok' => false, 'error' => '不支持的币种');
     }
-    if (!in_array($channel, array('alipay', 'alipay_face', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal'), true)) {
+    if (!in_array($channel, array('alipay', 'alipay_face', 'wechat', 'mazfu', 'mpay', 'usdt', 'stripe', 'paypal'), true)) {
         return array('ok' => false, 'error' => '不支持的支付方式');
     }
     // 金额小数位校验：最多两位，避免静默四舍五入造成展示与记账不一致
@@ -69,9 +69,15 @@ function netpay_create_order($uid, $uname, $amount, $currency, $channel, $extra 
     if ($channel === 'mazfu' && !isset(netpay_mazfu_type_map()[$sub])) {
         return array('ok' => false, 'error' => '请选择码支付的支付方式');
     }
+    if ($channel === 'mpay' && !isset(netpay_mpay_type_map()[$sub])) {
+        return array('ok' => false, 'error' => '请选择 MPAY 的支付方式');
+    }
     $ext = array();
     if ($channel === 'mazfu') {
         $ext['mazfu_type'] = $sub;
+    }
+    if ($channel === 'mpay') {
+        $ext['mpay_type'] = $sub;
     }
     if ($channel === 'usdt') {
         $ext['usdt_trade_type'] = netpay_cfg('usdt_trade_type');
@@ -274,6 +280,10 @@ function netpay_start_payment($order)
     if ($channel === 'mazfu') {
         require_once(dirname(__FILE__) . '/mazfu.php');
         return netpay_mazfu_create($order);
+    }
+    if ($channel === 'mpay') {
+        require_once(dirname(__FILE__) . '/mpay.php');
+        return netpay_mpay_create($order);
     }
     if ($channel === 'usdt') {
         require_once(dirname(__FILE__) . '/usdt.php');

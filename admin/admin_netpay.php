@@ -16,6 +16,10 @@ if ($action === 'save') {
         $key = 'mazfu_' . $type;
         $input[$key] = isset($_POST[$key]) ? 'on' : 'off';
     }
+    foreach (array_keys(netpay_mpay_type_map()) as $type) {
+        $key = 'mpay_' . $type;
+        $input[$key] = isset($_POST[$key]) ? 'on' : 'off';
+    }
     $result = netpay_validate_config($input);
     $config = $result['config'];
     if (!$result['ok']) {
@@ -66,7 +70,7 @@ function netpay_admin_copy($value)
 
 $configFile = netpay_config_file();
 $configWritable = (is_file($configFile) && is_writable($configFile)) || (!is_file($configFile) && is_writable(dirname($configFile)));
-$channelKeys = array('alipay', 'alipay_face', 'wechat', 'mazfu', 'usdt', 'stripe', 'paypal');
+$channelKeys = array('alipay', 'alipay_face', 'wechat', 'mazfu', 'mpay', 'usdt', 'stripe', 'paypal');
 $enabledCount = 0;
 foreach ($channelKeys as $channelKey) {
     if (isset($config[$channelKey . '_enable']) && $config[$channelKey . '_enable'] === 'on') {
@@ -109,6 +113,7 @@ $baseUrl = netpay_base_url();
 .np-ico-alipay{background:linear-gradient(135deg,#1677ff,#3b9cff);}
 .np-ico-wechat{background:linear-gradient(135deg,#07c160,#3ddc84);}
 .np-ico-mazfu{background:linear-gradient(135deg,#7c3aed,#a78bfa);}
+.np-ico-mpay{background:linear-gradient(135deg,#0d9488,#2dd4bf);}
 .np-ico-usdt{background:linear-gradient(135deg,#26a17b,#4fd1a5);}
 .np-ico-stripe{background:linear-gradient(135deg,#635bff,#8b85ff);}
 .np-ico-paypal{background:linear-gradient(135deg,#003087,#009cde);}
@@ -197,6 +202,7 @@ $baseUrl = netpay_base_url();
         <a href="#np-alipay">支付宝</a>
         <a href="#np-wechat">微信支付</a>
         <a href="#np-mazfu">码支付</a>
+        <a href="#np-mpay">Mpay自建免签</a>
         <a href="#np-usdt">USDT</a>
         <a href="#np-stripe">Stripe</a>
         <a href="#np-paypal">PayPal</a>
@@ -413,6 +419,70 @@ $baseUrl = netpay_base_url();
             <div class="np-field">
                 <label>异步通知地址</label>
                 <div class="np-control"><?php echo netpay_admin_copy(netpay_notify_url('mazfu')); ?></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="np-card" id="np-mpay">
+        <div class="np-card-head">
+            <div class="np-card-title">
+                <span class="np-ico np-ico-mpay">M</span>
+                <div><h2>Mpay 自建免签</h2><p>开源自建免签约聚合支付平台，按易支付 V1 协议对接</p></div>
+            </div>
+            <?php echo netpay_admin_switch('mpay_enable', $config['mpay_enable']); ?>
+        </div>
+        <div class="np-card-body">
+            <div class="np-field">
+                <label>接入说明</label>
+                <div class="np-control">
+                    <div class="np-note" style="margin-top:8px;">Mpay（MPAY）是一套可自行部署的免签约聚合支付系统：需先在自己服务器搭建 MPAY 服务端，在 MPAY 后台新建应用并启用收款通道，取得应用 PID 与 KEY 后填写到下方；本站通过服务端 API 下单跳转 MPAY 收银台，并由 MPAY 异步通知完成入账。<br />项目地址：<a href="https://github.com/techhaha/mpay" target="_blank" rel="noopener" style="color:#1677ff;">https://github.com/techhaha/mpay</a></div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>商户 ID（PID）</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_input('mpay_pid', $config['mpay_pid'], 'text', 'maxlength="32"'); ?>
+                    <div class="np-note">在 MPAY 应用卡片中复制 PID（1～32 位数字）。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>商户密钥（KEY）</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_secret('mpay_key', $config['mpay_key'], 'MPAY 应用 KEY'); ?>
+                    <div class="np-note">仅保存在服务器配置文件中，用于下单签名与通知验签，请勿泄露。重置 KEY 后旧待支付订单的通知会验签失败，建议在无待支付订单时再轮换。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>网关地址</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_input('mpay_gateway', $config['mpay_gateway'], 'text', 'placeholder="https://pay.example.com" maxlength="200"'); ?>
+                    <div class="np-note">填写 MPAY 站点根地址（如 <code>https://pay.example.com</code>），系统自动拼接 <code>/mapi.php</code> 与 <code>/api.php</code>；也可直接填写完整下单地址（<code>/submit.php</code> 或 <code>/mapi.php</code>）。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>支付方式</label>
+                <div class="np-control">
+                    <div class="np-checks">
+                        <?php foreach (netpay_mpay_type_map() as $type => $meta) {
+                            $key = 'mpay_' . $type;
+                            echo '<label><input type="checkbox" name="' . netpay_html($key) . '" value="on" '
+                                . (isset($config[$key]) && $config[$key] === 'on' ? 'checked' : '') . ' /> '
+                                . netpay_html($meta['name']) . '</label>';
+                        } ?>
+                    </div>
+                    <div class="np-note">仅勾选 MPAY 后台已启用且有可用收款通道的方式；<code>usdt</code> 按人民币原价下单与通知。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>异步通知地址</label>
+                <div class="np-control">
+                    <?php echo netpay_admin_copy(netpay_notify_url('mpay')); ?>
+                    <div class="np-note">MPAY 应用若填写了允许域名/IP 名单，需包含该地址与下方返回地址的主机。</div>
+                </div>
+            </div>
+            <div class="np-field">
+                <label>同步返回地址</label>
+                <div class="np-control"><?php echo netpay_admin_copy(netpay_return_url('mpay')); ?></div>
             </div>
         </div>
     </section>

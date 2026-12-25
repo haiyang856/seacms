@@ -39,6 +39,16 @@ function netpay_default_config()
         'mazfu_bank'          => 'off',
         'mazfu_jdpay'         => 'off',
         'mazfu_paypal'        => 'off',
+        // MPAY（易支付 V1，服务端 API 下单跳转收银台）
+        'mpay_enable'         => 'off',
+        'mpay_pid'            => '',
+        'mpay_key'            => '',
+        'mpay_gateway'        => '',
+        'mpay_alipay'         => 'off',
+        'mpay_wxpay'          => 'off',
+        'mpay_unionpay'       => 'off',
+        'mpay_bank'           => 'off',
+        'mpay_usdt'           => 'off',
         // USDT 收款（BEpusdt）
         'usdt_enable'         => 'off',
         'usdt_gateway'        => '',
@@ -153,16 +163,19 @@ function netpay_validate_config($input)
         $config[$key] = $value;
     }
 
-    $onoffKeys = array('alipay_enable', 'alipay_face_enable', 'wechat_enable', 'mazfu_enable', 'usdt_enable', 'stripe_enable', 'paypal_enable');
+    $onoffKeys = array('alipay_enable', 'alipay_face_enable', 'wechat_enable', 'mazfu_enable', 'mpay_enable', 'usdt_enable', 'stripe_enable', 'paypal_enable');
     foreach (array_keys(netpay_mazfu_type_map()) as $type) {
         $onoffKeys[] = 'mazfu_' . $type;
+    }
+    foreach (array_keys(netpay_mpay_type_map()) as $type) {
+        $onoffKeys[] = 'mpay_' . $type;
     }
     foreach ($onoffKeys as $k) {
         $config[$k] = netpay_onoff($config[$k]);
     }
 
     // 网关地址校验
-    foreach (array('alipay_gateway', 'wechat_gateway', 'mazfu_gateway', 'usdt_gateway', 'stripe_api_base', 'paypal_api_base') as $k) {
+    foreach (array('alipay_gateway', 'wechat_gateway', 'mazfu_gateway', 'mpay_gateway', 'usdt_gateway', 'stripe_api_base', 'paypal_api_base') as $k) {
         if ($config[$k] !== '' && !netpay_url_is_valid($config[$k])) {
             $errors[] = '网关地址格式不正确：' . $k;
         }
@@ -181,6 +194,12 @@ function netpay_validate_config($input)
         if ($config[$k] !== '' && !preg_match('/^[0-9a-zA-Z_\-]{1,64}$/', $config[$k])) {
             $errors[] = '商户标识格式不正确：' . $k;
         }
+    }
+    if ($config['mpay_pid'] !== '' && !preg_match('/^\d{1,32}$/', $config['mpay_pid'])) {
+        $errors[] = 'MPAY 商户 ID 格式不正确（需为 1～32 位数字）';
+    }
+    if (strlen($config['mpay_key']) > 256) {
+        $errors[] = 'MPAY 商户密钥长度超出限制';
     }
     if ($config['usdt_trade_type'] !== '' && !preg_match('/^[0-9a-zA-Z_.\-]{1,32}$/', $config['usdt_trade_type'])) {
         $errors[] = 'USDT 交易类型格式不正确';
@@ -260,6 +279,21 @@ function netpay_validate_config($input)
         }
         if (!$mazfuTypeOn) {
             $errors[] = '码支付至少需要开启一种支付方式';
+        }
+    }
+    if ($config['mpay_enable'] === 'on') {
+        if ($config['mpay_pid'] === '' || $config['mpay_key'] === '' || !netpay_url_is_valid($config['mpay_gateway'])) {
+            $errors[] = '启用 MPAY 时必须填写商户 ID、商户密钥和正确的网关地址';
+        }
+        $mpayTypeOn = false;
+        foreach (array_keys(netpay_mpay_type_map()) as $type) {
+            if ($config['mpay_' . $type] === 'on') {
+                $mpayTypeOn = true;
+                break;
+            }
+        }
+        if (!$mpayTypeOn) {
+            $errors[] = 'MPAY 至少需要开启一种支付方式';
         }
     }
     if ($config['usdt_enable'] === 'on') {
@@ -549,6 +583,7 @@ function netpay_channel_name($channel)
         'alipay_face' => '支付宝当面付',
         'wechat' => '微信支付',
         'mazfu' => '码支付',
+        'mpay' => 'MPAY',
         'usdt' => 'USDT',
         'stripe' => 'Stripe',
         'paypal' => 'PayPal',
@@ -601,6 +636,22 @@ function netpay_mazfu_type_map()
         'bank'   => array('name' => '网银支付', 'desc' => '码支付-网银支付'),
         'jdpay'  => array('name' => '京东支付', 'desc' => '码支付-京东支付'),
         'paypal' => array('name' => 'PayPal', 'desc' => '码支付-PayPal'),
+    );
+}
+
+/**
+ * MPAY（易支付 V1）支持的支付方式
+ * key 同时作为配置项后缀（mpay_xxx）与提交给平台的 type 值
+ * @return array
+ */
+function netpay_mpay_type_map()
+{
+    return array(
+        'alipay'   => array('name' => '支付宝', 'desc' => 'MPAY-支付宝'),
+        'wxpay'    => array('name' => '微信支付', 'desc' => 'MPAY-微信支付'),
+        'unionpay' => array('name' => '云闪付', 'desc' => 'MPAY-云闪付'),
+        'bank'     => array('name' => '银行卡转账', 'desc' => 'MPAY-银行卡转账'),
+        'usdt'     => array('name' => 'USDT', 'desc' => 'MPAY-USDT'),
     );
 }
 
@@ -668,6 +719,19 @@ function netpay_available_channels()
                     'name'     => $meta['desc'],
                     'currency' => 'CNY',
                     'desc'     => $mobile ? 'H5 聚合支付' : '第三方聚合支付',
+                );
+            }
+        }
+    }
+    if (netpay_cfg('mpay_enable') === 'on') {
+        foreach (netpay_mpay_type_map() as $type => $meta) {
+            if (netpay_cfg('mpay_' . $type) === 'on') {
+                $list[] = array(
+                    'channel'  => 'mpay',
+                    'sub'      => $type,
+                    'name'     => $meta['desc'],
+                    'currency' => 'CNY',
+                    'desc'     => '第三方聚合支付（易支付 V1）',
                 );
             }
         }

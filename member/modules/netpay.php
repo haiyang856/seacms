@@ -42,8 +42,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $netpay_do === 'create') {
     $allowed = array();
     foreach (netpay_available_channels() as $item) {
         $value = $item['channel'];
-        if ($item['channel'] === 'mazfu') {
-            $value = 'mazfu_' . $item['sub'];
+        if (!empty($item['sub'])) {
+            $value = $item['channel'] . '_' . $item['sub'];
         }
         $allowed[$value] = $item;
     }
@@ -64,7 +64,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $netpay_do === 'create') {
     $order = $created['order'];
     $pay = netpay_start_payment($order);
     if (empty($pay['ok'])) {
-        netpay_close_order($order['orderno'], '发起支付失败');
+        // 结果不明时（如第三方请求超时）保留待支付订单，便于用原订单号继续支付
+        if (empty($pay['keep_order'])) {
+            netpay_close_order($order['orderno'], '发起支付失败');
+        }
         ShowMsg(isset($pay['error']) ? $pay['error'] : '发起支付失败', 'index.php?action=netpay');
         exit;
     }
@@ -108,8 +111,8 @@ $available = netpay_available_channels();
 $channelsHtml = '';
 foreach ($available as $index => $item) {
     $value = $item['channel'];
-    if ($item['channel'] === 'mazfu') {
-        $value = 'mazfu_' . $item['sub'];
+    if (!empty($item['sub'])) {
+        $value = $item['channel'] . '_' . $item['sub'];
     }
     $checked = $index === 0 ? ' checked' : '';
     $channelsHtml .= '<label class="netpay-channel">'
