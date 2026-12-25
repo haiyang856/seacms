@@ -110,6 +110,54 @@
 @media (max-width:1100px){.pa-card__id{display:none}}
 @media (max-width:820px){.pa-savebar{align-items:flex-start;flex-direction:column}.pa-grid{grid-template-columns:1fr}.pa-field--full{grid-column:auto}.pa-card__name{max-width:220px}.pa-savebar__actions{width:100%;flex-wrap:wrap}.pa-savebar .pa-btn{width:100%}.pa-parse-row,.pa-jx-row{grid-template-columns:36px minmax(0,1fr)}.pa-parse-index{width:34px;height:36px;grid-row:1/4}.pa-parse-row .pa-field,.pa-jx-row .pa-field{min-width:0;grid-column:2}.pa-radio-group{align-items:flex-start;flex-direction:column}}
 </style>
+<style type="text/css">
+.src-page{max-width:1080px;margin:0 auto;padding:16px 18px 28px;font-size:13px;color:#303133;}
+.src-page *{box-sizing:border-box;}
+.src-card{background:#fff;border:1px solid #e6e9ef;border-radius:10px;margin-bottom:16px;box-shadow:0 1px 3px rgba(16,24,40,.04);overflow:hidden;}
+.src-card-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 18px;border-bottom:1px solid #eef1f6;background:#fbfcfe;}
+.src-card-title{display:flex;align-items:center;gap:11px;}
+.src-ico{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff;font-weight:600;flex-shrink:0;background:linear-gradient(135deg,#3b82f6,#60a5fa);}
+.src-ico-add{background:linear-gradient(135deg,#10b981,#34d399);}
+.src-card-title h2{margin:0;font-size:14px;font-weight:600;color:#1f2a44;}
+.src-card-title p{margin:3px 0 0;font-size:11px;color:#8a94a6;}
+.src-card-body{padding:4px 18px 14px;}
+.src-list-head,.src-row{display:grid;grid-template-columns:minmax(160px,1.2fr) 80px 90px minmax(180px,1.6fr) 150px;gap:12px;align-items:center;}
+.src-list-head{padding:12px 0 10px;border-bottom:1px solid #eef1f6;color:#8a94a6;font-size:11px;letter-spacing:.5px;}
+.src-list-head span:last-child{text-align:right;}
+.src-row{padding:12px 0;border-bottom:1px dashed #eef1f6;}
+.src-row:last-child{border-bottom:none;}
+.src-name{display:flex;align-items:center;gap:8px;min-width:0;}
+.src-name input[type=checkbox]{width:15px;height:15px;accent-color:#3b82f6;flex-shrink:0;cursor:pointer;}
+.src-input{width:100%;height:34px;line-height:32px;padding:0 10px;border:1px solid #d8dee8;border-radius:6px;background:#fff;font-size:13px;color:#303133;font-family:inherit;min-width:0;transition:border-color .2s,box-shadow .2s;}
+.src-input:focus{outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.14);}
+.src-input[readonly]{background:#f6f8fb;color:#5b6475;}
+.src-textarea{width:100%;height:34px;min-height:34px;padding:7px 10px;border:1px solid #d8dee8;border-radius:6px;background:#fff;font-family:inherit;font-size:13px;line-height:18px;resize:vertical;color:#303133;min-width:0;transition:border-color .2s,box-shadow .2s;}
+.src-textarea:focus{outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.14);}
+.src-ops{display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;}
+.src-btn{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 10px;border:1px solid #d8dee8;border-radius:6px;background:#fff;color:#5b6475;font-size:12px;line-height:1;cursor:pointer;text-decoration:none;font-family:inherit;white-space:nowrap;transition:all .18s;}
+.src-btn:hover{border-color:#3b82f6;color:#2563eb;background:#f0f6ff;text-decoration:none;}
+.src-btn-show{border-color:#b7ebc8;color:#0a7d32;background:#e7f8ee;}
+.src-btn-show:hover{border-color:#8fdcae;color:#0a7d32;background:#dbf5e6;}
+.src-btn-hide{border-color:#f0c4c4;color:#c62828;background:#fff;}
+.src-btn-hide:hover{border-color:#e3a3a3;color:#c62828;background:#fff5f5;}
+.src-btn-edit{border-color:#c7dcfb;color:#2563eb;background:#f0f6ff;}
+.src-btn-del{border-color:#f0c4c4;color:#c62828;background:#fff;}
+.src-btn-del:hover{border-color:#e3a3a3;color:#c62828;background:#fff5f5;}
+.src-btn-main{height:34px;padding:0 16px;border-color:#3b82f6;background:#3b82f6;color:#fff;font-size:13px;box-shadow:0 3px 10px rgba(59,130,246,.35);}
+.src-btn-main:hover{border-color:#2f6fe0;background:#2f6fe0;color:#fff;}
+.src-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 0 2px;border-top:1px solid #eef1f6;}
+.src-foot-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.src-checkall{display:inline-flex;align-items:center;gap:6px;color:#5b6475;font-size:12px;cursor:pointer;}
+.src-checkall input{width:15px;height:15px;margin:0;accent-color:#3b82f6;cursor:pointer;}
+.src-note{font-size:11px;line-height:18px;color:#8a94a6;}
+.src-add-row{display:grid;grid-template-columns:minmax(160px,1.2fr) 80px 90px minmax(180px,1.6fr) 110px;gap:12px;align-items:center;padding:14px 0 4px;}
+@media (max-width:820px){
+  .src-page{padding:10px 10px 20px;}
+  .src-list-head{display:none;}
+  .src-row,.src-add-row{grid-template-columns:1fr;gap:8px;}
+  .src-ops{justify-content:flex-start;}
+}
+</style>
 <script src="js/main.js" type="text/javascript"></script>
 <script src="js/common.js" type="text/javascript"></script>
 
@@ -240,6 +288,7 @@ function DisplayClrDlg(display)
 if($action=="boardsource")
 {
 ?>
+<div class="src-page">
 <form id="form1" name="form1" method="post" action="?action=modifysource" target="hiddensubmit">
 <input type="hidden" name="id" id="id" value="" />
 <input type="hidden" name="sort" id="sort" value="" />
@@ -247,19 +296,21 @@ if($action=="boardsource")
 <input type="hidden" name="postfix" id="postfix" value="" />
 <input type="hidden" name="flag" id="flag" value="" />
 </form>
-<form id="form2" name="form2" method="post" action="?action=save">
-<table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style type-table">
-	<colgroup>
-		<col style="width:24%" /><col style="width:10%" /><col style="width:12%" /><col style="width:32%" /><col style="width:22%" />
-	</colgroup>
-	<tr><td colspan="5" class="td_title">&nbsp;播放来源管理</td></tr>
-	<tr class="thead">
-		<td>&nbsp;来源名称</td>
-		<td align="center">排序</td>
-		<td align="center">后缀</td>
-		<td align="center">来源简介</td>
-		<td align="center">操作</td>
-	</tr>
+<form id="form2" name="form2" method="post" action="?action=save" class="src-card">
+	<div class="src-card-head">
+		<div class="src-card-title">
+			<span class="src-ico">播</span>
+			<div><h2>播放来源管理</h2><p>维护播放来源名称、排序、后缀与简介，可批量修改选中项</p></div>
+		</div>
+	</div>
+	<div class="src-card-body">
+		<div class="src-list-head">
+			<span>来源名称</span>
+			<span>排序</span>
+			<span>后缀</span>
+			<span>来源简介</span>
+			<span>操作</span>
+		</div>
 <?php
 	$xml = simplexml_load_file($playerKindsfile);
 	if(!$xml){$xml = simplexml_load_string(file_get_contents($playerKindsfile));}
@@ -267,45 +318,31 @@ if($action=="boardsource")
 	foreach($xml as $player){
     $id++;
 ?>
-	<tr>
-		<td class="td_border">
+		<div class="src-row">
 			<div class="src-name">
 				<input type="checkbox" class="checkbox" name="e_id[]" value="<?php echo $id ?>" checked />
-				<input type="text" id="flag<?php echo $id ?>" name="flag<?php echo $id ?>" value="<?php echo htmlspecialchars(gbutf8($player['flag']),ENT_QUOTES); ?>" />
+				<input type="text" class="src-input" id="flag<?php echo $id ?>" name="flag<?php echo $id ?>" value="<?php echo htmlspecialchars(gbutf8($player['flag']),ENT_QUOTES); ?>" />
 			</div>
-		</td>
-		<td class="td_border" align="center">
-			<input type="text" class="tf-short" id="sort<?php echo $id ?>" name="sort<?php echo $id ?>" value="<?php echo htmlspecialchars((string)$player['sort'],ENT_QUOTES); ?>" maxlength="6" onkeyup="this.value=this.value.replace(/[^\d]/g,'');" onchange="this.onkeyup();" />
-		</td>
-		<td class="td_border" align="center">
-			<input type="text" id="postfix<?php echo $id ?>" name="postfix<?php echo $id ?>" value="<?php echo htmlspecialchars((string)$player['postfix'],ENT_QUOTES); ?>" onkeyup="this.value=this.value.replace(/[^\d|\w]/g,'');" onchange="this.onkeyup();" readonly="readonly" />
-		</td>
-		<td class="td_border">
-			<textarea id="info<?php echo $id ?>" name="info<?php echo $id ?>"><?php echo htmlspecialchars(gbutf8($player->intro),ENT_QUOTES); ?></textarea>
-		</td>
-		<td class="td_border">
-			<div class="op-links">
-				<button type="submit" class="link-btn <?php echo $player['open']==1?'op-hide':'op-show'; ?>" form="banForm<?php echo $id; ?>" title="隐藏或显示"><?php echo $player['open']==1?'隐藏':'显示'; ?></button>
-				<a class="op-btn op-edit" href="admin_editplayer.php?action=edit&filedir=../js/player/<?php  echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>.html">编辑</a>
-				<button type="submit" class="link-btn op-del" form="delForm<?php echo $id; ?>" onclick="return confirm('确定要删除吗')">删除</button>
+			<input type="text" class="src-input" id="sort<?php echo $id ?>" name="sort<?php echo $id ?>" value="<?php echo htmlspecialchars((string)$player['sort'],ENT_QUOTES); ?>" maxlength="6" onkeyup="this.value=this.value.replace(/[^\d]/g,'');" onchange="this.onkeyup();" />
+			<input type="text" class="src-input" id="postfix<?php echo $id ?>" name="postfix<?php echo $id ?>" value="<?php echo htmlspecialchars((string)$player['postfix'],ENT_QUOTES); ?>" onkeyup="this.value=this.value.replace(/[^\d|\w]/g,'');" onchange="this.onkeyup();" readonly="readonly" />
+			<textarea class="src-textarea" id="info<?php echo $id ?>" name="info<?php echo $id ?>" rows="1"><?php echo htmlspecialchars(gbutf8($player->intro),ENT_QUOTES); ?></textarea>
+			<div class="src-ops">
+				<button type="submit" class="src-btn <?php echo $player['open']==1?'src-btn-hide':'src-btn-show'; ?>" form="banForm<?php echo $id; ?>" title="隐藏或显示"><?php echo $player['open']==1?'隐藏':'显示'; ?></button>
+				<a class="src-btn src-btn-edit" href="admin_editplayer.php?action=edit&filedir=../js/player/<?php  echo htmlspecialchars(gbutf8($player['postfix']),ENT_QUOTES); ?>.html">编辑</a>
+				<button type="submit" class="src-btn src-btn-del" form="delForm<?php echo $id; ?>" onclick="return confirm('确定要删除吗')">删除</button>
 			</div>
-		</td>
-	</tr>
+		</div>
  	<?php
     }
     ?>
-	
-
-<tr>
-	<td colspan="5" class="td_border">
-		<div class="type-actions">
-			<label style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;"><input type="checkbox" class="checkbox" id="chkall" onclick="checkAll(this.checked,'input','e_id[]')" />全选</label>
-			<input type="submit" name="submit" value="修改选中项" class="btn" />
-			<span style="color:#067647;font-size:12px;">* 排序需在网站设置中开启才生效，按数字从小到大排列</span>
+		<div class="src-foot">
+			<div class="src-foot-left">
+				<label class="src-checkall"><input type="checkbox" class="checkbox" id="chkall" onclick="checkAll(this.checked,'input','e_id[]')" />全选</label>
+				<button type="submit" name="submit" value="修改选中项" class="src-btn src-btn-main">修改选中项</button>
+				<span class="src-note">* 排序需在网站设置中开启才生效，按数字从小到大排列</span>
+			</div>
 		</div>
-	</td>
-</tr>
-</table>
+	</div>
 </form>
 <?php
 // 行内操作表单必须放在外层保存表单之外，避免嵌套 form 导致提交到外层表单
@@ -318,27 +355,22 @@ foreach($xml as $playerRow){
 <?php
 }
 ?>
-<form method="post" action="?action=addnew">
-<table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb_style type-table">
-	<colgroup>
-		<col style="width:24%" /><col style="width:10%" /><col style="width:12%" /><col style="width:32%" /><col style="width:22%" />
-	</colgroup>
-	<tr><td colspan="5" class="td_title">&nbsp;播放来源添加</td></tr>
-	<tr class="thead">
-		<td>&nbsp;来源名称</td>
-		<td align="center">排序</td>
-		<td align="center">后缀</td>
-		<td align="center">来源简介</td>
-		<td align="center">操作</td>
-	</tr>
-	<tr>
-		<td class="td_border"><input type="text" name="playername" value="" /></td>
-		<td class="td_border" align="center"><input type="text" class="tf-short" name="order" value="0" onkeyup="this.value=this.value.replace(/[^\d]/g,'');" onchange="this.onkeyup();" /></td>
-		<td class="td_border" align="center"><input type="text" name="trail" value="" onkeyup="this.value=this.value.replace(/[^\d|\w]/g,'');" onchange="this.onkeyup();" /></td>
-		<td class="td_border"><textarea name="info"></textarea></td>
-		<td class="td_border" align="center"><input type="submit" value="保 存" class="rb1" /></td>
-	</tr>
-</table>
+<form method="post" action="?action=addnew" class="src-card">
+	<div class="src-card-head">
+		<div class="src-card-title">
+			<span class="src-ico src-ico-add">加</span>
+			<div><h2>播放来源添加</h2><p>新增播放来源，保存后可在上方列表中管理</p></div>
+		</div>
+	</div>
+	<div class="src-card-body">
+		<div class="src-add-row">
+			<input type="text" class="src-input" name="playername" value="" placeholder="来源名称" />
+			<input type="text" class="src-input" name="order" value="0" placeholder="排序" onkeyup="this.value=this.value.replace(/[^\d]/g,'');" onchange="this.onkeyup();" />
+			<input type="text" class="src-input" name="trail" value="" placeholder="后缀" onkeyup="this.value=this.value.replace(/[^\d|\w]/g,'');" onchange="this.onkeyup();" />
+			<textarea class="src-textarea" name="info" rows="1" placeholder="来源简介"></textarea>
+			<button type="submit" class="src-btn src-btn-main">保存</button>
+		</div>
+	</div>
 </form>
 
 <iframe src="about:blank" name="hiddensubmit" width="0" height="0" frameborder="0"scrolling="no" style="display:none"></iframe>

@@ -1,121 +1,219 @@
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">
-<head><meta name="robots" content="noindex,nofollow">
+<head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-<link  href="img/style.css" rel="stylesheet" type="text/css" />
-<title>系统设置</title>
-<script language="javascript" src="js/jquery.js"></script>
-</head><body>
-<!--当前导航-->
+<meta name="robots" content="noindex,nofollow" />
+<title>图片水印设置</title>
+<link href="img/style.css" rel="stylesheet" type="text/css" />
+<style type="text/css">
+.wm-page{max-width:1080px;margin:0 auto;padding:16px 18px 28px;font-size:13px;color:#303133;}
+.wm-page *{box-sizing:border-box;}
+.wm-card{background:#fff;border:1px solid #e6e9ef;border-radius:10px;margin-bottom:16px;box-shadow:0 1px 3px rgba(16,24,40,.04);overflow:hidden;}
+.wm-card-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 18px;border-bottom:1px solid #eef1f6;background:#fbfcfe;}
+.wm-card-title{display:flex;align-items:center;gap:11px;}
+.wm-ico{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff;font-weight:600;flex-shrink:0;background:linear-gradient(135deg,#0ea5e9,#38bdf8);}
+.wm-card-title h2{margin:0;font-size:14px;font-weight:600;color:#1f2a44;}
+.wm-card-title p{margin:3px 0 0;font-size:11px;color:#8a94a6;}
+.wm-card-body{padding:4px 18px 14px;}
+.wm-field{display:grid;grid-template-columns:230px 1fr;gap:12px;align-items:start;padding:12px 0;border-bottom:1px dashed #eef1f6;}
+.wm-field:last-child{border-bottom:none;padding-bottom:4px;}
+.wm-field > label{padding-top:8px;text-align:right;color:#5b6475;font-size:12px;}
+.wm-control{min-width:0;}
+.wm-input{width:100%;max-width:460px;height:34px;line-height:32px;padding:0 10px;border:1px solid #d8dee8;border-radius:6px;background:#fff;font-size:13px;color:#303133;font-family:inherit;transition:border-color .2s,box-shadow .2s;}
+.wm-input:focus{outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.14);}
+.wm-input.wm-xs{max-width:90px;}
+.wm-file{padding:5px 8px;font-size:12px;max-width:360px;}
+.wm-inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#5b6475;}
+.wm-inline + .wm-inline{margin-top:8px;}
+.wm-inline .wm-input{width:100px;}
+.wm-note{margin-top:5px;font-size:11px;line-height:18px;color:#8a94a6;}
+.wm-note code{font-family:Menlo,Consolas,monospace;color:#5b6475;}
+.wm-choices{display:inline-flex;flex-wrap:wrap;gap:4px;padding:3px;background:#eef1f6;border-radius:7px;vertical-align:middle;}
+.wm-choices label{cursor:pointer;position:relative;}
+.wm-choices input{position:absolute;opacity:0;width:0;height:0;}
+.wm-choices span{display:block;padding:5px 14px;border-radius:5px;font-size:12px;color:#6b7280;transition:all .18s;white-space:nowrap;}
+.wm-choices input:checked + span{background:#fff;color:#2563eb;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.08);}
+.wm-choices input:checked + span.wm-on{background:#e7f8ee;color:#0a7d32;box-shadow:inset 0 0 0 1px #b7ebc8;}
+.wm-choices input:checked + span.wm-off{background:#fff;color:#c62828;box-shadow:inset 0 0 0 1px #f0c4c4;}
+.wm-markimg{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.wm-markimg img{width:136px;height:34px;object-fit:contain;border:1px solid #e6e9ef;border-radius:6px;background:#f8fafc;padding:3px;}
+.wm-markimg span{font-size:12px;color:#8a94a6;}
+.wm-pos-one{margin-bottom:10px;}
+.wm-pos-grid{display:grid;grid-template-columns:repeat(2,minmax(120px,160px));gap:8px;}
+.wm-pos-grid label{position:relative;cursor:pointer;}
+.wm-pos-grid input{position:absolute;opacity:0;width:0;height:0;}
+.wm-pos-grid span{display:flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #d8dee8;border-radius:7px;background:#fff;font-size:12px;color:#5b6475;transition:all .18s;}
+.wm-pos-grid span:before{content:"";width:14px;height:14px;border-radius:4px;border:1px solid #c8d0dc;background:#f6f8fb;flex-shrink:0;}
+.wm-pos-grid input:checked + span{border-color:#3b82f6;background:#f0f6ff;color:#2563eb;font-weight:600;}
+.wm-pos-grid input:checked + span:before{background:#3b82f6;border-color:#3b82f6;box-shadow:inset 0 0 0 3px #fff;}
+.wm-savebar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:12px 18px;background:#fff;border:1px solid #e6e9ef;border-radius:10px;}
+.wm-savebar span{font-size:12px;color:#8a94a6;}
+.wm-savebar .wm-btns{display:flex;align-items:center;gap:8px;}
+.wm-btn-main,.wm-btn-reset{display:inline-block;height:36px;line-height:34px;padding:0 16px;border-radius:6px;border:1px solid transparent;font-size:13px;cursor:pointer;text-decoration:none;font-family:inherit;transition:all .2s;}
+.wm-btn-main{background:#3b82f6;border-color:#3b82f6;color:#fff;box-shadow:0 3px 10px rgba(59,130,246,.35);}
+.wm-btn-main:hover{background:#2f6fe0;border-color:#2f6fe0;color:#fff;}
+.wm-btn-reset{background:#fff;border-color:#d8dee8;color:#5b6475;}
+.wm-btn-reset:hover{border-color:#3b82f6;color:#2563eb;background:#f0f6ff;}
+@media (max-width:640px){
+  .wm-page{padding:10px 10px 20px;}
+  .wm-field{grid-template-columns:1fr;gap:6px;}
+  .wm-field > label{text-align:left;padding-top:0;}
+  .wm-input,.wm-file{max-width:100%;}
+}
+</style>
+</head>
+<body>
 <script type="text/JavaScript">if(parent.$('admincpnav')) parent.$('admincpnav').innerHTML='后台首页&nbsp;&raquo;&nbsp;设置&nbsp;&raquo;&nbsp;水印设置 ';</script>
 <div class="r_main">
-  <div class="r_content">
-		<div class="r_content_1">
-<table width="100%" border="0" cellpadding="0" cellspacing="0" class="tb" >
-  <form action="?dopost=save" method="post"  name="form1" id="form1" enctype="multipart/form-data">
-  <input type="hidden" name="photo_markimg" value="<?php echo $photo_markimg?>">
-    <tr class="thead">
-      <td height="30" colspan="2" class="td_title">&nbsp;图片水印设置</td>
-    </tr>
+<div class="r_content">
+<div class="r_content_1">
+<div class="wm-page">
 
-  <tr> 
-    <td width="20%" height="24" align="left" class="td_border">&nbsp;上传图片是否使用图片水印功能：</td>
-    <td width="80%" align="left" class="td_border"> <input class="radio" type="radio" value="1" name="photo_markup"<?php if($photo_markup==1) echo ' checked';?>>
-      开启 
-      <input class="radio" type="radio" value="0" name="photo_markup"<?php if($photo_markup==0) echo ' checked';?>>
-      关闭 </td>
-  </tr>
- <tr> 
-    <td height="24" align="left" class="td_border">&nbsp;采集同步图片是否使用图片水印功能：</td>
-    <td align="left" class="td_border"> <input class="radio" type="radio" value="1" name="photo_markdown"<?php if($photo_markdown==1) echo ' checked';?>>
-      开启 
-        <input class="radio" type="radio" value="0" name="photo_markdown"<?php if($photo_markdown==0) echo ' checked';?>>
-      关闭</td>
-  </tr>
-  <tr>
-    <td height="24" align="left" class="td_border">&nbsp;选择水印的文件类型：</td>
-    <td align="left" class="td_border">
-    	<input name="photo_marktype" type="radio" class="radio" value="0" <?php if($photo_marktype == 0) echo 'checked'?>>
-    	图片
-<input type="radio" class="radio" name="photo_marktype" value="1" <?php if($photo_marktype == 1) echo 'checked'?>>  文字
-       
-   </td>
-  </tr>
-  <tr> 
-    <td height="24" align="left" class="td_border">&nbsp;添加水印的图片大小控制：</td>
-    <td align="left" class="td_border"> 宽： 
-      <input name="photo_wwidth" type=text id="photo_wwidth"   value="<?php echo $photo_wwidth?>" size="5">
-      高： 
-      <input name="photo_wheight" type=text id="photo_wheight"  value="<?php echo $photo_wheight?>" size="5"></td>
-  </tr>
-  
-  <tr> 
-    <td height="24" align="left" class="td_border">&nbsp;水印图片文件名：</td>
-    <td align="left" class="td_border"><img width='136' height='34' src="../data/mark/<?php echo $photo_markimg; ?>" alt="seacms">&nbsp;&nbsp;如果不存在，则使用文字水印</td>
-  </tr>
-  <tr>
-    <td height="24" align="left" class="td_border">&nbsp;上传新图片：</td>
-    <td align="left" class="td_border">
-	<input name="newimg" type="file" id="newimg" style="width:300">
-    <br>
-	<?php echo "你的系统支持的图片格式：".$cfg_photo_support; ?>建议图片大小136*34	</td>
-  </tr>
-  <tr> 
-    <td height="24" align="left" class="td_border">&nbsp;水印图片文字：</td>
-    <td align="left" class="td_border"> <input type="text" name="photo_watertext"  value="<?php echo $photo_watertext?>">&nbsp;&nbsp;请查看data\mark\simhei.ttf字体库是否存在</td>
-  </tr>
-  <tr> 
-    <td height="24" align="left" class="td_border">&nbsp;水印图片文字字体大小：</td>
-    <td align="left" class="td_border"> <input name="photo_fontsize" type=text id="photo_fontsize"  value="<?php echo $photo_fontsize?>"></td>
-  </tr>
-  <tr> 
-    <td height="24" align="left" class="td_border">&nbsp;水印图片文字颜色：</td>
-    <td align="left" class="td_border"> <input name="photo_fontcolor" type=text id="photo_fontcolor"  value="<?php echo $photo_fontcolor?>">&nbsp;&nbsp;格式为#XXXXXX;默认#FF0000为红色</td>
-  </tr>
-  <tr>
-    <td height="24" align="left" class="td_border">&nbsp;图片附件添加水印后质量参数：</td>
-    <td align="left" class="td_border">
-      <input type="text" name="photo_marktrans" id="photo_marktrans" value="<?php echo $photo_marktrans?>">&nbsp;&nbsp;范围为 0～100 的整数，数值越大结果图片效果越好，但尺寸也越大</td>
-  </tr>
-  <tr>
-    <td height="24" align="left" class="td_border">&nbsp;设置 GIF 类型水印图片水印透明度：</td>
-    <td align="left" class="td_border"><input name="photo_diaphaneity" type=text id="photo_diaphaneity"  value="<?php echo $photo_diaphaneity?>">&nbsp;&nbsp;0—100，值越小越透明</td>
-  </tr>
-  <tr>
-    <td height="24" align="left" class="td_border">&nbsp;水印位置：</td>
-    <td align="left" class="td_border">
-	<input class="radio" type="radio" name="photo_waterpos"  value="0"<?php if($photo_waterpos==0) echo ' checked';?>>
-          随机位置
-	<table width="300" border="1" cellspacing="0" cellpadding="0">
-      <tr>
-        <td ><input class="radio" type="radio" name="photo_waterpos"  value="1"<?php if($photo_waterpos==1) echo ' checked';?>>
-          顶部居左</td>
-        <td><input class="radio" type="radio" name="photo_waterpos"  value="2"<?php if($photo_waterpos==2) echo ' checked';?>>
-          顶部居右</td>
-      </tr>
-      <tr>
-        <td><input class="radio" type="radio" name="photo_waterpos"  value="3"<?php if($photo_waterpos==3) echo ' checked';?>>
-          底部居左</td>
-        <td><input name="photo_waterpos" type="radio" class="radio"  value="4"<?php if($photo_waterpos==4) echo ' checked';?>>
-          底部居右</td>
-      </tr>
-    </table></td>
-  </tr>
-    <tr>
-      <td height="30" align="right" class="td_border">&nbsp;</td>
-      <td class="td_border"><input type="submit" name="Submit" id="Submit" value="确定提交" class="rb1" />
-        &nbsp;&nbsp;
-      <input type="reset" name="Submit2" value="清除重置"  class="rb1"/></td>
-    </tr>
-  </form>
-</table>
+    <form action="?dopost=save" method="post" name="form1" id="form1" enctype="multipart/form-data">
+    <input type="hidden" name="photo_markimg" value="<?php echo $photo_markimg?>">
 
-		</div>
-	</div>
+    <section class="wm-card">
+        <div class="wm-card-head">
+            <div class="wm-card-title">
+                <span class="wm-ico">印</span>
+                <div><h2>图片水印设置</h2><p>上传与采集图片的水印类型、位置及文字参数</p></div>
+            </div>
+        </div>
+        <div class="wm-card-body">
+            <div class="wm-field">
+                <label>上传图片是否使用图片水印功能</label>
+                <div class="wm-control">
+                    <div class="wm-choices">
+                        <label><input class="radio" type="radio" value="1" name="photo_markup"<?php if($photo_markup==1) echo ' checked';?>><span>开启</span></label>
+                        <label><input class="radio" type="radio" value="0" name="photo_markup"<?php if($photo_markup==0) echo ' checked';?>><span>关闭</span></label>
+                    </div>
+                </div>
+            </div>
+            <div class="wm-field">
+                <label>采集同步图片是否使用图片水印功能</label>
+                <div class="wm-control">
+                    <div class="wm-choices">
+                        <label><input class="radio" type="radio" value="1" name="photo_markdown"<?php if($photo_markdown==1) echo ' checked';?>><span>开启</span></label>
+                        <label><input class="radio" type="radio" value="0" name="photo_markdown"<?php if($photo_markdown==0) echo ' checked';?>><span>关闭</span></label>
+                    </div>
+                </div>
+            </div>
+            <div class="wm-field">
+                <label>选择水印的文件类型</label>
+                <div class="wm-control">
+                    <div class="wm-choices">
+                        <label><input name="photo_marktype" type="radio" class="radio" value="0" <?php if($photo_marktype == 0) echo 'checked'?>><span>图片</span></label>
+                        <label><input type="radio" class="radio" name="photo_marktype" value="1" <?php if($photo_marktype == 1) echo 'checked'?>><span>文字</span></label>
+                    </div>
+                </div>
+            </div>
+            <div class="wm-field">
+                <label>添加水印的图片大小控制</label>
+                <div class="wm-control">
+                    <div class="wm-inline">宽
+                        <input name="photo_wwidth" type="text" id="photo_wwidth" class="wm-input wm-xs" value="<?php echo $photo_wwidth?>" size="5">
+                        高
+                        <input name="photo_wheight" type="text" id="photo_wheight" class="wm-input wm-xs" value="<?php echo $photo_wheight?>" size="5">
+                    </div>
+                </div>
+            </div>
+            <div class="wm-field">
+                <label>水印图片文件名</label>
+                <div class="wm-control">
+                    <div class="wm-markimg">
+                        <img width="136" height="34" src="../data/mark/<?php echo $photo_markimg; ?>" alt="seacms">
+                        <span>如果不存在，则使用文字水印</span>
+                    </div>
+                </div>
+            </div>
+            <div class="wm-field">
+                <label>上传新图片</label>
+                <div class="wm-control">
+                    <input name="newimg" type="file" id="newimg" class="wm-input wm-file">
+                    <div class="wm-note">你的系统支持的图片格式：<?php echo $cfg_photo_support; ?>，建议图片大小 136*34</div>
+                </div>
+            </div>
+            <div class="wm-field">
+                <label>水印图片文字</label>
+                <div class="wm-control">
+                    <input type="text" name="photo_watertext" class="wm-input" value="<?php echo $photo_watertext?>">
+                    <div class="wm-note">请查看 <code>data\mark\simhei.ttf</code> 字体库是否存在</div>
+                </div>
+            </div>
+            <div class="wm-field">
+                <label>水印图片文字字体大小</label>
+                <div class="wm-control">
+                    <input name="photo_fontsize" type="text" id="photo_fontsize" class="wm-input wm-xs" value="<?php echo $photo_fontsize?>">
+                </div>
+            </div>
+            <div class="wm-field">
+                <label>水印图片文字颜色</label>
+                <div class="wm-control">
+                    <input name="photo_fontcolor" type="text" id="photo_fontcolor" class="wm-input" value="<?php echo $photo_fontcolor?>">
+                    <div class="wm-note">格式为 <code>#XXXXXX</code>，默认 <code>#FF0000</code> 为红色</div>
+                </div>
+            </div>
+            <div class="wm-field">
+                <label>图片附件添加水印后质量参数</label>
+                <div class="wm-control">
+                    <input type="text" name="photo_marktrans" id="photo_marktrans" class="wm-input wm-xs" value="<?php echo $photo_marktrans?>">
+                    <div class="wm-note">范围为 0～100 的整数，数值越大结果图片效果越好，但尺寸也越大</div>
+                </div>
+            </div>
+            <div class="wm-field">
+                <label>设置 GIF 类型水印图片水印透明度</label>
+                <div class="wm-control">
+                    <input name="photo_diaphaneity" type="text" id="photo_diaphaneity" class="wm-input wm-xs" value="<?php echo $photo_diaphaneity?>">
+                    <div class="wm-note">0—100，值越小越透明</div>
+                </div>
+            </div>
+            <div class="wm-field">
+                <label>水印位置</label>
+                <div class="wm-control">
+                    <div class="wm-choices wm-pos-one">
+                        <label><input class="radio" type="radio" name="photo_waterpos" value="0"<?php if($photo_waterpos==0) echo ' checked';?>><span>随机位置</span></label>
+                    </div>
+                    <div class="wm-pos-grid">
+                        <label><input class="radio" type="radio" name="photo_waterpos" value="1"<?php if($photo_waterpos==1) echo ' checked';?>><span>顶部居左</span></label>
+                        <label><input class="radio" type="radio" name="photo_waterpos" value="2"<?php if($photo_waterpos==2) echo ' checked';?>><span>顶部居右</span></label>
+                        <label><input class="radio" type="radio" name="photo_waterpos" value="3"<?php if($photo_waterpos==3) echo ' checked';?>><span>底部居左</span></label>
+                        <label><input name="photo_waterpos" type="radio" class="radio" value="4"<?php if($photo_waterpos==4) echo ' checked';?>><span>底部居右</span></label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="wm-savebar">
+        <span>配置保存至 data/mark/inc_photowatermark_config.php，保存后立即生效。</span>
+        <div class="wm-btns">
+            <input type="reset" name="Submit2" value="清除重置" class="wm-btn-reset" />
+            <input type="submit" name="Submit" id="Submit" value="确定提交" class="wm-btn-main" />
+        </div>
+    </div>
+    </form>
+
 </div>
+</div>
+</div>
+</div>
+<script type="text/javascript">
+(function(){
+    var page = document.querySelector('.wm-page');
+    if (!page) { return; }
+    var labels = page.querySelectorAll('.wm-choices span');
+    for (var i = 0; i < labels.length; i++) {
+        var text = (labels[i].innerHTML || '').replace(/\s+/g, '');
+        if (text.indexOf('开启') >= 0) {
+            labels[i].className = 'wm-on';
+        } else if (text.indexOf('关闭') >= 0) {
+            labels[i].className = 'wm-off';
+        }
+    }
+})();
+</script>
 <?php
 viewFoot();
 ?>
-
 </body>
 </html>
