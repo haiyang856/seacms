@@ -435,7 +435,7 @@ $baseUrl = netpay_base_url();
             <div class="np-field">
                 <label>接入说明</label>
                 <div class="np-control">
-                    <div class="np-note" style="margin-top:8px;">Mpay（MPAY）是一套可自行部署的免签约聚合支付系统：需先在自己服务器搭建 MPAY 服务端，在 MPAY 后台新建应用并启用收款通道，取得应用 PID 与 KEY 后填写到下方；本站通过服务端 API 下单跳转 MPAY 收银台，并由 MPAY 异步通知完成入账。<br />项目地址：<a href="https://github.com/techhaha/mpay" target="_blank" rel="noopener" style="color:#1677ff;">https://github.com/techhaha/mpay</a></div>
+                    <div class="np-note" style="margin-top:8px;">MPAY是一套可自行部署的免签约聚合支付系统：需先在自己服务器搭建 MPAY 服务端，在 MPAY 后台新建应用并启用收款通道，取得应用 PID 与 KEY 后填写到下方；本站通过服务端 API 下单跳转 MPAY 收银台，并由 MPAY 异步通知完成入账。<br />项目地址：<a href="https://github.com/techhaha/mpay" target="_blank" rel="noopener" style="color:#1677ff;">https://github.com/techhaha/mpay</a></div>
                 </div>
             </div>
             <div class="np-field">
