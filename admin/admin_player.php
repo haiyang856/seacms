@@ -170,8 +170,6 @@ elseif($action=="save")
 			$player['sort']=intval(${'sort'.$i});
 			$player['postfix']=$postfix;
 			$player['flag']=gb2utf8(stripslashes(${'flag'.$i}));
-			if ($postfix === 'dm') { $player['flag'] = 'ArtPlayer 弹幕播放'; }
-			if ($postfix === 'jplayer') { $player['flag'] = 'ArtPlayer 音频播放'; }
 			$player->intro=gb2utf8(stripslashes(${'info'.$i}));
 			$found++;
 			}
