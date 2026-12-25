@@ -490,6 +490,26 @@ if ($groupOptions === '') {
         }
     }
 
+    var tabs = page.querySelectorAll('.sso-tabs a');
+    var cards = page.querySelectorAll('.sso-card');
+
+    function showTab(hash){
+        var target = (hash || '').replace(/^#/, '');
+        var matched = false;
+        for (var i = 0; i < cards.length; i++) {
+            if (cards[i].id === target) { matched = true; break; }
+        }
+        if (!matched && cards.length) { target = cards[0].id; }
+        for (var i = 0; i < tabs.length; i++) {
+            tabs[i].className = tabs[i].getAttribute('href') === '#' + target ? 'active' : '';
+        }
+        for (var i = 0; i < cards.length; i++) {
+            cards[i].style.display = cards[i].id === target ? '' : 'none';
+        }
+    }
+
+    showTab(tabs.length ? tabs[0].getAttribute('href') : '');
+
     page.onclick = function(e){
         var t = e.target || e.srcElement;
         if (t.className && (' ' + t.className + ' ').indexOf(' sso-copy ') >= 0) {
@@ -505,12 +525,11 @@ if ($groupOptions === '') {
             }
             return;
         }
-        var tabs = page.querySelectorAll('.sso-tabs a');
         for (var i = 0; i < tabs.length; i++) {
             if (tabs[i] === t) {
-                for (var j = 0; j < tabs.length; j++) { tabs[j].className = ''; }
-                t.className = 'active';
-                break;
+                e.preventDefault();
+                showTab(tabs[i].getAttribute('href'));
+                return;
             }
         }
     };

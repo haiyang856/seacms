@@ -193,7 +193,7 @@ $menu=array (
 		11=>"<a target='I2' href='admin_manager.php'>系统账号管理</a>",
 		14=>"<a target='I2' href='admin_ip.php' data-icon='shield' data-icon-color='#47a4db'>后台Ip安全</a>",
 		15=>"<a target='I2' href='admin_weixin.php' data-icon='wechat' data-icon-color='#07C160'>微信公众号</a>",
-		19=>"<a target='I2' href='admin_netpay.php' data-icon='payment' data-icon-color='#E6A23C'>充值接口</a>",
+		19=>"<a target='I2' href='admin_netpay.php' data-icon='payment' data-icon-color='#E6A23C'>在线支付配置</a>",
 		16=>"<a target='I2' href='admin_smtp.php' data-icon='mail' data-icon-color='#E6A23C'>邮件服务</a>",
 		17=>"<a target='I2' href='admin_sms.php' data-icon='sms' data-icon-color='#409EFF'>短信服务</a>",
 		13=>"<a target='I2' href='admin_isapi.php' data-icon='api' data-icon-color='#8b5cf6'>资源Api设置</a>",

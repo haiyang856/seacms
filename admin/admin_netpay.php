@@ -116,6 +116,10 @@ $baseUrl = netpay_base_url();
 .np-card-title h2{margin:0;font-size:14px;font-weight:600;color:#1f2a44;}
 .np-card-title p{margin:3px 0 0;font-size:11px;color:#8a94a6;}
 .np-card-body{padding:4px 18px 14px;}
+.np-subhead{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 18px;border-top:1px solid #eef1f6;border-bottom:1px solid #eef1f6;background:#fbfcfe;}
+.np-sub-title{display:flex;align-items:center;gap:11px;}
+.np-subhead h3{margin:0;font-size:13px;font-weight:600;color:#1f2a44;}
+.np-subhead p{margin:3px 0 0;font-size:11px;color:#8a94a6;}
 .np-field{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:start;padding:12px 0;border-bottom:1px dashed #eef1f6;}
 .np-field:last-child{border-bottom:none;padding-bottom:4px;}
 .np-field > label{padding-top:8px;text-align:right;color:#5b6475;font-size:12px;}
@@ -191,7 +195,6 @@ $baseUrl = netpay_base_url();
     <nav class="np-tabs">
         <a href="#np-pricing" class="active">积分定价</a>
         <a href="#np-alipay">支付宝</a>
-        <a href="#np-alipay-face">支付宝当面付</a>
         <a href="#np-wechat">微信支付</a>
         <a href="#np-mazfu">码支付</a>
         <a href="#np-usdt">USDT</a>
@@ -263,7 +266,7 @@ $baseUrl = netpay_base_url();
         <div class="np-card-head">
             <div class="np-card-title">
                 <span class="np-ico np-ico-alipay">支</span>
-                <div><h2>标准支付宝</h2><p>手机网站支付（H5）</p></div>
+                <div><h2>支付宝</h2><p>手机网站支付（H5）与当面付扫码</p></div>
             </div>
             <?php echo netpay_admin_switch('alipay_enable', $config['alipay_enable']); ?>
         </div>
@@ -300,13 +303,13 @@ $baseUrl = netpay_base_url();
                 </div>
             </div>
         </div>
-    </section>
-
-    <section class="np-card" id="np-alipay-face">
-        <div class="np-card-head">
-            <div class="np-card-title">
+        <div class="np-subhead">
+            <div class="np-sub-title">
                 <span class="np-ico np-ico-alipay">面</span>
-                <div><h2>支付宝当面付</h2><p>当面付扫码（alipay.trade.precreate）</p></div>
+                <div>
+                    <h3>支付宝当面付</h3>
+                    <p>当面付扫码（alipay.trade.precreate）</p>
+                </div>
             </div>
             <?php echo netpay_admin_switch('alipay_face_enable', $config['alipay_face_enable']); ?>
         </div>
@@ -314,7 +317,7 @@ $baseUrl = netpay_base_url();
             <div class="np-field">
                 <label>接口配置</label>
                 <div class="np-control">
-                    <div class="np-note" style="margin-top:8px;">复用上方「标准支付宝」的 APPID、应用私钥、支付宝公钥与网关地址，无需重复填写；需在支付宝开放平台为应用签约「当面付」产品。</div>
+                    <div class="np-note" style="margin-top:8px;">复用上方支付宝的 APPID、应用私钥、支付宝公钥与网关地址，无需重复填写；需在支付宝开放平台为应用签约「当面付」产品。</div>
                 </div>
             </div>
             <div class="np-field">
@@ -623,6 +626,26 @@ $baseUrl = netpay_base_url();
         }
     }
 
+    var tabs = page.querySelectorAll('.np-tabs a');
+    var cards = page.querySelectorAll('.np-card');
+
+    function showTab(hash){
+        var target = (hash || '').replace(/^#/, '');
+        var matched = false;
+        for (var i = 0; i < cards.length; i++) {
+            if (cards[i].id === target) { matched = true; break; }
+        }
+        if (!matched && cards.length) { target = cards[0].id; }
+        for (var i = 0; i < tabs.length; i++) {
+            tabs[i].className = tabs[i].getAttribute('href') === '#' + target ? 'active' : '';
+        }
+        for (var i = 0; i < cards.length; i++) {
+            cards[i].style.display = cards[i].id === target ? '' : 'none';
+        }
+    }
+
+    showTab(tabs.length ? tabs[0].getAttribute('href') : '');
+
     page.onclick = function(e){
         var t = e.target || e.srcElement;
         if (t.className && (' ' + t.className + ' ').indexOf(' np-copy ') >= 0) {
@@ -638,12 +661,11 @@ $baseUrl = netpay_base_url();
             }
             return;
         }
-        var tabs = page.querySelectorAll('.np-tabs a');
         for (var i = 0; i < tabs.length; i++) {
             if (tabs[i] === t) {
-                for (var j = 0; j < tabs.length; j++) { tabs[j].className = ''; }
-                t.className = 'active';
-                break;
+                e.preventDefault();
+                showTab(tabs[i].getAttribute('href'));
+                return;
             }
         }
     };
