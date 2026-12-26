@@ -717,6 +717,349 @@ function upd_preflight_unique_indexes($db, $schema, $existing)
 	return $issues;
 }
 
+/* ================= 重复唯一键自动修复 ================= */
+function upd_parse_default($def)
+{
+	/* 去掉 COMMENT 内容，避免注释中的 default 字样干扰判断 */
+	$clean = preg_replace("/\s+COMMENT\s+'(?:[^'\\\\]|\\\\.)*'/i", '', $def);
+	if (!preg_match('/\bDEFAULT\s+(\'(?:[^\'\\\\]|\\\\.)*\'|[^\s,]+)/i', $clean, $m)) {
+		return array('has' => false, 'value' => null);
+	}
+	$v = $m[1];
+	if ($v !== '' && $v[0] === "'") {
+		$v = substr($v, 1, -1);
+		$v = str_replace(array("\\'", '\\\\'), array("'", '\\'), $v);
+		return array('has' => true, 'value' => $v);
+	}
+	if (strtoupper($v) === 'NULL') {
+		return array('has' => true, 'value' => null);
+	}
+	return array('has' => true, 'value' => $v);
+}
+
+function upd_old_index_map($db, $tableName)
+{
+	$tn = $db->real_escape_string($tableName);
+	$out = array();
+	$res = @$db->query("SELECT INDEX_NAME,NON_UNIQUE,GROUP_CONCAT(CONCAT(LOWER(COLUMN_NAME),IF(SUB_PART IS NULL,'',CONCAT('(',SUB_PART,')'))) ORDER BY SEQ_IN_INDEX) AS cols FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".$tn."' GROUP BY INDEX_NAME,NON_UNIQUE");
+	if ($res instanceof mysqli_result) {
+		while ($row = $res->fetch_assoc()) {
+			$out[strtoupper($row['INDEX_NAME'])] = array(
+				'cols' => strtolower($row['cols']),
+				'unique' => intval($row['NON_UNIQUE']) === 0
+			);
+		}
+		$res->free();
+	}
+	return $out;
+}
+
+function upd_old_columns_map($db, $tableName)
+{
+	$tn = $db->real_escape_string($tableName);
+	$out = array();
+	$res = @$db->query("SELECT COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".$tn."' ORDER BY ORDINAL_POSITION");
+	if ($res instanceof mysqli_result) {
+		while ($row = $res->fetch_assoc()) $out[strtolower($row['COLUMN_NAME'])] = $row;
+		$res->free();
+	}
+	return $out;
+}
+
+function upd_table_pk_column($db, $tableName)
+{
+	$tn = $db->real_escape_string($tableName);
+	$res = @$db->query("SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".$tn."' AND INDEX_NAME='PRIMARY' ORDER BY SEQ_IN_INDEX");
+	if (!($res instanceof mysqli_result)) return null;
+	$cols = array();
+	while ($row = $res->fetch_row()) $cols[] = $row[0];
+	$res->free();
+	return count($cols) === 1 ? $cols[0] : null;
+}
+
+function upd_new_column_effective_value($def)
+{
+	$nullable = !preg_match('/\bNOT\s+NULL\b/i', $def);
+	$d = upd_parse_default($def);
+	if ($d['has']) return $d['value'];
+	if ($nullable) return null;
+	$type = upd_normalize_type(upd_col_type($def));
+	if (preg_match('/^(tinyint|smallint|mediumint|int|integer|bigint|decimal|numeric|float|double|real|bit|bool|boolean|year)\b/', $type)) return '0';
+	if (preg_match('/^enum\(\s*\'((?:[^\'\\\\]|\\\\.)*)\'/i', $type, $m)) {
+		return str_replace(array("\\'", '\\\\'), array("'", '\\'), $m[1]);
+	}
+	if (preg_match('/^(datetime|timestamp)\b/', $type)) return '0000-00-00 00:00:00';
+	if (preg_match('/^date\b/', $type)) return '0000-00-00';
+	if (preg_match('/^time\b/', $type)) return '00:00:00';
+	return '';
+}
+
+function upd_column_char_length($def)
+{
+	$type = upd_normalize_type(upd_col_type($def));
+	if (preg_match('/^(?:var)?char\((\d+)\)/', $type, $m)) return (int)$m[1];
+	$map = array('tinytext' => 255, 'text' => 65535, 'mediumtext' => 16777215, 'longtext' => 4294967295);
+	return isset($map[$type]) ? $map[$type] : null;
+}
+
+function upd_sql_quote($db, $value)
+{
+	return "'".$db->real_escape_string((string)$value)."'";
+}
+
+function upd_unique_conflict_count($db, $tableName, $parts, $includeNulls = false)
+{
+	$tblSql = '`'.str_replace('`', '``', $tableName).'`';
+	$exprs = array();
+	$notNull = array();
+	foreach ($parts as $p) {
+		$c = '`'.str_replace('`', '``', $p['name']).'`';
+		$exprs[] = $p['prefix'] !== null ? 'LEFT('.$c.','.(int)$p['prefix'].')' : $c;
+		$notNull[] = $c.' IS NOT NULL';
+	}
+	$where = $includeNulls ? '' : ' WHERE '.implode(' AND ', $notNull);
+	$sql = 'SELECT COUNT(*) FROM (SELECT '.implode(',', $exprs).' FROM '.$tblSql.$where.' GROUP BY '.implode(',', $exprs).' HAVING COUNT(*)>1) AS `upd_conflict`';
+	$res = @$db->query($sql);
+	if (!($res instanceof mysqli_result)) return 0;
+	$row = $res->fetch_row();
+	$res->free();
+	return intval($row[0] ?? 0);
+}
+
+function upd_repair_ensure_column($db, $tableName, $table, $colDef, &$oldCols)
+{
+	$lc = strtolower($colDef['name']);
+	if (isset($oldCols[$lc])) return true;
+	$order = array();
+	foreach ($table['defs'] as $def) {
+		$c = upd_parse_column($def);
+		if ($c) $order[] = strtolower($c['name']);
+	}
+	$pos = array_search($lc, $order, true);
+	$prevCol = null;
+	for ($i = ($pos === false ? count($order) : $pos) - 1; $i >= 0; $i--) {
+		if (isset($oldCols[$order[$i]])) { $prevCol = $oldCols[$order[$i]]['COLUMN_NAME']; break; }
+	}
+	$sql = 'ALTER TABLE `'.str_replace('`', '``', $tableName).'` ADD COLUMN `'.str_replace('`', '``', $colDef['name']).'` '.$colDef['def']
+		.($prevCol !== null ? ' AFTER `'.str_replace('`', '``', $prevCol).'`' : ' FIRST');
+	if (!$db->query($sql)) {
+		upd_emit('warn', '表 '.$tableName.' 自动补齐列 '.$colDef['name'].' 失败：'.$db->error);
+		return false;
+	}
+	$oldCols[$lc] = array(
+		'COLUMN_NAME' => $colDef['name'],
+		'COLUMN_TYPE' => upd_col_type($colDef['def']),
+		'IS_NULLABLE' => preg_match('/\bNOT\s+NULL\b/i', $colDef['def']) ? 'NO' : 'YES',
+		'COLUMN_DEFAULT' => null,
+		'EXTRA' => ''
+	);
+	return true;
+}
+
+function upd_repair_single_column_unique($db, $tableName, $colInfo, $prefixLen)
+{
+	$col = $colInfo['COLUMN_NAME'];
+	$tblSql = '`'.str_replace('`', '``', $tableName).'`';
+	$colSql = '`'.str_replace('`', '``', $col).'`';
+	$pkName = upd_table_pk_column($db, $tableName);
+	if ($pkName === null) return 0;
+	$pkSql = '`'.str_replace('`', '``', $pkName).'`';
+	$type = upd_normalize_type($colInfo['COLUMN_TYPE']);
+	$maxLen = $prefixLen !== null ? (int)$prefixLen : 0;
+	if ($maxLen <= 0) {
+		if (preg_match('/^(?:var)?char\((\d+)\)/i', $type, $m)) {
+			$maxLen = (int)$m[1];
+		} elseif (preg_match('/^(tinytext|text|mediumtext|longtext)$/i', $type, $m)) {
+			$map = array('tinytext' => 255, 'text' => 65535, 'mediumtext' => 16777215, 'longtext' => 4294967295);
+			$maxLen = $map[strtolower($m[1])];
+		} else {
+			$maxLen = 191;
+		}
+	}
+	$nullable = (strtoupper((string)$colInfo['IS_NULLABLE']) === 'YES');
+	$keyExpr = $prefixLen !== null ? 'LEFT('.$colSql.','.(int)$prefixLen.')' : $colSql;
+	$fixed = 0;
+	$guard = 0;
+	while ($guard < 500) {
+		$guard++;
+		$res = @$db->query("SELECT ".$keyExpr." AS k, COUNT(*) AS c FROM ".$tblSql." WHERE ".$colSql." IS NOT NULL GROUP BY ".$keyExpr." HAVING c > 1 LIMIT 50");
+		if (!($res instanceof mysqli_result)) break;
+		$keys = array();
+		while ($r = $res->fetch_assoc()) $keys[] = (string)$r['k'];
+		$res->free();
+		if (empty($keys)) break;
+		$progress = false;
+		foreach ($keys as $k) {
+			$cond = $keyExpr.' = '.upd_sql_quote($db, $k);
+			$rr = @$db->query("SELECT ".$pkSql." AS pk, ".$colSql." AS v FROM ".$tblSql." WHERE ".$cond." ORDER BY ".$pkSql." ASC LIMIT 500");
+			if (!($rr instanceof mysqli_result)) continue;
+			$rows = array();
+			while ($x = $rr->fetch_assoc()) $rows[] = $x;
+			$rr->free();
+			$first = true;
+			foreach ($rows as $row) {
+				if ($first) { $first = false; continue; }
+				$val = (string)$row['v'];
+				$pkVal = $row['pk'];
+				$pkCond = is_numeric($pkVal) ? (string)$pkVal : upd_sql_quote($db, $pkVal);
+				if ($nullable && trim($val) === '') {
+					if ($db->query("UPDATE ".$tblSql." SET ".$colSql." = NULL WHERE ".$pkSql." = ".$pkCond)) {
+						$fixed++;
+						$progress = true;
+					}
+					continue;
+				}
+				$base = trim($val) === '' ? 'dup' : $val;
+				$suffix = '_'.$pkVal;
+				$candidate = $base;
+				for ($try = 1; $try <= 1000; $try++) {
+					$suf = $try === 1 ? $suffix : $suffix.'_'.$try;
+					$keep = $maxLen - strlen($suf);
+					if ($keep < 1) $keep = 1;
+					$head = function_exists('mb_substr') ? mb_substr($base, 0, $keep, 'UTF-8') : substr($base, 0, $keep);
+					$candidate = $head.$suf;
+					$chk = @$db->query("SELECT 1 FROM ".$tblSql." WHERE ".$keyExpr." = ".upd_sql_quote($db, $candidate)." AND ".$pkSql." <> ".$pkCond." LIMIT 1");
+					$exists = ($chk instanceof mysqli_result) && $chk->num_rows > 0;
+					if ($chk instanceof mysqli_result) $chk->free();
+					if (!$exists) break;
+				}
+				if ($db->query("UPDATE ".$tblSql." SET ".$colSql." = ".upd_sql_quote($db, $candidate)." WHERE ".$pkSql." = ".$pkCond)) {
+					$fixed++;
+					$progress = true;
+				}
+			}
+		}
+		if (!$progress) break;
+	}
+	return $fixed;
+}
+
+function upd_repair_multi_column_unique_delete($db, $tableName, $parts)
+{
+	$pkName = upd_table_pk_column($db, $tableName);
+	if ($pkName === null) return 0;
+	$tblSql = '`'.str_replace('`', '``', $tableName).'`';
+	$pkSql = '`'.str_replace('`', '``', $pkName).'`';
+	$joins = array();
+	$notNull = array();
+	foreach ($parts as $p) {
+		$c = '`'.str_replace('`', '``', $p['name']).'`';
+		$expr = $p['prefix'] !== null ? 'LEFT('.$c.','.(int)$p['prefix'].')' : $c;
+		$joins[] = 'a.'.$expr.' = b.'.$expr;
+		$notNull[] = 'a.'.$c.' IS NOT NULL';
+	}
+	$sql = 'DELETE a FROM '.$tblSql.' a INNER JOIN '.$tblSql.' b ON '.implode(' AND ', $joins)
+		.' AND a.'.$pkSql.' > b.'.$pkSql
+		.' WHERE '.implode(' AND ', $notNull);
+	if (!$db->query($sql)) return 0;
+	return max(0, (int)$db->affected_rows);
+}
+
+function upd_repair_backfill_unique_column($db, $tableName, $colDef)
+{
+	$tblSql = '`'.str_replace('`', '``', $tableName).'`';
+	$colSql = '`'.str_replace('`', '``', $colDef['name']).'`';
+	$type = upd_normalize_type(upd_col_type($colDef['def']));
+	$isString = (bool)preg_match('/^(?:var)?char|text/i', $type);
+	$db->query("SET @upd_legacy_seq := 0");
+	if ($isString) {
+		$maxLen = upd_column_char_length($colDef['def']);
+		if ($maxLen === null) $maxLen = 191;
+		$prefix = $maxLen >= 12 ? 'legacy_' : 'l';
+		$sql = "UPDATE ".$tblSql." SET ".$colSql." = CONCAT('".$prefix."', (@upd_legacy_seq := @upd_legacy_seq + 1))";
+	} else {
+		$sql = "UPDATE ".$tblSql." SET ".$colSql." = (@upd_legacy_seq := @upd_legacy_seq + 1)";
+	}
+	if ($db->query($sql)) return max(0, (int)$db->affected_rows);
+	return 0;
+}
+
+function upd_repair_duplicate_unique_indexes($db, $schema, $existing)
+{
+	$totalFixed = 0;
+	foreach ($schema as $tableName => $table) {
+		if (!isset($existing[$tableName])) continue;
+		$oldIdx = upd_old_index_map($db, $tableName);
+		$oldCols = upd_old_columns_map($db, $tableName);
+		if (empty($oldCols)) continue;
+		$colDefs = array();
+		foreach ($table['defs'] as $def) {
+			$c = upd_parse_column($def);
+			if ($c) $colDefs[strtolower($c['name'])] = $c;
+		}
+		foreach ($table['defs'] as $def) {
+			$idx = upd_parse_index($def);
+			if (!$idx || !$idx['unique'] || empty($idx['cols'])) continue;
+			$key = strtoupper($idx['name']);
+			$newCompareCols = strtolower(str_replace('`', '', implode(',', $idx['raw_cols'])));
+			$needsUnique = !isset($oldIdx[$key])
+				|| !$oldIdx[$key]['unique']
+				|| $oldIdx[$key]['cols'] !== $newCompareCols;
+			if (!$needsUnique) continue;
+
+			$parts = array();
+			$skip = false;
+			foreach ($idx['cols'] as $i => $cname) {
+				$lc = strtolower($cname);
+				$raw = isset($idx['raw_cols'][$i]) ? $idx['raw_cols'][$i] : '';
+				$prefixLen = null;
+				if (preg_match('/\(\s*(\d+)\s*\)$/', $raw, $pm)) $prefixLen = (int)$pm[1];
+				if (isset($oldCols[$lc])) {
+					$parts[] = array('name' => $oldCols[$lc]['COLUMN_NAME'], 'existing' => true, 'prefix' => $prefixLen);
+				} else {
+					if (!isset($colDefs[$lc])) { $skip = true; break; }
+					$cd = $colDefs[$lc];
+					if (stripos($cd['def'], 'auto_increment') !== false) { $skip = true; break; }
+					$eff = upd_new_column_effective_value($cd['def']);
+					if ($eff === null) { $skip = true; break; }
+					$parts[] = array('name' => $cd['name'], 'existing' => false, 'prefix' => $prefixLen);
+				}
+			}
+			if ($skip || empty($parts)) continue;
+
+			/* 先补齐唯一索引涉及的新增列，便于检测与回填 */
+			foreach ($parts as $pi => $p) {
+				if ($p['existing']) continue;
+				$cd = $colDefs[strtolower($p['name'])];
+				if (!upd_repair_ensure_column($db, $tableName, $table, $cd, $oldCols)) {
+					$skip = true;
+					break;
+				}
+			}
+			if ($skip) continue;
+
+			$groups = upd_unique_conflict_count($db, $tableName, $parts, $idx['name'] === 'PRIMARY');
+			if ($groups <= 0) continue;
+
+			$fixed = 0;
+			$newPart = null;
+			foreach ($parts as $p) {
+				if (!$p['existing']) { $newPart = $p; break; }
+			}
+			if ($newPart !== null) {
+				$cd = $colDefs[strtolower($newPart['name'])];
+				$fixed = upd_repair_backfill_unique_column($db, $tableName, $cd);
+				if ($fixed > 0) {
+					upd_emit('warn', '表 '.$tableName.' 的唯一索引 '.$idx['name'].' 存在重复数据，已为新增列 '.$newPart['name'].' 回填唯一值（'.$fixed.' 行）');
+				}
+			} elseif (count($parts) === 1) {
+				$p = $parts[0];
+				$fixed = upd_repair_single_column_unique($db, $tableName, $oldCols[strtolower($p['name'])], $p['prefix']);
+				if ($fixed > 0) {
+					upd_emit('warn', '表 '.$tableName.' 的唯一索引 '.$idx['name'].' 存在重复数据，已自动修复 '.$p['name'].'（'.$fixed.' 行）');
+				}
+			} else {
+				$fixed = upd_repair_multi_column_unique_delete($db, $tableName, $parts);
+				if ($fixed > 0) {
+					upd_emit('warn', '表 '.$tableName.' 的唯一索引 '.$idx['name'].' 存在重复数据，已自动删除重复行（'.$fixed.' 行）');
+				}
+			}
+			$totalFixed += $fixed;
+		}
+	}
+	return $totalFixed;
+}
+
 function upd_apply_schema($sql)
 {
 	global $cfg_dbprefix;
@@ -737,6 +1080,11 @@ function upd_apply_schema($sql)
 	$res->free();
 
 	try {
+		/* 自动修复旧数据中会导致唯一索引创建失败的重复值（空串、重复键、新增唯一列等） */
+		$repairedRows = upd_repair_duplicate_unique_indexes($db, $schema, $existing);
+		if ($repairedRows > 0) {
+			upd_emit('warn', '已自动修复旧数据重复值共 '.$repairedRows.' 处，继续执行升级');
+		}
 		$uniqueIssues = upd_preflight_unique_indexes($db, $schema, $existing);
 	} catch (Throwable $e) {
 		$db->close();
@@ -744,7 +1092,7 @@ function upd_apply_schema($sql)
 	}
 	if ($uniqueIssues) {
 		$db->close();
-		return array($stats, '唯一索引预检查未通过，尚未修改表结构：'.implode('；', $uniqueIssues).'。请先备份并定向清理重复数据；系统不会自动删除重复记录。');
+		return array($stats, '唯一索引预检查未通过，尚未修改表结构：'.implode('；', $uniqueIssues).'。自动修复后仍存在重复数据（可能缺少主键或修复失败），请先备份并定向清理重复数据。');
 	}
 
 	foreach ($schema as $tableName => $table) {
@@ -864,9 +1212,14 @@ function upd_apply_schema($sql)
 		$needConvert = (strcasecmp((string)$existing[$tableName]['TABLE_COLLATION'], 'utf8mb4_unicode_ci') !== 0);
 		$engineDiff = (strcasecmp((string)$existing[$tableName]['ENGINE'], 'InnoDB') !== 0);
 		if ($needConvert || $engineDiff || !empty($clauses)) {
-			$clauses[] = $needConvert
-				? 'CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
-				: 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci';
+			if ($needConvert) {
+				$clauses[] = 'CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
+				if ($engineDiff) {
+					$clauses[] = 'ENGINE=InnoDB';
+				}
+			} else {
+				$clauses[] = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci';
+			}
 		}
 
 		if (!empty($clauses)) {
