@@ -1,4 +1,7 @@
 <?php 
+header('Content-Type:text/html;charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 require_once(dirname(__FILE__)."/config.php");
 require_once(sea_INC."/image.func.php");
 if($cfg_photo_support=='')
@@ -58,6 +61,10 @@ if($dopost=="save")
 	$fp = fopen($ImageWaterConfigFile,"w") or die("写入文件 $ImageWaterConfigFile 失败，请检查权限！");
 	fwrite($fp,$configstr);
 	fclose($fp);
+	clearstatcache(true, $ImageWaterConfigFile);
+	if (function_exists('opcache_invalidate')) {
+		@opcache_invalidate($ImageWaterConfigFile, true);
+	}
 	ShowMsg("成功更改图片水印设置！","admin_config_mark.php");
 	exit();
 }

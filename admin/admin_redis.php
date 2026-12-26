@@ -1,5 +1,7 @@
 <?php
 header('Content-Type:text/html;charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 require_once(dirname(__FILE__) . '/config.php');
 require_once sea_INC . '/meiliserach.php';
 require_once sea_INC . '/meili_search.php';

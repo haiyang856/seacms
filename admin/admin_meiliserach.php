@@ -7,6 +7,8 @@
  * - 修复 PHP-FPM 下 nohup 无法 detach 导致重建索引后台进程立即退出的问题。
  */
 header('Content-Type:text/html;charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 require_once(dirname(__FILE__) . '/config.php');
 require_once sea_INC . '/meiliserach.php';
 require_once sea_INC . '/meili_search.php';

@@ -104,6 +104,10 @@ function redis_opt_config_save(array $cfg)
         @unlink($tmp);
         return false;
     }
+    clearstatcache(true, $file);
+    if (function_exists('opcache_invalidate')) {
+        @opcache_invalidate($file, true);
+    }
     redis_opt_config_read(true);
     return true;
 }
@@ -158,6 +162,10 @@ function redis_cache_config_save(array $updates)
     if (!@rename($tmp, $file)) {
         @unlink($tmp);
         return false;
+    }
+    clearstatcache(true, $file);
+    if (function_exists('opcache_invalidate')) {
+        @opcache_invalidate($file, true);
     }
     redis_cache_config_read(true);
     return true;

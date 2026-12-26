@@ -1,4 +1,7 @@
 <?php 
+header('Content-Type:text/html;charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 if(function_exists("opcache_reset")){opcache_reset();} 
 require_once(dirname(__FILE__)."/config.php");
 CheckPurview();
@@ -305,6 +308,8 @@ if($dopost=="save")
 	fwrite($fp,$configstr);
 	fwrite($fp,"?".">");
 	fclose($fp);
+	clearstatcache(true, $configfile);
+	if(function_exists('opcache_invalidate')){@opcache_invalidate($configfile, true);}
 	$fpp = fopen($m_file,'r');
 	$player = fread($fpp,filesize($m_file));
 	fclose($fpp);

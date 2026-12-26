@@ -3364,13 +3364,23 @@ function RWCache($name,$value='') {
     if('' !== $value) {
         if(is_null($value)) {
             // 删除缓存
-            return unlink($filename);
+            $ok = unlink($filename);
+            clearstatcache(true, $filename);
+            if (function_exists('opcache_invalidate')) {
+                @opcache_invalidate($filename, true);
+            }
+            return $ok;
         }else{
             // 缓存数据
             $dir   =  dirname($filename);
             // 目录不存在则创建
             if(!is_dir($dir))  mkdir($dir);
-            return file_put_contents($filename,"<?php \nreturn ".var_export($value,true).";\n?>");
+            $ok = file_put_contents($filename,"<?php \nreturn ".var_export($value,true).";\n?>");
+            clearstatcache(true, $filename);
+            if (function_exists('opcache_invalidate')) {
+                @opcache_invalidate($filename, true);
+            }
+            return $ok;
         }
     }
     if(isset($_cache[$name])) return $_cache[$name];

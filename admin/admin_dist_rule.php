@@ -1,4 +1,7 @@
 <?php
+header('Content-Type:text/html;charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 require_once(dirname(__FILE__) . '/admin_dist_inc.php');
 CheckPurview();
 
@@ -105,6 +108,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (@file_put_contents(sea_ROOT . '/data/admin/dist.php', $content) === false) {
             ShowMsg('配置文件写入失败，请检查 data/admin 目录权限', $pageUrl);
             exit;
+        }
+        clearstatcache(true, sea_ROOT . '/data/admin/dist.php');
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate(sea_ROOT . '/data/admin/dist.php', true);
         }
         dist_log(0, 'config_update', 'config', 'dist', null, $fields, 2, 0, '保存分销基础配置');
         ShowMsg('配置已保存', $pageUrl);

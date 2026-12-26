@@ -1,5 +1,7 @@
 <?php 
 header('Content-Type:text/html;charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 require_once(dirname(__FILE__)."/config.php");
 CheckPurview();
 if($action=="set")
@@ -21,6 +23,11 @@ if($action=="set")
 	$str.=" ?>";
 	fwrite($open,$str);
 	fclose($open);
+	$notifyCfgFile = dirname(__FILE__).'/../data/admin/notify.php';
+	clearstatcache(true, $notifyCfgFile);
+	if (function_exists('opcache_invalidate')) {
+		@opcache_invalidate($notifyCfgFile, true);
+	}
 	ShowMsg("成功保存设置!","admin_notify.php");
 	exit;
 }

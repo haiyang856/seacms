@@ -349,6 +349,10 @@ function netpay_save_config($config)
         return array(false, '替换配置文件失败，请检查目录权限');
     }
     @chmod($file, 0640);
+    clearstatcache(true, $file);
+    if (function_exists('opcache_invalidate')) {
+        @opcache_invalidate($file, true);
+    }
     return array(true, '');
 }
 

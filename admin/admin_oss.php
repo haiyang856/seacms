@@ -2,6 +2,9 @@
 /**
  * 后台 - 对象存储配置与一键迁移
  */
+header('Content-Type:text/html;charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 require_once(dirname(__FILE__) . "/config.php");
 require_once(sea_INC . "/oss/bootstrap.php");
 CheckPurview();

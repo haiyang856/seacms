@@ -133,6 +133,10 @@ class SeaStorageManager
         $content = "<?php\n// 对象存储配置（由后台自动生成）\n\$cfg_oss = " . var_export($clean, true) . ";\n?>";
         $ok = @file_put_contents(self::configPath(), $content, LOCK_EX);
         if ($ok !== false) {
+            clearstatcache(true, self::configPath());
+            if (function_exists('opcache_invalidate')) {
+                @opcache_invalidate(self::configPath(), true);
+            }
             self::$config = $clean;
             self::$driver = null;
         }

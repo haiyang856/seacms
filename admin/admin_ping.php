@@ -1,11 +1,13 @@
 <?php 
 header('Content-Type:text/html;charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 require_once(dirname(__FILE__)."/config.php");
 CheckPurview();
 if($action=="set")
 {
 	admin_csrf_check();
-	$pingfile = "../data/admin/ping.php";
+	$pingfile = dirname(__FILE__).'/../data/admin/ping.php';
 	//先读取旧配置，部分提交时保留未提供的键，避免清空配置
 	$old = array('weburl'=>'','token'=>'');
 	if(file_exists($pingfile))
@@ -31,6 +33,10 @@ if($action=="set")
 	$str.=" ?>";
 	fwrite($open,$str);
 	fclose($open);
+	clearstatcache(true, $pingfile);
+	if (function_exists('opcache_invalidate')) {
+		@opcache_invalidate($pingfile, true);
+	}
 	ShowMsg("成功保存设置!","admin_ping.php");
 	exit;
 }
