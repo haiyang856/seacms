@@ -74,7 +74,7 @@ $adminGroupMenu = array(
 // 个别脚本按 action 进一步收窄权限：未列出的动作一律拒绝
 $adminGroupAction = array(
 	3 => array(
-		'admin_ajax.php' => array('updatecache'),
+		'admin_ajax.php' => array('updatecache','checkversion'),
 	),
 );
 function AdminGroupAllow($groupid, $script, $action = '')
