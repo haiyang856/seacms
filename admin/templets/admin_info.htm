@@ -500,7 +500,7 @@ $row=$dsql->GetOne("select count(*) as dd from sea_data where DATE_FORMAT(from_u
 $row=$dsql->GetOne("select count(*) as dd from sea_data where v_recycled=1");$row=is_array($row)?$row:array(); $n4=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_data where v_commend>0 AND v_recycled != 1");$row=is_array($row)?$row:array(); $n5=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_data where v_state>0 AND v_recycled != 1");$row=is_array($row)?$row:array(); $n6=$row['dd'];
-$row=$dsql->GetOne("select count(*) as dd from sea_data where v_isunion=1 AND v_recycled != 1");$row=is_array($row)?$row:array(); $n7=$row['dd'];
+$row=$dsql->GetOne("select count(*) as dd from sea_data where v_isunion=1");$row=is_array($row)?$row:array(); $n7=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_data where v_psd != '' AND v_recycled != 1");$row=is_array($row)?$row:array(); $n8=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_data where v_money !=0 AND v_recycled != 1");$row=is_array($row)?$row:array(); $n9=$row['dd'];
 $row=$dsql->GetOne("select count(*) as dd from sea_data");$row=is_array($row)?$row:array(); $n=$row['dd'];
