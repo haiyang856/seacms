@@ -9,7 +9,101 @@ if(empty($action))
 }
 $id = empty($id) ? 0 : intval($id);
 
-if($action=="gettopicdes")
+if($action=="checkversion")
+{
+	@header('Content-Type: application/json; charset=utf-8');
+	@header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+	$verRepo      = 'haiyang856/seacms';
+	$verBranch    = 'main';
+	$verLocalFile = sea_ROOT.'/data/admin/ver.json';
+	$verCacheFile = sea_ROOT.'/data/admin/ver_check.json';
+	$verCacheTTL  = 86400;
+
+	$verNorm = function($data) {
+		if (!is_array($data) || !isset($data['ver'])) return null;
+		return array(
+			'ver'  => (string)$data['ver'],
+			'time' => isset($data['time']) ? (int)$data['time'] : 0,
+			'info' => (isset($data['info']) && is_array($data['info'])) ? $data['info'] : array()
+		);
+	};
+	$verLocal = array('ver' => '', 'time' => 0, 'info' => array());
+	if (is_file($verLocalFile)) {
+		$tmp = $verNorm(json_decode(@file_get_contents($verLocalFile), true));
+		if ($tmp !== null) $verLocal = $tmp;
+	}
+
+	$verRemote = null;
+	$verCacheFresh = false;
+	if (is_file($verCacheFile)) {
+		$verCached = json_decode(@file_get_contents($verCacheFile), true);
+		if (is_array($verCached) && isset($verCached['ctime'], $verCached['data'])) {
+			$verRemote = $verNorm($verCached['data']);
+			if ($verRemote !== null && time() - (int)$verCached['ctime'] < $verCacheTTL) {
+				$verCacheFresh = true;
+			}
+		}
+	}
+
+	if (!$verCacheFresh) {
+		$verRaw  = 'https://raw.githubusercontent.com/'.$verRepo.'/'.$verBranch.'/data/admin/ver.json';
+		// 优先走国内可用代理，最后再直连 GitHub，单次连接超时缩短为 2 秒
+		$verUrls = array(
+			'https://ghproxy.net/'.$verRaw,
+			'https://gh-proxy.com/'.$verRaw,
+			'https://ghfast.top/'.$verRaw,
+			$verRaw
+		);
+		$verFetched = null;
+		if (function_exists('curl_init')) {
+			$verStart = microtime(true);
+			foreach ($verUrls as $verUrl) {
+				if (microtime(true) - $verStart > 5) break;
+				$ch = curl_init($verUrl);
+				curl_setopt_array($ch, array(
+					CURLOPT_RETURNTRANSFER => true,
+					CURLOPT_FOLLOWLOCATION => true,
+					CURLOPT_MAXREDIRS      => 5,
+					CURLOPT_CONNECTTIMEOUT => 2,
+					CURLOPT_TIMEOUT        => 3,
+					CURLOPT_SSL_VERIFYPEER => true,
+					CURLOPT_SSL_VERIFYHOST => 2,
+					CURLOPT_USERAGENT      => 'SeaCMS-Updater/1.0'
+				));
+				$body = curl_exec($ch);
+				$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+				if ($body === false || $code < 200 || $code >= 400) continue;
+				$tmp = $verNorm(json_decode($body, true));
+				if ($tmp !== null) {
+					$verFetched = $tmp;
+					break;
+				}
+			}
+		}
+		if ($verFetched !== null) {
+			$verRemote = $verFetched;
+			@file_put_contents($verCacheFile, json_encode(array(
+				'ctime' => time(),
+				'data'  => $verFetched
+			), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+		}
+	}
+
+	if ($verRemote === null) {
+		echo json_encode(array('ok' => 0, 'msg' => '无法获取最新版本信息'), JSON_UNESCAPED_UNICODE);
+		exit();
+	}
+	echo json_encode(array(
+		'ok'            => 1,
+		'hasNew'        => ((int)$verRemote['time'] !== (int)$verLocal['time']),
+		'remoteVer'     => $verRemote['ver'],
+		'remoteTimeText'=> $verRemote['time'] > 0 ? date('Y-m-d', $verRemote['time']) : '未知',
+		'localVer'      => $verLocal['ver'] !== '' ? $verLocal['ver'] : '未知',
+		'localTimeText' => $verLocal['time'] > 0 ? date('Y-m-d', $verLocal['time']) : '未知'
+	), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	exit();
+}
+elseif($action=="gettopicdes")
 {
 	$query="select des from `sea_topic` where id='$id'";
 	$row=$dsql->GetOne($query);
