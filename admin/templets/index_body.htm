@@ -159,21 +159,20 @@ a{text-decoration:none;color:inherit}
   </div>
 </div>
 
-<?php if(!empty($updTipHasNew) && is_array($updTipRemoteVer)): ?>
-<!-- 升级提示 -->
-<div class="update-tip">
+<?php $updTipShow = !empty($updTipHasNew) && is_array($updTipRemoteVer); ?>
+<!-- 升级提示（缓存过期时由前端异步检测后刷新） -->
+<div class="update-tip" id="updateTip" style="<?php echo $updTipShow ? '' : 'display:none;'; ?>" data-need-check="<?php echo !empty($updTipNeedCheck) ? '1' : '0'; ?>">
   <div class="update-tip-icon">
     <svg class="upd-arrow" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>
   </div>
   <div class="update-tip-text">
-    发现新版本 <b>V<?php echo htmlspecialchars($updTipRemoteVer['ver'], ENT_QUOTES, 'utf-8'); ?></b>
-    <span class="update-tip-time"><?php echo htmlspecialchars($updTipRemoteTimeText, ENT_QUOTES, 'utf-8'); ?></span>
-    <span class="update-tip-note">当前版本 V<?php echo htmlspecialchars($updTipLocalVer['ver'] !== '' ? $updTipLocalVer['ver'] : '未知', ENT_QUOTES, 'utf-8'); ?></span>
-    <span class="update-tip-time"><?php echo htmlspecialchars($updTipLocalTimeText, ENT_QUOTES, 'utf-8'); ?></span>
+    发现新版本 <b>V<span class="js-upd-ver"><?php echo htmlspecialchars($updTipShow ? $updTipRemoteVer['ver'] : '', ENT_QUOTES, 'utf-8'); ?></span></b>
+    <span class="update-tip-time js-upd-rtime"><?php echo htmlspecialchars($updTipShow ? $updTipRemoteTimeText : '', ENT_QUOTES, 'utf-8'); ?></span>
+    <span class="update-tip-note">当前版本 V<span class="js-upd-lver"><?php echo htmlspecialchars($updTipLocalVer['ver'] !== '' ? $updTipLocalVer['ver'] : '未知', ENT_QUOTES, 'utf-8'); ?></span></span>
+    <span class="update-tip-time js-upd-ltime"><?php echo htmlspecialchars($updTipLocalTimeText, ENT_QUOTES, 'utf-8'); ?></span>
   </div>
   <a class="update-tip-btn" href="javascript:void(0);" onclick="parent.addTab('admin_update.php','在线升级');return false;">立即升级</a>
 </div>
-<?php endif; ?>
 
 <!-- 两列主内容区 -->
 <div class="main-grid">
@@ -534,6 +533,32 @@ a{text-decoration:none;color:inherit}
 viewFoot();
 ?>
 </div>
+
+<script type="text/javascript">
+(function(){
+  var tip = document.getElementById('updateTip');
+  if(!tip || tip.getAttribute('data-need-check') !== '1') return;
+  if(typeof XMLHttpRequest === 'undefined') return;
+  var meta = document.querySelector('meta[name="csrf-token"]');
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', 'admin_ajax.php', true);
+  xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+  xhr.onreadystatechange = function(){
+    if(xhr.readyState !== 4 || xhr.status !== 200) return;
+    var res;
+    try { res = JSON.parse(xhr.responseText); } catch(e) { return; }
+    if(!res || res.ok !== 1) return;
+    if(!res.hasNew){ tip.style.display = 'none'; return; }
+    var q = function(sel){ return tip.querySelector(sel); };
+    var v = q('.js-upd-ver'); if(v) v.textContent = res.remoteVer || '';
+    var rt = q('.js-upd-rtime'); if(rt) rt.textContent = res.remoteTimeText || '';
+    var lv = q('.js-upd-lver'); if(lv) lv.textContent = res.localVer || '未知';
+    var lt = q('.js-upd-ltime'); if(lt) lt.textContent = res.localTimeText || '';
+    tip.style.display = '';
+  };
+  xhr.send('action=checkversion' + (meta ? '&csrf_token=' + encodeURIComponent(meta.content) : ''));
+})();
+</script>
 
 </body>
 </html>
