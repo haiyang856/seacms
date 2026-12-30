@@ -7,7 +7,7 @@ var adsTime=3;
 var jxAname="云播A";
 var jxBname="云播B";
 var jxCname="云播C";
-var jxDname="云播 D";
+var jxDname="云播D";
 var jxEname="云播E";
 var jxFname="";
 var jxGname="";
@@ -22,7 +22,7 @@ var jxFapi="";
 var jxGapi="";
 var jxHapi="";
 var jxIapi="";
-var forcejx="dm";
+var forcejx="no";
 var unforcejx="swf#iframe#url#xigua#ffhd#jjvod#yunpan";
 var unforcejxARR = unforcejx.split('#');
 
