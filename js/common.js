@@ -389,3 +389,65 @@ function   getUrlArgs()
 
 
 //
+// 播放器页面级全屏桥接（移动端弹幕播放器在 iframe 内，需由父页面铺满视口）；默认模板自带同名实现，会覆盖本兜底逻辑。
+(function(){
+	if (window.seaPlayerSetFullscreen) return;
+	var STYLE_ID = 'sea-player-generic-fullscreen-style';
+	function ensureStyle() {
+		if (document.getElementById(STYLE_ID)) return;
+		var style = document.createElement('style');
+		style.id = STYLE_ID;
+		style.textContent = '[data-sea-player-fullscreen="1"]{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;z-index:99999!important;display:block!important;width:100vw!important;max-width:none!important;height:100vh!important;height:100dvh!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#000!important;}[data-sea-player-fullscreen="1"]>#cciframe{position:absolute!important;top:0;left:0;width:100%!important;height:100%!important;border:0;}[data-sea-player-fullscreen="1"]>*:not(#cciframe){display:none!important;}html.sea-player-fullscreen-lock,body.sea-player-fullscreen-lock{overflow:hidden!important;background:#000!important;}';
+		(document.head || document.documentElement).appendChild(style);
+	}
+	function getStage() {
+		var iframe = document.getElementById('cciframe');
+		return iframe && iframe.parentElement ? iframe.parentElement : null;
+	}
+	window.seaPlayerSetFullscreen = function(open) {
+		ensureStyle();
+		var box = getStage();
+		if (!box) return;
+		open = !!open;
+		if (open) box.setAttribute('data-sea-player-fullscreen', '1');
+		else box.removeAttribute('data-sea-player-fullscreen');
+		if (document.body) document.body.classList.toggle('sea-player-fullscreen-lock', open);
+		document.documentElement.classList.toggle('sea-player-fullscreen-lock', open);
+		var iframe = document.getElementById('cciframe');
+		try {
+			if (iframe && iframe.contentWindow && typeof iframe.contentWindow.seaPlayerFullscreenState === 'function') {
+				iframe.contentWindow.seaPlayerFullscreenState(open);
+			}
+		} catch (e) { /* 跨域或播放器尚未就绪时忽略 */ }
+	};
+	document.addEventListener('keydown', function(event) {
+		if (event.key !== 'Escape') return;
+		if (!document.querySelector('[data-sea-player-fullscreen="1"]')) return;
+		event.preventDefault();
+		event.stopPropagation();
+		window.seaPlayerSetFullscreen(false);
+	}, true);
+	(function restoreEpisodeFullscreen() {
+		var key = 'sea_web_keep_fullscreen';
+		var keep = false;
+		try {
+			keep = window.sessionStorage.getItem(key) === '1';
+			window.sessionStorage.removeItem(key);
+		} catch (e) { return; }
+		if (!keep) return;
+		function restore() {
+			var iframe = document.getElementById('cciframe');
+			if (!iframe) return false;
+			if (window.seaPlayerSetFullscreen) window.seaPlayerSetFullscreen(true);
+			return true;
+		}
+		function start() {
+			var iframe = document.getElementById('cciframe');
+			if (iframe) iframe.addEventListener('load', restore, { once: true });
+			restore();
+			setTimeout(restore, 300);
+		}
+		if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+		else start();
+	})();
+})();
