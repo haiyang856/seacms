@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>海洋原生播放</title>
+<link rel="stylesheet" href="../artplayer/sea-player.css?v=20261230art1">
+<style>
+html,body{margin:0;width:100%;height:100%;background:#08090c;overflow:hidden}
+#seaPlayer{position:relative;width:100%;height:100%;background:#08090c;overflow:hidden;color:#fff;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+.sea-native-shell .sea-art-mount,.sea-native-shell .art-video-player{position:absolute;inset:0;width:100%;height:100%;background:#08090c}
+.sea-native-shell .sea-sound-hint{position:absolute;right:12px;top:12px;z-index:40;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid rgba(255,255,255,.18);border-radius:18px;background:rgba(16,18,24,.86);color:#fff;font-size:13px;line-height:1;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-4px);transition:opacity .18s ease,transform .18s ease,visibility .18s ease;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.sea-native-shell .sea-sound-hint svg{flex:0 0 auto;width:19px;height:19px;color:#ffb454}
+.sea-native-shell .sea-sound-hint.is-visible{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
+.sea-native-shell .sea-trial-tip{position:absolute;left:12px;bottom:76px;z-index:36;pointer-events:none;padding:4px 10px;border:1px solid rgba(255,255,255,.16);border-radius:6px;background:rgba(40,40,44,.72);color:#f0f0f2;font-size:12px;line-height:18px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sea-native-shell .sea-playback-notice{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:70;max-width:82%;padding:18px 22px;border-radius:10px;background:rgba(8,9,12,.88);color:#fff;text-align:center;font-size:14px;line-height:1.7}
+.sea-native-shell .sea-native-toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:40;max-width:80%;padding:10px 18px;border-radius:10px;background:rgba(8,10,14,.92);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:15px;line-height:1.5;text-align:center;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="seaPlayer" class="sea-native-shell">
+  <div id="artMount" class="sea-art-mount"></div>
+</div>
+<script src="../artplayer/artplayer.min.js?v=5.4.0"></script>
+<script src="../artplayer/sea-ads.js?v=20261217media1"></script>
+<script src="../artplayer/sea-playback.js?v=20261217fullscreen1"></script>
+<script>
+(function(){
+  'use strict';
+  function qs(name){var m=new RegExp('(^|&)'+name+'=([^&]*)(&|$)').exec(location.search.slice(1));return m?decodeURIComponent(m[2]):'';}
+  var rawUrl=window.parent&&parent.now?parent.now:qs('url');
+  if(rawUrl.indexOf('%')>=0){try{rawUrl=decodeURIComponent(rawUrl);}catch(e){}}
+  var urlParts=String(rawUrl).split('|');
+  var mediaUrl=urlParts[0];
+  var vid=Number(window.parent.vid||qs('vid'))||0;
+  var sourceNo=Number(window.parent.vfrom!=null?parent.vfrom:qs('vfrom'))||0;
+  var episodeNo=Number(window.parent.vpart!=null?parent.vpart:qs('vpart'))||0;
+  var pn='art';
+  try{pn=window.parent&&window.parent.pn?window.parent.pn:(qs('from')||'art');}catch(e){pn=qs('from')||'art';}
+  var nextPage='';
+  var prePage='';
+  try{nextPage=window.parent.nextPage||'';}catch(e){}
+  try{prePage=window.parent.prePage||'';}catch(e){}
+  var member={uid:0,username:''};
+  try{member=JSON.parse(localStorage.getItem('sea_member')||'null')||member;}catch(e){}
+  if(window.parent.seaMember)member=window.parent.seaMember;
+  var shell=document.getElementById('seaPlayer');
+  var ads=null,access=null;
+  var PROGRESS_KEY='sea_player_progress_v1';
+  function progressId(){
+    if(vid)return 'v'+vid+'_'+sourceNo+'_'+episodeNo;
+    var h=0;for(var i=0;i<mediaUrl.length;i++)h=((h<<5)-h+mediaUrl.charCodeAt(i))|0;
+    return 'u'+(h>>>0);
+  }
+  function readProgressStore(){
+    try{return JSON.parse(localStorage.getItem(PROGRESS_KEY)||'{}')||{};}catch(e){return {};}
+  }
+  function loadProgress(){
+    var store=readProgressStore(),item=store[progressId()];
+    if(!item)return 0;
+    if(Date.now()-(Number(item.at)||0)>30*24*3600*1000){
+      delete store[progressId()];
+      try{localStorage.setItem(PROGRESS_KEY,JSON.stringify(store));}catch(e){}
+      return 0;
+    }
+    return Math.max(0,Number(item.t)||0);
+  }
+  function saveProgress(){
+    if(!art||!video)return;
+    var t=Number(art.currentTime)||0,d=Number(video.duration)||0;
+    if(!isFinite(t)||t<1)return;
+    var store=readProgressStore(),id=progressId();
+    if(d>0&&t>=d-2)delete store[id];
+    else store[id]={t:Math.floor(t),d:Math.floor(d||0),at:Date.now()};
+    try{localStorage.setItem(PROGRESS_KEY,JSON.stringify(store));}catch(e){}
+  }
+  function clearProgress(){
+    var store=readProgressStore();delete store[progressId()];
+    try{localStorage.setItem(PROGRESS_KEY,JSON.stringify(store));}catch(e){}
+  }
+  var parentDmTime=0;
+  try{parentDmTime=Number(new URLSearchParams(parent.location.search).get('dmtime'))||0;}catch(e){}
+  var resume=Number(qs('dmtime')||parentDmTime||0)||loadProgress();
+  var trialLimit=0,trialLocked=false,endedHandled=false;
+
+  function notice(msg){
+    if(!msg)return;
+    var el=document.createElement('div');el.className='sea-native-toast';el.textContent=msg;
+    shell.appendChild(el);
+    setTimeout(function(){el.remove();},4000);
+  }
+  function loadAccess(){
+    if(!vid)return;
+    window.seaCb=function(data){
+      access=data&&data.s;
+      if(!access)return;
+      trialLimit=Number(access.try||0);
+    };
+    var script=document.createElement('script');script.src='/include/ass.php?url=art&vid='+vid+'&vfrom='+sourceNo+'&vpart='+episodeNo+'&cb=seaCb';document.body.appendChild(script);
+  }
+  function isHls(url){return /\.m3u8(\?|$)/i.test(url);}
+  function isFlv(url){return /\.flv(\?|$)/i.test(url);}
+  function isDash(url){return /\.mpd(\?|$)/i.test(url);}
+  function loadScript(src){return new Promise(function(resolve,reject){var s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=reject;document.body.appendChild(s);});}
+
+  var art=new Artplayer({
+    container:document.getElementById('artMount'),
+    url:'',
+    autoplay:false,
+    preload:'auto',
+    playsInline:true,
+    isLive:false,
+    muted:false,
+    volume:1,
+    theme:'#ff8a00',
+    lang:'zh-cn',
+    setting:true,
+    playbackRate:true,
+    aspectRatio:true,
+    screenshot:false,
+    flip:false,
+    fullscreen:true,
+    fullscreenWeb:true,
+    pip:false,
+    airplay:false,
+    subtitleOffset:false,
+    miniProgressBar:!/Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent),
+    mutex:true,
+    hotkey:true,
+    lock:true,
+    gesture:true,
+    fastForward:false,
+    autoPlayback:false,
+    autoOrientation:false,
+    moreVideoAttr:{controls:false,preload:'auto',playsinline:true,'webkit-playsinline':'true'}
+  });
+  var video=art.video;
+  video.setAttribute('playsinline','true');
+  video.setAttribute('webkit-playsinline','true');
+  video.setAttribute('x5-playsinline','true');
+  video.setAttribute('x5-video-player-type','h5-page');
+  video._seaArt=art;
+  var mediaPolicy=window.SeaPlayback.mountMediaPolicy(art,{scope:'web',container:shell});
+
+  var playback=null;
+  var parseNoticeNode=null;
+  function showPlaybackMessage(text,retry){
+    if(!text){if(parseNoticeNode)parseNoticeNode.remove();parseNoticeNode=null;return;}
+    if(!parseNoticeNode){
+      parseNoticeNode=document.createElement('div');
+      parseNoticeNode.className='sea-playback-notice';
+      shell.appendChild(parseNoticeNode);
+    }
+    parseNoticeNode.textContent=text;
+    if(retry){
+      var button=document.createElement('button');button.type='button';button.textContent='重新解析';
+      button.style.cssText='display:block;margin:12px auto 0;padding:6px 16px;border:0;border-radius:16px;background:#ff8a00;color:#fff;cursor:pointer;';
+      button.onclick=function(){showPlaybackMessage('');playback.retry();};
+      parseNoticeNode.appendChild(button);
+    }
+  }
+  function removeMediaExtras(extras){
+    if(!extras)return;
+    if(extras.hls){try{extras.hls.destroy();}catch(e){}}
+    if(extras.flv){try{extras.flv.destroy();}catch(e){}}
+    if(extras.dash){try{extras.dash.reset();}catch(e){}}
+  }
+  function loadCandidate(candidate,attemptId){
+    return new Promise(function(resolve,reject){
+      mediaPolicy.prepareSource();
+      var url=candidate.url;
+      var kind=candidate.type||SeaPlayback.mediaKind(url);
+      var extras={};
+      var settled=false;
+      function fail(){
+        if(settled){playback.failCurrent(attemptId,'engine');return;}
+        settled=true;removeMediaExtras(extras);reject(new Error('media'));
+      }
+      function ready(){if(settled)return;settled=true;resolve(extras);mediaPolicy.play({reason:'source-ready'}).catch(function(){});}
+      if(kind==='flv'){
+        loadScript('../artplayer/libs/flv.min.js').then(function(){
+          if(!window.flvjs||!flvjs.isSupported()){fail();return;}
+          var flv=flvjs.createPlayer({type:'flv',url:url,isLive:false});extras.flv=flv;
+          flv.on(flvjs.Events.ERROR,function(){if(settled)playback.failCurrent(attemptId,'flv');else fail();});flv.attachMediaElement(video);flv.load();ready();
+        }).catch(fail);
+      }else if(kind==='dash'){
+        loadScript('../artplayer/libs/dash.all.min.js').then(function(){
+          if(!window.dashjs){fail();return;}
+          var dash=dashjs.MediaPlayer().create();extras.dash=dash;
+          dash.on(dashjs.MediaPlayer.events.ERROR,function(){if(settled)playback.failCurrent(attemptId,'dash');else fail();});
+          dash.initialize(video,url,false);ready();
+        }).catch(fail);
+      }else if(kind==='hls'&&!video.canPlayType('application/vnd.apple.mpegurl')){
+        loadScript('../artplayer/libs/hls.min.js').then(function(){
+          if(!window.Hls||!Hls.isSupported()){fail();return;}
+          var hls=new Hls({maxBufferLength:30,enableWorker:true});extras.hls=hls;
+          hls.on(Hls.Events.ERROR,function(event,data){if(data&&data.fatal){if(settled)playback.failCurrent(attemptId,'hls');else fail();}});
+          hls.loadSource(url);hls.attachMedia(video);ready();
+        }).catch(fail);
+      }else{
+        video.src=url;
+        if(kind==='hls'||kind==='video'||kind==='auto')video.load();
+        ready();
+      }
+    });
+  }
+  playback=new SeaPlayback.Manager({
+    url:mediaUrl,
+    from:pn,
+    parse:function(originalUrl){
+      var endpoint='/include/player_api.php?ac=playparse&url='+encodeURIComponent(originalUrl)+'&from='+encodeURIComponent(pn||'');
+      return fetch(endpoint,{credentials:'same-origin',cache:'no-store'}).then(function(response){return response.json();}).then(function(json){
+        if(!json||json.code!==200||!json.data)throw new Error((json&&json.msg)||'parse failed');
+        var data=json.data;
+        if(Array.isArray(data.qualities)&&data.qualities.length){
+          if(!data.default_key)data.default_key=data.qualities[0].key;
+          data.manual_required=false;
+        }
+        return data;
+      });
+    },
+    load:loadCandidate,
+    dispose:function(extras){
+      playback._seaIgnoreErrors=true;
+      removeMediaExtras(extras);
+      try{video.removeAttribute('src');video.load();}catch(e){}
+      setTimeout(function(){playback._seaIgnoreErrors=false;},80);
+    },
+    capturePosition:function(){return Number(video.currentTime)||0;},
+    onResume:function(position){resume=position;},
+    onPlaying:function(){},
+    onState:function(state){
+      if(state.status==='parsing')showPlaybackMessage('正在解析播放地址…');
+      else if(state.status==='loading')showPlaybackMessage('');
+      else if(state.status==='manual')showPlaybackMessage('请选择清晰度后播放');
+      else if(state.status==='error')showPlaybackMessage('无法获取播放地址',true);
+      else if(state.status==='switching')showPlaybackMessage('正在切换播放地址…');
+      if(state.status==='playing')showPlaybackMessage('');
+    },
+    onFinal:function(){}
+  });
+  art.on('video:playing',function(){playback.playing(playback.currentAttemptId());});
+  art.on('video:canplay',function(){playback.ready(playback.currentAttemptId());});
+  art.on('video:loadedmetadata',function(){
+    if(!playback.current||!playback.resumeAt)return;
+    var target=playback.resumeAt;
+    if(target>1&&(!video.duration||target<video.duration-2)){try{video.currentTime=target;}catch(e){}}
+    playback.resumeAt=0;
+  });
+  playback.start();
+  window.addEventListener('pagehide',function(){playback.destroy();});
+
+  function navigateEpisode(){
+    if(!nextPage)return;
+    try{
+      var parentWin=window.parent&&window.parent!==window?window.parent:null;
+      if(parentWin&&typeof parentWin.video_next==='function'){
+        parentWin.video_next({keepFullscreen:false});
+        return;
+      }
+    }catch(e){}
+    top.location.href=nextPage;
+  }
+
+  art.on('ready',function(){
+    if(resume<=1||playback.current)return;
+    var applyResume=function(){
+      var d=Number(video.duration)||0;
+      if(!d||resume<d-3){try{art.currentTime=resume;}catch(e){}}
+      else{clearProgress();}
+      var playResume=function(){if(!video.paused)return;mediaPolicy.play({reason:'progress-resume'}).catch(function(){});};
+      playResume();
+      video.addEventListener('seeked',playResume,{once:true});
+      setTimeout(playResume,300);
+    };
+    if(video.readyState>=1)applyResume();else art.once('video:loadedmetadata',applyResume);
+  });
+
+  var trialTip=null;
+  function trialTipNode(){
+    if(!trialTip||!trialTip.parentNode){
+      trialTip=document.createElement('div');
+      trialTip.className='sea-trial-tip';
+      shell.appendChild(trialTip);
+    }
+    return trialTip;
+  }
+  function trialTime(sec){
+    var s=Math.max(0,Math.ceil(Number(sec)||0));
+    return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);
+  }
+  function buildPayHref(){
+    var href='';
+    try{href=window.parent.location.href;}catch(e){href='';}
+    if(!href)href=location.href;
+    href=href.replace(/[?&]action=pay[^&]*/g,'').replace(/[?&]from2=[^&]*/g,'');
+    return href+(href.indexOf('?')>=0?'&':'?')+'action=pay&from2='+(episodeNo||0);
+  }
+  function checkTrial(){
+    if(!access||!trialLimit||trialLimit<=0)return;
+    var vipParts=Array.isArray(access.vipp)?access.vipp:Object.values(access.vipp||{});
+    var currentPart=Math.max(0,Number(access.part)-1);
+    if(vipParts.indexOf(currentPart)<0||access.isauth==='y')return;
+    if(art.currentTime>=trialLimit){
+      art.pause();trialLocked=true;
+      var tip=trialTipNode();
+      if(tip.textContent!=='试看结束')tip.textContent='试看结束';
+      if(!shell.querySelector('.sea-trial-gate')){
+        var price=Number(access.jifen||0);
+        var priceName=access.jifenname||'积分';
+        var gate=document.createElement('div');gate.className='sea-ad-layer sea-trial-gate';
+        gate.innerHTML='<div style="text-align:center;padding:24px"><h3>试看结束</h3><p>购买或开通会员后观看完整内容</p><div style="margin-top:14px"><a style="display:inline-block;line-height:34px;padding:0 16px;margin:0 6px;border-radius:17px;text-decoration:none;background:#ff8a00;color:#fff;font-size:13px" href="'+buildPayHref()+'" target="_top">'+(price>0?price+priceName+'购买本集':'使用'+priceName+'购买')+'</a><a style="display:inline-block;line-height:34px;padding:0 16px;margin:0 6px;border-radius:17px;text-decoration:none;border:1px solid #ebba73;color:#ebba73;font-size:13px" href="/member/index.php" target="_blank">开通会员</a></div></div></div>';
+        shell.appendChild(gate);
+      }
+    }else{
+      if(art.currentTime>trialLimit){art.currentTime=trialLimit;}
+      var remain=trialLimit-art.currentTime;
+      var text=remain>0?'试看中 剩余 '+trialTime(remain):'试看已结束';
+      var node=trialTipNode();
+      if(node.textContent!==text)node.textContent=text;
+    }
+  }
+  var lastProgressSave=0;
+  art.on('video:timeupdate',function(){
+    checkTrial();
+    var now=Date.now();
+    if(now-lastProgressSave>=5000){lastProgressSave=now;saveProgress();}
+  });
+  art.on('video:pause',saveProgress);
+  window.addEventListener('pagehide',saveProgress);
+  art.on('video:seeked',function(){checkTrial();});
+  art.on('video:ended',function(){
+    clearProgress();
+    if(endedHandled)return;endedHandled=true;
+    if(access&&access.video&&Number(access.part)+1<access.video.length)setTimeout(function(){navigateEpisode();},600);
+    else if(nextPage)setTimeout(function(){navigateEpisode();},600);
+  });
+  art.on('video:error',function(){
+    if(!playback||!playback.current)return;
+    if(playback._seaIgnoreErrors)return;
+    playback.failCurrent(playback.currentAttemptId(),'media');
+  });
+
+  loadAccess();
+  function loadCsrf(){
+    return fetch('/include/player_api.php?ac=config',{credentials:'same-origin',cache:'no-store'})
+      .then(function(r){return r.json();})
+      .then(function(json){return (json&&json.data&&json.data.csrf_token)||'';})
+      .catch(function(){return '';});
+  }
+  loadCsrf().then(function(token){
+    ads=new SeaAdScheduler({
+      api:'/include/player_api.php',
+      terminal:'web',
+      video:video,
+      mediaContainer:shell,
+      csrf:token,
+      onResume:function(slot,state){if(!state||!state.resume)return;mediaPolicy.play({reason:'ad-resume'}).catch(function(){});},
+      onNavigate:function(href){if(/^https?:\/\//i.test(href))window.open(href,'_blank','noopener');else top.location.href=href;},
+      canPlay:function(){return !trialLocked;}
+    });
+    ads.load({vid:vid,source_no:sourceNo,episode_no:episodeNo});
+  });
+})();
+</script>
+</body>
+</html>

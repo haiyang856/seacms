@@ -298,8 +298,8 @@ function echoPlay($vId)
 		$webFinalFrom=$webPlayerRules['force'];
 	}
 	// 所有播放来源都执行单集播放密码与购买拦截；
-	// 试看与自动连播仅最终使用海洋 ARTPlayer(dm) 时支持。
-	$webIsArtPlayer=$webFinalFrom==='dm';
+	// 试看与自动连播仅最终使用海洋播放器（dm / art）时支持。
+	$webIsArtPlayer=in_array($webFinalFrom,array('dm','art'),true);
 	$vipstop='';
 	$viparr=array();
 	if ($cfg_user == 1){

@@ -911,9 +911,9 @@ function api_player_context($vid, $sourceIndex, $episodeIndex) {
         (string)$selectedEpisode['url']
     );
     // 所有播放来源都执行播放密码与单集收费拦截；
-    // 试看与自动连播仅最终使用海洋 ARTPlayer(dm) 时支持。
+    // 试看与自动连播仅最终使用海洋播放器（dm / art）时支持。
     $accessControl = true;
-    $isArtPlayer = $resolved['selected_from'] === 'dm';
+    $isArtPlayer = in_array($resolved['selected_from'], array('dm', 'art'), true);
     $trySeconds = $isArtPlayer ? max(0, intval($access['try_seconds'] ?? 0)) : 0;
 
     if (!empty($episodeAccess['password_required']) && empty($access['password_unlocked'])) {

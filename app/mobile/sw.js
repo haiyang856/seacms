@@ -1,4 +1,4 @@
-const CACHE = 'mujing-mobile-mxwb39yb'
+const CACHE = 'mujing-mobile-myab2xxi'
 const PRECACHE = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png']
 
 self.addEventListener('install', (event) => {

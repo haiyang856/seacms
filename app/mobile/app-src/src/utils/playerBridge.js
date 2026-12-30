@@ -128,7 +128,8 @@ export function createVideoPlayer(hostEl, options = {}) {
   const mount = document.createElement('div')
   mount.className = 'sea-art-mount'
   hostEl.appendChild(mount)
-  const isTv = options.controls === false
+  const artNative = options.artNative === true
+  const isTv = options.controls === false && !artNative
   const fullscreenRoot = hostEl.closest?.('.player') || hostEl
   const art = new Artplayer({
     container: mount,
@@ -146,8 +147,8 @@ export function createVideoPlayer(hostEl, options = {}) {
     aspectRatio: !isTv,
     screenshot: false,
     flip: false,
-    fullscreen: false,
-    fullscreenWeb: false,
+    fullscreen: artNative,
+    fullscreenWeb: artNative,
     pip: false,
     airplay: false,
     subtitleOffset: false,
@@ -169,8 +170,8 @@ export function createVideoPlayer(hostEl, options = {}) {
       'x5-playsinline': 'true',
       'x5-video-player-type': 'h5-page'
     },
-    controls: [],
-    plugins: [artplayerPluginDanmuku({
+    ...(artNative ? {} : { controls: [] }),
+    plugins: artNative ? [] : [artplayerPluginDanmuku({
       danmuku: [],
       emitter: true,
       visible: true,
@@ -195,10 +196,10 @@ export function createVideoPlayer(hostEl, options = {}) {
   video.setAttribute('x5-video-player-type', 'h5-page')
   video.className = `${video.className || ''} player__video`.trim()
   video._seaArt = art
-  if (!isTv) configureAspectRatioSetting(art)
+  if (!isTv && !artNative) configureAspectRatioSetting(art)
   const isMobileDevice = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  if (!isTv) {
+  if (!isTv && !artNative) {
     try {
       window.SeaPlayback?.mountRotateControl?.(art, {
         target: fullscreenRoot,
@@ -287,8 +288,17 @@ export function createVideoPlayer(hostEl, options = {}) {
       updateFullscreenState(null)
     }
   }
-  fullscreenDocument.addEventListener('fullscreenchange', onSystemFullscreenChange)
-  fullscreenDocument.addEventListener('webkitfullscreenchange', onSystemFullscreenChange)
+  const onNativeArtFullscreen = () => {
+    if (fullscreenDestroyed) return
+    try { art.emit('resize') } catch (e) { /* 忽略窗口尺寸刷新失败 */ }
+  }
+  if (artNative) {
+    fullscreenDocument.addEventListener('fullscreenchange', onNativeArtFullscreen)
+    fullscreenDocument.addEventListener('webkitfullscreenchange', onNativeArtFullscreen)
+  } else {
+    fullscreenDocument.addEventListener('fullscreenchange', onSystemFullscreenChange)
+    fullscreenDocument.addEventListener('webkitfullscreenchange', onSystemFullscreenChange)
+  }
   window.addEventListener('resize', onViewportChange)
   window.addEventListener('orientationchange', onViewportChange)
   window.screen?.orientation?.addEventListener?.('change', onViewportChange)
@@ -348,10 +358,15 @@ export function createVideoPlayer(hostEl, options = {}) {
   art.on('destroy', () => {
     fullscreenDestroyed = true
     fullscreenRequestId += 1
-    releaseOrientationLock()
-    exitSystemFullscreen()
-    fullscreenDocument.removeEventListener('fullscreenchange', onSystemFullscreenChange)
-    fullscreenDocument.removeEventListener('webkitfullscreenchange', onSystemFullscreenChange)
+    if (artNative) {
+      fullscreenDocument.removeEventListener('fullscreenchange', onNativeArtFullscreen)
+      fullscreenDocument.removeEventListener('webkitfullscreenchange', onNativeArtFullscreen)
+    } else {
+      releaseOrientationLock()
+      exitSystemFullscreen()
+      fullscreenDocument.removeEventListener('fullscreenchange', onSystemFullscreenChange)
+      fullscreenDocument.removeEventListener('webkitfullscreenchange', onSystemFullscreenChange)
+    }
     window.removeEventListener('resize', onViewportChange)
     window.removeEventListener('orientationchange', onViewportChange)
     window.screen?.orientation?.removeEventListener?.('change', onViewportChange)
@@ -383,12 +398,23 @@ export function createVideoPlayer(hostEl, options = {}) {
     isSystem: () => systemFullscreen,
     refresh: refreshFullscreenLayout
   }
+  if (artNative) {
+    art.seaFullscreen = {
+      set: (open, notify = true) => {
+        try { art.fullscreen = Boolean(open) } catch (e) { /* 原生全屏由 Artplayer 处理 */ }
+        if (notify) options.onFullscreenChange?.(Boolean(open))
+      },
+      get: () => Boolean(art.fullscreen),
+      isSystem: () => Boolean(art.fullscreen),
+      refresh: () => { try { art.emit('resize') } catch (e) { /* 忽略刷新异常 */ } }
+    }
+  }
   art.on('control', (visible) => {
     const shown = typeof art.controls?.show === 'boolean' ? art.controls.show : Boolean(visible)
     options.onControlsVisibilityChange?.(shown)
   })
   art.on('ready', () => options.onControlsVisibilityChange?.(true))
-  if (!isTv) {
+  if (!isTv && !artNative) {
     const responsiveControls = window.SeaPlayback.mountResponsiveControls(art, {
       target: fullscreenRoot,
       isFullscreen: () => Boolean(fullscreenMode)
@@ -416,7 +442,7 @@ export function createVideoPlayer(hostEl, options = {}) {
     } catch (e) { /* 控件注册失败不影响播放 */ }
     updateEpisodeNav()
   }
-  if (!isTv) {
+  if (!isTv && !artNative) {
     try {
       art.controls.add({
         name: 'seaFullscreen',
@@ -429,24 +455,26 @@ export function createVideoPlayer(hostEl, options = {}) {
     } catch (e) { /* 控件注册失败时不影响播放 */ }
   }
   if (!isTv) {
-    const center = document.createElement('button')
-    center.type = 'button'
-    center.className = 'sea-center-play'
-    center.setAttribute('aria-label', '开始播放')
-    center.innerHTML = '<span class="sea-center-play__icon" aria-hidden="true"></span>'
-    const showCenter = () => { center.classList.add('is-visible') }
-    const hideCenter = () => { center.classList.remove('is-visible') }
-    center.addEventListener('click', (event) => {
-      event.preventDefault()
-      event.stopPropagation()
-      art.__seaMediaPolicy?.play({ reason: 'center-play', userGesture: true, force: true }).catch(() => {})
-    })
-    mount.appendChild(center)
-    art.on('video:play', hideCenter)
-    art.on('video:playing', hideCenter)
-    art.on('video:pause', showCenter)
-    art.on('video:ended', showCenter)
-    art.on('ready', showCenter)
+    if (!artNative) {
+      const center = document.createElement('button')
+      center.type = 'button'
+      center.className = 'sea-center-play'
+      center.setAttribute('aria-label', '开始播放')
+      center.innerHTML = '<span class="sea-center-play__icon" aria-hidden="true"></span>'
+      const showCenter = () => { center.classList.add('is-visible') }
+      const hideCenter = () => { center.classList.remove('is-visible') }
+      center.addEventListener('click', (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        art.__seaMediaPolicy?.play({ reason: 'center-play', userGesture: true, force: true }).catch(() => {})
+      })
+      mount.appendChild(center)
+      art.on('video:play', hideCenter)
+      art.on('video:playing', hideCenter)
+      art.on('video:pause', showCenter)
+      art.on('video:ended', showCenter)
+      art.on('ready', showCenter)
+    }
     window.SeaPlayback?.mountMediaPolicy?.(art, { scope: 'mobile', container: mount })
   }
   art.on('destroy', () => { try { delete video._seaArt } catch (e) { video._seaArt = null } })

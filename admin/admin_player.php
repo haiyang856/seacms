@@ -113,6 +113,7 @@ if($action=="edit")
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { ShowMsg('请通过后台表单提交播放器设置', '-1'); exit; }
 	$forcejx = (string)($forcejx ?? 'dm');
 	if (in_array($forcejx, array('ck', 'dp'), true)) { $forcejx = 'dm'; $_POST['forcejx'] = 'dm'; }
+	if (!in_array($forcejx, array('no', 'jiexi', 'dm', 'art'), true)) { $forcejx = 'no'; }
 	$fp = fopen($m_file,'r');
 	$player = fread($fp,filesize($m_file));
 	fclose($fp);
@@ -391,6 +392,9 @@ else
 		$forcejx = 'dm';
 		$player = preg_replace('/forcejx="(ck|dp)";/', 'forcejx="dm";', $player);
 		@file_put_contents($m_file, $player, LOCK_EX);
+	}
+	if (!in_array($forcejx, array('no', 'jiexi', 'dm', 'art'), true)) {
+		$forcejx = 'no';
 	}
 	$playerAdsConfig = ads_load_config(true);
 	$playerBadgeConfig = badge_load_config(true);

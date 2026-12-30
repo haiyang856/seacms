@@ -171,7 +171,8 @@ export default function Play({ topAdHeight = 0, commentsEnabled = null }) {
   const contextUnavailable = Boolean(contextError) && !contextLoading && !playerContext
   const contextPending = !playerContext && contextLoading
   const accessControl = playerContext ? playerContext.access_control === true : true
-  const artPlayerMode = playerContext?.selected_from === 'dm'
+  const artPlayerMode = ['dm', 'art'].includes(playerContext?.selected_from)
+  const artNativeMode = playerContext?.selected_from === 'art'
   const playbackEpisode = playerContext?.effective_access
     ? { ...accessEpisode, ...playerContext.effective_access }
     : accessEpisode
@@ -544,6 +545,7 @@ export default function Play({ topAdHeight = 0, commentsEnabled = null }) {
     if (!playerRef.current) {
       playerRef.current = createVideoPlayer(host, {
         controls: true,
+        artNative: artNativeMode,
         onFullscreenChange: setPlayerFullscreen,
         onControlsVisibilityChange: setPlayerControlsVisible,
         onMediaElement: (media) => { videoRef.current = media },
@@ -636,7 +638,12 @@ export default function Play({ topAdHeight = 0, commentsEnabled = null }) {
     const manager = new window.SeaPlayback.Manager({
       url,
       from: episode?.player || source?.name || '',
-      parse: (originalUrl) => apiGet('playparse', { url: originalUrl, from: episode?.player || source?.name || '' }, { cache: 0 }),
+      parse: (originalUrl) => apiGet('playparse', { url: originalUrl, from: episode?.player || source?.name || '' }, { cache: 0 }).then((data) => {
+        if (artNativeMode && data && Array.isArray(data.qualities) && data.qualities.length) {
+          return { ...data, default_key: data.default_key || data.qualities[0].key, manual_required: false }
+        }
+        return data
+      }),
       load: async (candidate) => {
         mediaPolicy.prepareSource()
         const extras = await setMediaSource(player, candidate.url, candidate.type, manager.currentAttemptId())
@@ -668,7 +675,7 @@ export default function Play({ topAdHeight = 0, commentsEnabled = null }) {
     })
     playbackManagerRef.current = manager
     player.__seaPlaybackManager = manager
-    mountQualityControl(player, manager)
+    if (!artNativeMode) mountQualityControl(player, manager)
     manager.start()
 
     return () => {
@@ -714,7 +721,8 @@ export default function Play({ topAdHeight = 0, commentsEnabled = null }) {
     trialGate,
     trialLimit,
     playbackEpisode.accessible,
-    lockTrialPlayback
+    lockTrialPlayback,
+    artNativeMode
   ])
 
   useEffect(() => () => {
@@ -735,11 +743,13 @@ export default function Play({ topAdHeight = 0, commentsEnabled = null }) {
     const sourceNo = Number(source?.source_no ?? sourceIndex)
     const uid = Number(me?.id || 0)
     const pool = { vid: Number(id), source_no: sourceNo, episode_no: originalEpisodeIndex }
-    createDanmaku({ ...pool, api: 'danmaku', terminal: 'mobile', video: el, container, uid, currentUser: me?.username || '', nativeEmitter: true, canSend: () => canSendDanmakuRef.current, onNotice: showTip, onSendNotice: showDmSendTip, onAuthRequired: goLogin }).then((engine) => {
-      if (cancelled) { engine.destroy(); return }
-      danmakuRef.current = engine
-      setDmEngine(engine)
-    }).catch(() => {})
+    if (!artNativeMode) {
+      createDanmaku({ ...pool, api: 'danmaku', terminal: 'mobile', video: el, container, uid, currentUser: me?.username || '', nativeEmitter: true, canSend: () => canSendDanmakuRef.current, onNotice: showTip, onSendNotice: showDmSendTip, onAuthRequired: goLogin }).then((engine) => {
+        if (cancelled) { engine.destroy(); return }
+        danmakuRef.current = engine
+        setDmEngine(engine)
+      }).catch(() => {})
+    }
     createAdScheduler({ ...pool, api: 'playerads', terminal: 'mobile', video: el, mediaContainer: container,
       onNotice: showTip,
       onResume: (_slot, state) => {
@@ -764,7 +774,7 @@ export default function Play({ topAdHeight = 0, commentsEnabled = null }) {
       adsRef.current = null
       setDmEngine(null)
     }
-  }, [id, sourceIndex, originalEpisodeIndex, url, playbackAllowed, nativeMode, Boolean(episode), me?.id, playerError, retryKey])
+  }, [id, sourceIndex, originalEpisodeIndex, url, playbackAllowed, nativeMode, Boolean(episode), me?.id, playerError, retryKey, artNativeMode])
 
   useEffect(() => {
     const player = playerRef.current
@@ -1294,7 +1304,7 @@ export default function Play({ topAdHeight = 0, commentsEnabled = null }) {
         <span />
       </header>
 
-      <div className={`player${playerFullscreen ? ' is-fullscreen' : ''}${gateOpen ? ' has-gate' : ''}${dmDisabled ? ' sea-dm-disabled' : ''}`}>
+      <div className={`player${playerFullscreen ? ' is-fullscreen' : ''}${gateOpen ? ' has-gate' : ''}${dmDisabled ? ' sea-dm-disabled' : ''}${artNativeMode ? ' art-native-mode' : ''}`}>
        <div className="player-stage">
         <div ref={mediaHostRef} className={`player-media-host${showNativeStage ? '' : ' is-hidden'}`} />
         {webMode && playbackAllowed && !passwordGate && !blockedByPurchase ? (
@@ -1364,7 +1374,7 @@ export default function Play({ topAdHeight = 0, commentsEnabled = null }) {
           </div>
         ) : null}
 
-        {nativeMode ? <DanmakuPanel engine={dmEngine} visible={dmPanelOpen && !gateOpen} onClose={() => setDmPanelOpen(false)} onNotice={showTip} /> : null}
+        {nativeMode && !artNativeMode ? <DanmakuPanel engine={dmEngine} visible={dmPanelOpen && !gateOpen} onClose={() => setDmPanelOpen(false)} onNotice={showTip} /> : null}
 
         {dmSendTip ? <div className="player-dm-send-tip" role="status" aria-live="polite">{dmSendTip}</div> : null}
 

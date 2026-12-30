@@ -72,7 +72,8 @@ export default function Player() {
   const contextUnavailable = Boolean(contextError) && !contextLoading && !playerContext
   const contextPending = !playerContext && contextLoading
   const accessControl = playerContext ? playerContext.access_control === true : true
-  const artPlayerMode = playerContext?.selected_from === 'dm'
+  const artPlayerMode = ['dm', 'art'].includes(playerContext?.selected_from)
+  const artNativeMode = playerContext?.selected_from === 'art'
   const playbackEpisode = playerContext?.effective_access
     ? { ...accessEpisode, ...playerContext.effective_access }
     : accessEpisode
@@ -489,7 +490,7 @@ export default function Player() {
     let resumeDeadline = 0
     let resumeTimer = 0
     let mediaExtras = {}
-    if (!playerRef.current) playerRef.current = createVideoPlayer(host, { controls: false, onMediaElement: (media) => { videoRef.current = media } })
+    if (!playerRef.current) playerRef.current = createVideoPlayer(host, { controls: false, artNative: artNativeMode, onMediaElement: (media) => { videoRef.current = media } })
     const player = playerRef.current
     const el = videoRef.current || player?.video || null
     if (!el) return undefined
@@ -647,7 +648,12 @@ export default function Player() {
     const manager = new window.SeaPlayback.Manager({
       url: episode?.url || url,
       from: episode?.player || source?.name || '',
-      parse: (originalUrl) => apiGet('playparse', { url: originalUrl, from: episode?.player || source?.name || '' }, { cache: 0 }),
+      parse: (originalUrl) => apiGet('playparse', { url: originalUrl, from: episode?.player || source?.name || '' }, { cache: 0 }).then((data) => {
+        if (artNativeMode && data && Array.isArray(data.qualities) && data.qualities.length) {
+          return { ...data, default_key: data.default_key || data.qualities[0].key, manual_required: false }
+        }
+        return data
+      }),
       load: async (candidate) => {
         const extras = await setMediaSource(player, candidate.url, candidate.type, manager.currentAttemptId())
         if (cancelled) { removeExtras(extras); return extras }
@@ -732,7 +738,7 @@ export default function Player() {
       player.reset()
       videoRef.current = null
     }
-  }, [url, attempt, adVisible, mediaAllowed, nativeExtractAllowed]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [url, attempt, adVisible, mediaAllowed, nativeExtractAllowed, artNativeMode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => {
     danmakuRef.current?.destroy()
@@ -746,7 +752,7 @@ export default function Player() {
     if (!el || !container || !canPlayMedia || !episode || !nativeMode) return undefined
     let cancelled = false
     const pool = { vid: Number(id), source_no: Number(source?.source_no ?? sourceIndex), episode_no: originalEpisodeIndex }
-    if (danmakuEnabled) {
+    if (danmakuEnabled && !artNativeMode) {
       createDanmaku({ ...pool, api: 'danmaku', terminal: 'tv', video: el, container, uid: Number(member?.id || 0), currentUser: member?.username || '' }).then((engine) => {
         if (cancelled || !interactionEnabledRef.current.danmaku) { engine.destroy(); return }
         danmakuRef.current = engine
@@ -778,7 +784,7 @@ export default function Player() {
       setDmEngine(null)
       setDmVisible(true)
     }
-  }, [id, sourceIndex, originalEpisodeIndex, url, canPlayMedia, nativeMode, Boolean(episode), member?.id, danmakuEnabled])
+  }, [id, sourceIndex, originalEpisodeIndex, url, canPlayMedia, nativeMode, Boolean(episode), member?.id, danmakuEnabled, artNativeMode])
 
   useEffect(() => {
     const player = playerRef.current
@@ -1105,7 +1111,7 @@ export default function Player() {
   if (error || !video) return <div className="player-error player-error-static"><Icon name="film" size={42} /><h2>无法读取影片</h2><p>{error?.message || '影片不存在'}</p><div><button className="btn btn-primary focusable" onClick={reload} data-focus-key="player-retry">重新加载</button><button className="btn btn-quiet focusable" onClick={goDetail}>返回详情</button></div></div>
   if (!sources.length || !episode) return <div className="player-error player-error-static"><Icon name="film" size={42} /><h2>暂无可播放地址</h2><p>该影片还没有添加播放数据，请返回详情选择其他影片。</p><div><button className="btn btn-primary focusable" onClick={goDetail}>返回详情</button></div></div>
 
-  return <div ref={shellRef} className={`player-shell${idle ? ' is-idle' : ''}`} onMouseMove={showControls}>
+  return <div ref={shellRef} className={`player-shell${idle ? ' is-idle' : ''}${artNativeMode ? ' art-native-mode' : ''}`} onMouseMove={showControls}>
     <div ref={mediaHostRef} id="player-media-host" className="player-media-host" style={{ display: nativeMode ? '' : 'none' }} />
     {webMode && !contextGateOpen ? <WebPlayerStage ref={webPlayerRef} context={playerContext} onParserReady={setActiveParser} onNotice={showToast} /> : null}
     {infoMode && !contextGateOpen ? <PlayerInfoStage context={playerContext} qrDataUrl={infoQr} /> : null}
@@ -1127,8 +1133,8 @@ export default function Player() {
     {contextLoading ? <PlayerLoading /> : null}
     {nativeMode && !ready && !blockedError && !contextLoading ? <PlayerLoading /> : null}
     {nativeMode && ready && buffering && !blockedError ? <PlayerLoading buffer /> : null}
-    {nativeMode && ready && canPlayMedia && !playing && !playerError && !purchaseOpen && !effectivePasswordLocked ? <div className="player-center"><button className="big-play focusable" type="button" onClick={togglePlay} data-focus-key="player-big-play" aria-label="开始播放"><Icon name="play" size={38} /></button></div> : null}
-    <div className="player-bottom" aria-hidden={idle ? 'true' : undefined}>
+    {nativeMode && !artNativeMode && ready && canPlayMedia && !playing && !playerError && !purchaseOpen && !effectivePasswordLocked ? <div className="player-center"><button className="big-play focusable" type="button" onClick={togglePlay} data-focus-key="player-big-play" aria-label="开始播放"><Icon name="play" size={38} /></button></div> : null}
+    {!artNativeMode ? <div className="player-bottom" aria-hidden={idle ? 'true' : undefined}>
       {nativeMode ? <div className="player-progress-row"><span className="player-time">{formatTime(currentTime)}</span><input id="player-range" className="player-range" type="range" min="0" max={duration || 100} step="1" value={currentTime} tabIndex={-1} style={{ '--progress': `${duration ? currentTime / duration * 100 : 0}%` }} onChange={(e) => seek(e.target.value)} aria-label="播放进度" /><span className="player-time">{formatTime(duration)}</span></div> : null}
       <div className="player-controls">
         {nativeMode ? <button className="player-control player-control-main focusable" type="button" onClick={togglePlay} data-focus-key="player-toggle" aria-label="暂停或播放"><Icon name={playing ? 'pause' : 'play'} size={22} /><span className="control-label">{playing ? '暂停' : '播放'}</span></button> : null}
@@ -1165,8 +1171,8 @@ export default function Player() {
           : <span className="player-hint">{nativeMode ? '← → 快退 / 快进 10 秒 · 确认键暂停 · 返回键隐藏控制栏' : '方向键选择操作 · 返回键隐藏控制栏或退出'}</span>}
         {sources.length > 1 ? <select className="player-source-select focusable" value={sourceIndex} onChange={(e) => replaceEpisode(navigate, `/play/${id}/${Number(e.target.value)}/0`)} data-focus-key="player-source" aria-label="切换线路">{sources.map((item, index) => <option key={item.name} value={index}>{item.name}</option>)}</select> : null}
       </div>
-    </div>
-    {qualityOpen ? <div className="tv-quality-backdrop" onClick={closeQualityMenu}>
+    </div> : null}
+    {qualityOpen && !artNativeMode ? <div className="tv-quality-backdrop" onClick={closeQualityMenu}>
       <div className="tv-quality-menu" role="listbox" aria-label="选择清晰度" onClick={(event) => event.stopPropagation()}>
         <div className="tv-quality-title">清晰度</div>
         {qualities.map((item) => <button type="button" key={item.key} className={`tv-quality-option focusable${item.key === currentQuality ? ' is-active' : ''}`} data-quality-key={item.key} data-focus-key={`quality-${item.key}`} role="option" aria-selected={item.key === currentQuality} onClick={() => selectQuality(item.key)}>
@@ -1185,8 +1191,8 @@ export default function Player() {
     {contextError ? <div className="player-error"><Icon name="film" size={38} /><h2>播放配置读取失败</h2><p>{contextError}</p><div><button className="btn btn-primary focusable" onClick={retry} data-focus-key="player-retry">重新加载</button><button className="btn btn-quiet focusable" onClick={goDetail}>返回详情</button></div></div> : null}
     {nativeMode && playbackNotice && !blockedError ? <div className="tv-player-notice" role="status">{playbackNotice}</div> : null}
     {blockedError ? <div className="player-error"><Icon name="film" size={38} /><h2>暂时无法播放</h2><p>{blockedError}</p><div><button className="btn btn-primary focusable" onClick={retry} data-focus-key="player-retry">重新加载</button>{sources.length > 1 ? <button className="btn btn-quiet focusable" onClick={() => replaceEpisode(navigate, `/play/${id}/${(sourceIndex + 1) % sources.length}/0`)}>切换下一线路</button> : null}<button className="btn btn-quiet focusable" onClick={goDetail}>返回详情</button></div></div> : null}
-    {danmakuEnabled ? <TvDanmakuPanel engine={dmEngine} visible={dmPanelOpen && !dmRemoteOpen} onClose={() => { setDmPanelOpen(false); restoreControlFocus('player-danmaku') }} onToast={showToast} onScan={() => setDmRemoteOpen(true)} /> : null}
-    {danmakuEnabled && dmRemoteOpen ? <RemotePairing scope="danmaku" continuous pool={{ vid: id, source_no: source?.source_no ?? sourceIndex, episode_no: originalEpisodeIndex, episode_name: episode?.name || '' }} showToast={showToast}
+    {danmakuEnabled && !artNativeMode ? <TvDanmakuPanel engine={dmEngine} visible={dmPanelOpen && !dmRemoteOpen} onClose={() => { setDmPanelOpen(false); restoreControlFocus('player-danmaku') }} onToast={showToast} onScan={() => setDmRemoteOpen(true)} /> : null}
+    {danmakuEnabled && !artNativeMode && dmRemoteOpen ? <RemotePairing scope="danmaku" continuous pool={{ vid: id, source_no: source?.source_no ?? sourceIndex, episode_no: originalEpisodeIndex, episode_name: episode?.name || '' }} showToast={showToast}
       onClose={() => {
         setDmRemoteOpen(false)
         dmPairRef.current = null

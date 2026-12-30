@@ -380,16 +380,16 @@ foreach($xml as $playerRow){
 ?>
 <nav class="player-tabs">
   <a href="?tab=player" class="<?php echo $activeTab === 'player' ? 'on' : ''; ?>">基础设置</a>
-  <a href="?tab=ads" class="<?php echo $activeTab === 'ads' ? 'on' : ''; ?>">海洋ART·广告配置</a>
-  <a href="?tab=badge" class="<?php echo $activeTab === 'badge' ? 'on' : ''; ?>">海洋ART·角标配置</a>
-  <a href="?tab=parse" class="<?php echo $activeTab === 'parse' ? 'on' : ''; ?>">海洋ART·解析配置</a>
+  <a href="?tab=ads" class="<?php echo $activeTab === 'ads' ? 'on' : ''; ?>">海洋播放器·广告配置</a>
+  <a href="?tab=badge" class="<?php echo $activeTab === 'badge' ? 'on' : ''; ?>">海洋播放器·角标配置</a>
+  <a href="?tab=parse" class="<?php echo $activeTab === 'parse' ? 'on' : ''; ?>">海洋播放器·解析配置</a>
 </nav>
 <?php if ($activeTab === 'ads') { ?>
 <?php
 $paSlotLabels = array('pre'=>'播放前', 'pause'=>'暂停', 'top'=>'顶部滚动文字', 'sticker'=>'自定义贴片', 'mid'=>'播放中插播');
 ?>
 <div class="pa-shell">
-  <div class="pa-notice">播放器广告仅对系统内置的 海洋ARTplayer 生效，其他播放器不会加载这些设置</div>
+  <div class="pa-notice">播放器广告仅对系统内置的海洋播放器模板（海洋弹幕 / 海洋原生）生效，其他播放器不会加载这些设置</div>
   <form method="post" id="addAdForm" action="?action=ad_add" style="display:none"><?php echo admin_csrf_field(); ?><input type="hidden" name="slot" value="pre"></form>
   <form method="post" action="?action=save_ads">
     <?php echo admin_csrf_field(); ?>
@@ -532,7 +532,7 @@ $paSlotLabels = array('pre'=>'播放前', 'pause'=>'暂停', 'top'=>'顶部滚�
 $paBadgePositions = array('tl' => '左上角', 'tr' => '右上角', 'bl' => '左下角', 'br' => '右下角');
 ?>
 <div class="pa-shell">
-  <div class="pa-notice">播放器角标仅对系统内置的 海洋ARTplayer 生效，其他播放器模板不会展示该角标。</div>
+  <div class="pa-notice">播放器角标仅对系统内置的海洋播放器模板（海洋弹幕 / 海洋原生）生效，其他播放器模板不会展示该角标。</div>
   <form method="post" action="?action=save_badge">
     <?php echo admin_csrf_field(); ?>
     <section class="pa-form-section pa-panel">
@@ -578,7 +578,7 @@ $paBadgePositions = array('tl' => '左上角', 'tr' => '右上角', 'bl' => '左
 </div>
 <?php } elseif ($activeTab === 'parse') { ?>
 <div class="pa-shell">
-  <div class="pa-notice">此处接口为海洋 ARTPlayer 三端共用的解析配置，接口地址留空即删除该接口。<br>原始播放地址会 URL 编码后直接拼接到接口地址末尾，例如填写 <code>https://jx.example.com/api?url=</code>。<br>适配站点留空表示全部站点，多个域名用 # 分割（例如 bilibili.com#b23.tv），也可填写来源后缀辅助匹配。<br>多个接口会并行获取并合并清晰度：同档先跨接口重试，再自动降到下一档。</div>
+  <div class="pa-notice">此处接口为海洋播放器三端共用的解析配置，接口地址留空即删除该接口。<br>原始播放地址会 URL 编码后直接拼接到接口地址末尾，例如填写 <code>https://jx.example.com/api?url=</code>。<br>适配站点留空表示全部站点，多个域名用 # 分割（例如 bilibili.com#b23.tv），也可填写来源后缀辅助匹配。<br>多个接口会并行获取并合并清晰度：同档先跨接口重试，再自动降到下一档。</div>
   <form method="post" action="?action=save_parse">
     <?php echo admin_csrf_field(); ?>
     <section class="pa-form-section pa-panel">
@@ -621,7 +621,7 @@ $paBadgePositions = array('tl' => '左上角', 'tr' => '右上角', 'bl' => '左
 <?php } else { ?>
 
 <div class="pa-shell">
-  <div class="pa-notice">基础设置用于调整全站播放器的尺寸、缓冲内容、强制播放规则和通用解析接口；海洋 ARTPlayer 的广告、角标及备用专用解析接口请使用上方对应标签。</div>
+  <div class="pa-notice">基础设置用于调整全站播放器的尺寸、缓冲内容、强制播放规则和通用解析接口；海洋播放器的广告、角标及备用专用解析接口请使用上方对应标签。</div>
   <form method="post" action="?action=edit">
     <?php echo admin_csrf_field(); ?>
     <section class="pa-form-section pa-panel">
@@ -661,21 +661,23 @@ $paBadgePositions = array('tl' => '左上角', 'tr' => '右上角', 'bl' => '左
         <div class="pa-field pa-field--full">
           <span class="pa-field-label">强制播放器</span>
           <div class="pa-radio-group">
-            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="no" <?php if($forcejx=="no") echo 'checked'; ?>> 强制关闭</label>
-            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="jiexi" <?php if($forcejx=="jiexi") echo 'checked'; ?>> 强制解析播放</label>
-            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="dm" <?php if($forcejx=="dm" || $forcejx=="ck" || $forcejx=="dp") echo 'checked'; ?>> 强制海洋ART播放 <span class="pa-badge">弹幕 · 广告 · 连播 · 记忆 · 试看</span></label>
+            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="no" <?php if($forcejx=="no") echo 'checked'; ?>> 关闭</label>
+            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="jiexi" <?php if($forcejx=="jiexi") echo 'checked'; ?>> 解析播放</label>
+            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="dm" <?php if($forcejx=="dm" || $forcejx=="ck" || $forcejx=="dp") echo 'checked'; ?>> 海洋弹幕 <span class="pa-badge">弹幕 · 广告 · 连播 · 记忆 · 试看</span></label>
+            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="art" <?php if($forcejx=="art") echo 'checked'; ?>> 海洋原生 <span class="pa-badge">（广告 · 连播 · 记忆 · 试看）</span></label>
           </div>
           <div class="pa-force-help">
-            <p><strong>强制关闭（no）</strong>：不覆盖原始来源后缀，按每集播放数据自带的来源后缀分别处理：dm 使用海洋 ARTPlayer；jiexi 使用下方 A–E 通用解析；url、yunpan 显示对应信息页；其他后缀加载 <code>js/player/{后缀}.html</code> 模板。模板缺失时，直连媒体地址走原生播放内核，非直连地址走海洋专用 JSON 解析兜底。</p>
-            <p><strong>强制解析播放（jiexi）</strong>：未命中“排除后缀”的所有来源统一强制走 A–E 通用解析播放（Web 加载 jiexi.html；手机/TV 加载同源网页宿主中的 jiexi.html，并可切换 A–E）。需先配置至少一个可用的 A–E 接口；手机/TV 未配置时会提示尚未配置解析接口，不会自动改用其他播放器。</p>
-            <p><strong>强制海洋ART播放（dm）</strong>：未命中“排除后缀”的所有来源统一强制使用海洋 ARTPlayer（Web 加载 dm.html；手机/TV 使用原生 Artplayer 内核）。支持弹幕、广告、自动连播、播放记忆、试看和多解析；旧版 ck/dp 配置会自动按 dm 处理。</p>
-            <p><strong>优先级与权限</strong>：“排除后缀”优先于强制设置，命中的来源始终按原后缀播放；Web、手机 App、TV App 三端执行同一套规则。播放密码与付费观看对所有播放来源生效；试看与自动连播仅在最终使用海洋 ARTPlayer 时生效，其他播放来源即使设置了试看秒数也不提供试看，需先购买观看。</p>
+            <p><strong>关闭（no）</strong>：不覆盖原始来源后缀，按每集播放数据自带的来源后缀分别处理：dm 使用海洋弹幕；art 使用海洋原生；jiexi 使用下方 A–E 通用解析；url、yunpan 显示对应信息页；其他后缀加载 <code>js/player/{后缀}.html</code> 模板。模板缺失时，直连媒体地址走原生播放内核，非直连地址走海洋专用 JSON 解析兜底。</p>
+            <p><strong>解析播放（jiexi）</strong>：未命中“排除后缀”的所有来源统一走 A–E 通用解析播放（Web 加载 jiexi.html；手机/TV 加载同源网页宿主中的 jiexi.html，并可切换 A–E）。需先配置至少一个可用的 A–E 接口；手机/TV 未配置时会提示尚未配置解析接口，不会自动改用其他播放器。</p>
+            <p><strong>海洋弹幕（dm）</strong>：未命中“排除后缀”的所有来源统一使用海洋弹幕播放器（Web 加载 dm.html；手机/TV 使用原生 Artplayer 内核）。支持弹幕、广告、自动连播、播放记忆、试看和多解析；旧版 ck/dp 配置会自动按 dm 处理。</p>
+            <p><strong>海洋原生（art）</strong>：未命中“排除后缀”的所有来源统一使用海洋原生播放器（Web 加载 art.html；手机/TV 使用原生 Artplayer 内核）。支持广告、自动连播、播放记忆、试看和多解析；不显示弹幕与自定义控制栏，使用 Artplayer 原生控制栏和浏览器原生全屏，保留网页全屏与音量按钮。</p>
+            <p><strong>优先级与权限</strong>：“排除后缀”优先于强制设置，命中的来源始终按原后缀播放；Web、手机 App、TV App 三端执行同一套规则。播放密码与付费观看对所有播放来源生效；试看与自动连播仅在最终使用海洋播放器（dm / art）时生效，其他播放来源即使设置了试看秒数也不提供试看，需先购买观看。</p>
           </div>
         </div>
         <div class="pa-field pa-field--full">
           <label for="unforce-jx">强制播放器排除后缀</label>
           <input type="text" id="unforce-jx" name="unforcejx" value="<?php echo dm_e($unforcejx); ?>" placeholder="如 youku#yunpan">
-          <p class="pa-field-hint">填写不使用强制播放的来源后缀，多个后缀使用英文 # 分隔（区分大小写）。Web、手机 App、TV App 三端均执行该规则；命中排除后缀的来源按自身模板/来源处理。播放密码与付费观看对全部来源生效；试看与自动连播仅海洋 ARTPlayer 支持。</p>
+          <p class="pa-field-hint">填写不使用强制播放的来源后缀，多个后缀使用英文 # 分隔（区分大小写）。Web、手机 App、TV App 三端均执行该规则；命中排除后缀的来源按自身模板/来源处理。播放密码与付费观看对全部来源生效；试看与自动连播仅海洋播放器（海洋弹幕 / 海洋原生）支持。</p>
         </div>
       </div>
     </section>
@@ -703,7 +705,7 @@ $paBadgePositions = array('tl' => '左上角', 'tr' => '右上角', 'bl' => '左
         </div>
         <?php } ?>
       </div>
-      <p class="pa-field-hint">这里的 A–E 接口供原有“解析播放（jiexi）”模板及手机 App、TV App 的网页解析使用，与上方海洋 ARTPlayer 专用 JSON 解析配置互不影响。TV 可在播放页外层用遥控器切换已配置的接口。</p>
+      <p class="pa-field-hint">这里的 A–E 接口供原有“解析播放（jiexi）”模板及手机 App、TV App 的网页解析使用，与上方海洋播放器专用 JSON 解析配置互不影响。TV 可在播放页外层用遥控器切换已配置的接口。</p>
     </section>
 
     <div class="pa-savebar">

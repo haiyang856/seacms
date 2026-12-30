@@ -88,7 +88,7 @@ function player_rules_load($force = false)
     if (in_array($forcejx, array('ck', 'dp'), true)) {
         $forcejx = 'dm';
     }
-    if (!in_array($forcejx, array('no', 'jiexi', 'dm'), true)) {
+    if (!in_array($forcejx, array('no', 'jiexi', 'dm', 'art'), true)) {
         $forcejx = 'no';
     }
 
@@ -166,8 +166,8 @@ function player_rules_resolve($originalFrom, $originalUrl)
         'parser_slots' => array()
     );
 
-    if ($selectedFrom === 'dm') {
-        $result['reason'] = 'dm';
+    if ($selectedFrom === 'dm' || $selectedFrom === 'art') {
+        $result['reason'] = $selectedFrom;
         return $result;
     }
     if ($selectedFrom === 'url') {

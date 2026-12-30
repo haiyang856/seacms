@@ -38,7 +38,8 @@ export function createVideoPlayer(hostEl, options = {}) {
   const mount = document.createElement('div')
   mount.className = 'sea-art-mount'
   hostEl.appendChild(mount)
-  const isTv = options.controls === false
+  const artNative = options.artNative === true
+  const isTv = options.controls === false && !artNative
   const art = new Artplayer({
     container: mount,
     url: options.url || '',
@@ -50,11 +51,11 @@ export function createVideoPlayer(hostEl, options = {}) {
     isLive: false,
     setting: !isTv,
     playbackRate: !isTv,
-    aspectRatio: false,
+    aspectRatio: artNative,
     screenshot: false,
     flip: false,
-    fullscreen: !isTv,
-    fullscreenWeb: false,
+    fullscreen: artNative ? true : !isTv,
+    fullscreenWeb: artNative,
     pip: false,
     airplay: false,
     subtitleOffset: false,
@@ -76,8 +77,8 @@ export function createVideoPlayer(hostEl, options = {}) {
       'x5-playsinline': 'true',
       'x5-video-player-type': 'h5-page'
     },
-    controls: [],
-    plugins: [artplayerPluginDanmuku({
+    ...(artNative ? {} : { controls: [] }),
+    plugins: artNative ? [] : [artplayerPluginDanmuku({
       danmuku: [],
       emitter: false,
       visible: true,
