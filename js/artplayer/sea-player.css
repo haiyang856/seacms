@@ -281,3 +281,6 @@
 }
 /* 手机浏览器控制栏左右增加安全边距，避免图标贴边 */
 .sea-player-shell.sea-mobile-browser .art-controls{padding-left:calc(env(safe-area-inset-left,0px) + 12px);padding-right:calc(env(safe-area-inset-right,0px) + 12px)}
+@media (hover:none),(pointer:coarse),(max-width:767px){
+  .sea-native-shell .art-controls{padding-left:calc(env(safe-area-inset-left,0px) + 12px);padding-right:calc(env(safe-area-inset-right,0px) + 12px)}
+}
