@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>ArtPlayer 弹幕播放</title>
-<link rel="stylesheet" href="../artplayer/sea-player.css?v=20261217media1">
+<link rel="stylesheet" href="../artplayer/sea-player.css?v=20261231edge1">
 <style>html,body{margin:0;width:100%;height:100%;background:#08090c;overflow:hidden}#seaPlayer{width:100%;height:100%}.sea-art-mount .art-control-seaFullscreen .art-icon,.sea-art-mount .art-control-seaFullscreenWeb .art-icon{display:flex;align-items:center;justify-content:center}.sea-art-mount .art-control-seaFullscreenWeb svg{fill:none;stroke:currentColor}html.sea-player-page-fullscreen,html.sea-player-page-fullscreen body{width:100%;height:100%;overflow:hidden}html.sea-player-page-fullscreen #seaPlayer{position:fixed;inset:0;z-index:99999}</style>
 </head>
 <body>
@@ -22,7 +22,7 @@
 <script>window.SEA_AI_CHECK_URL='../../include/ai_censor_api.php';</script>
 <script src="../ai_censor.js?v=20261212"></script>
 <script src="../artplayer/sea-ads.js?v=20261217media1"></script>
-<script src="../artplayer/sea-playback.js?v=20261217fullscreen1"></script>
+<script src="../artplayer/sea-playback.js?v=20261231edge1"></script>
 <script>
 (function(){
   'use strict';
@@ -535,11 +535,6 @@
   document.addEventListener('MSFullscreenError',fallbackNativeRequest);
   document.addEventListener('keydown',function(event){if(event.key==='Escape'&&fullscreenMode==='web'){event.preventDefault();setPageFullscreen(false);}},true);
   try{
-    art.controls.add({
-      name:'seaFullscreenWeb',position:'right',index:65,tooltip:'网页全屏',
-      html:'<i class="art-icon art-icon-sea-fullscreen-web"><svg class="sea-fs-enter" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M8 9.5V8h1.5M16 9.5V8h-1.5M8 14.5V16h1.5M16 14.5V16h-1.5"/></svg><svg class="sea-fs-exit" style="display:none" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M9.5 8v1.5H8M14.5 8v1.5H16M9.5 16v-1.5H8M14.5 16v-1.5H16"/></svg></i>',
-      click:toggleWebFullscreen
-    });
     art.controls.add({
       name:'seaFullscreen',position:'right',index:70,tooltip:'全屏',
       html:'<i class="art-icon art-icon-sea-fullscreen"><svg class="sea-fs-enter" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z"/></svg><svg class="sea-fs-exit" style="display:none" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M9 4h2v5H6V7h3V4zm4 0h2v3h3v2h-5V4zM6 15h5v5H9v-3H6v-2zm7 0h5v2h-3v3h-2v-5z"/></svg></i>',
