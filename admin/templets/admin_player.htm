@@ -663,8 +663,8 @@ $paBadgePositions = array('tl' => '左上角', 'tr' => '右上角', 'bl' => '左
           <div class="pa-radio-group">
             <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="no" <?php if($forcejx=="no") echo 'checked'; ?>> 关闭</label>
             <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="jiexi" <?php if($forcejx=="jiexi") echo 'checked'; ?>> 解析播放</label>
-            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="dm" <?php if($forcejx=="dm" || $forcejx=="ck" || $forcejx=="dp") echo 'checked'; ?>> 海洋弹幕 <span class="pa-badge">弹幕 · 广告 · 连播 · 记忆 · 试看</span></label>
             <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="art" <?php if($forcejx=="art") echo 'checked'; ?>> 海洋原生 <span class="pa-badge">（广告 · 连播 · 记忆 · 试看）</span></label>
+            <label class="pa-check"><input type="radio" class="radio" name="forcejx" value="dm" <?php if($forcejx=="dm" || $forcejx=="ck" || $forcejx=="dp") echo 'checked'; ?>> 海洋弹幕 <span class="pa-badge">弹幕 · 广告 · 连播 · 记忆 · 试看</span></label>
           </div>
           <div class="pa-force-help">
             <p><strong>关闭（no）</strong>：不覆盖原始来源后缀，按每集播放数据自带的来源后缀分别处理：dm 使用海洋弹幕；art 使用海洋原生；jiexi 使用下方 A–E 通用解析；url、yunpan 显示对应信息页；其他后缀加载 <code>js/player/{后缀}.html</code> 模板。模板缺失时，直连媒体地址走原生播放内核，非直连地址走海洋专用 JSON 解析兜底。</p>
