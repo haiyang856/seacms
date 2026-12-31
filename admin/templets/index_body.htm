@@ -283,8 +283,9 @@ a{text-decoration:none;color:inherit}
       // Windows 下不统计内存占用，直接显示 --
       if(stripos(PHP_OS, 'Darwin') === 0){
           // macOS 没有 free 命令，用 vm_stat + hw.memsize 计算
-          $output = shell_exec('vm_stat 2>/dev/null');
-          $memTotalBytes = (float)trim((string)shell_exec('sysctl -n hw.memsize 2>/dev/null'));
+          $canShellExec = function_exists('shell_exec');
+          $output = $canShellExec ? @shell_exec('vm_stat 2>/dev/null') : '';
+          $memTotalBytes = $canShellExec ? (float)trim((string)@shell_exec('sysctl -n hw.memsize 2>/dev/null')) : 0;
           if(is_string($output) && $output !== '' && $memTotalBytes > 0){
               $pageSize = 4096;
               if(preg_match('/page size of (\d+) bytes/', $output, $pageMatch)){
@@ -361,7 +362,7 @@ a{text-decoration:none;color:inherit}
           }
       }else{
           // -k 强制以 1KB 为单位（macOS 默认 512 字节/块，直接按 1KB 换算会放大一倍）
-          $output = shell_exec('df -kP 2>/dev/null');
+          $output = function_exists('shell_exec') ? @shell_exec('df -kP 2>/dev/null') : '';
           if(is_string($output) && $output !== ''){
               $isMac = stripos(PHP_OS, 'Darwin') === 0;
               $seenDisk = array();
