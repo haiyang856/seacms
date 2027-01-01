@@ -397,36 +397,21 @@ function upd_probe_zip()
 	return array('ok' => false, 'errors' => $errors);
 }
 
-function upd_download_to($url, $dest)
+function upd_download_to($url, $dest, $timeout = 60)
 {
 	$fp = @fopen($dest, 'wb');
 	if (!$fp) return array('ok' => false, 'error' => '无法写入升级包文件，请检查 data/update 目录权限');
-	$last = 0;
+	$timeout = max(5, (int)$timeout);
 	$ch = curl_init($url);
 	curl_setopt_array($ch, array(
 		CURLOPT_FILE           => $fp,
 		CURLOPT_FOLLOWLOCATION => true,
 		CURLOPT_MAXREDIRS      => 5,
-		CURLOPT_CONNECTTIMEOUT => 10,
-		CURLOPT_TIMEOUT        => 600,
+		CURLOPT_CONNECTTIMEOUT => min(8, $timeout),
+		CURLOPT_TIMEOUT        => $timeout,
 		CURLOPT_SSL_VERIFYPEER => true,
 		CURLOPT_SSL_VERIFYHOST => 2,
-		CURLOPT_USERAGENT      => 'SeaCMS-Updater/1.0',
-		CURLOPT_NOPROGRESS     => false,
-		CURLOPT_PROGRESSFUNCTION => function ($ch, $dt, $dn, $ut, $un) use (&$last, $url) {
-			$now = microtime(true);
-			if ($now - $last < 0.4 && ($dt <= 0 || $dn < $dt)) return 0;
-			$last = $now;
-			$percent = $dt > 0 ? round($dn * 100 / $dt, 1) : 0;
-			@file_put_contents($GLOBALS['updProgress'], json_encode(array(
-				'status'   => 'downloading',
-				'url'      => $url,
-				'download' => $dn,
-				'total'    => $dt,
-				'percent'  => $percent
-			), JSON_UNESCAPED_UNICODE));
-			return 0;
-		}
+		CURLOPT_USERAGENT      => 'SeaCMS-Updater/1.0'
 	));
 	curl_exec($ch);
 	$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -484,10 +469,18 @@ function upd_action_download()
 	@file_put_contents($updDir.'/.htaccess', "Require all denied\nDeny from all\n");
 	@unlink($updProgress);
 
-	$sources = upd_url_sources($updOfficialZip, $updMirrors);
+	$allSources = upd_url_sources($updOfficialZip, $updMirrors);
+	/* 优先使用加速线路，GitHub 官方地址作为兜底 */
+	$sources = array();
+	for ($i = 1; $i < count($allSources); $i++) $sources[] = $allSources[$i];
+	$sources[] = $allSources[0];
 	$errors  = array();
+	$deadline = microtime(true) + 80;
 	for ($attempt = 1; $attempt <= 3; $attempt++) {
+		$remaining = $deadline - microtime(true);
+		if ($remaining < 5) break;
 		$url = $sources[($attempt - 1) % count($sources)];
+		$timeout = (int)min(60, max(5, floor($remaining)));
 		@file_put_contents($updProgress, json_encode(array(
 			'status'   => 'downloading',
 			'url'      => $url,
@@ -496,7 +489,7 @@ function upd_action_download()
 			'total'    => 0,
 			'attempt'  => $attempt
 		), JSON_UNESCAPED_UNICODE));
-		$res = upd_download_to($url, $updZip);
+		$res = upd_download_to($url, $updZip, $timeout);
 		if ($res['ok']) {
 			$zip = new ZipArchive();
 			$opened = ($zip->open($updZip) === true);
@@ -564,11 +557,21 @@ function upd_action_upload()
 /* ================= 动作：进度查询 ================= */
 function upd_action_progress()
 {
-	global $updProgress;
+	global $updProgress, $updZip;
 	$data = array('status' => 'idle', 'percent' => 0, 'download' => 0, 'total' => 0);
 	if (is_file($updProgress)) {
 		$tmp = json_decode(@file_get_contents($updProgress), true);
 		if (is_array($tmp)) $data = $tmp;
+	}
+	if (isset($data['status']) && $data['status'] === 'downloading' && is_file($updZip)) {
+		@clearstatcache(true, $updZip);
+		$size = (int)@filesize($updZip);
+		if ($size > 0) {
+			$data['download'] = $size;
+			if (!empty($data['total']) && (int)$data['total'] > 0) {
+				$data['percent'] = round(min(100, $size * 100 / (int)$data['total']), 1);
+			}
+		}
 	}
 	upd_json($data);
 }
@@ -2786,6 +2789,12 @@ var errContinueFn = null;
 
 function $(id){ return document.getElementById(id); }
 function markUpgradeStart(){ if (!upgradeStartedAt) upgradeStartedAt = Math.floor(Date.now() / 1000); }
+function parseJsonResponse(r){
+	return r.text().then(function(t){
+		try { return JSON.parse(t); }
+		catch(e){ throw new Error('服务器返回异常响应（HTTP ' + r.status + '），可能是 PHP 进程超时或异常终止'); }
+	});
+}
 function csrfForm(){
 	var fd = new FormData();
 	fd.append('csrf_token', TOKEN);
@@ -2941,7 +2950,7 @@ function checkVersion(){
 	$('checkTip').className = 'upd-muted';
 	$('latestVer').textContent = '检测中...';
 	fetch('?act=check&_=' + Date.now())
-		.then(function(r){ return r.json(); })
+		.then(parseJsonResponse)
 		.then(function(j){
 			renderVersion(j);
 			if (!j.ok) {
@@ -2956,7 +2965,7 @@ function checkVersion(){
 }
 function pollProgress(){
 	fetch('?act=progress&_=' + Date.now())
-		.then(function(r){ return r.json(); })
+		.then(parseJsonResponse)
 		.then(function(j){
 			var pct = j.status === 'done' ? 100 : (j.percent || 0);
 			$('updBar').style.width = pct + '%';
@@ -2982,7 +2991,7 @@ function doDownload(){
 	var timer = setInterval(pollProgress, 400);
 	pollProgress();
 	fetch('?act=download', { method: 'POST', body: csrfForm(), cache: 'no-store' })
-		.then(function(r){ return r.json(); })
+		.then(parseJsonResponse)
 		.then(function(j){
 			clearInterval(timer);
 			if (j.ok) {
@@ -3014,7 +3023,7 @@ function runUpgrade(){
 	$('updBar').textContent = '20%';
 	addStep('info', '开始校验升级包并覆盖程序文件...');
 	fetch('?act=prepare', { method: 'POST', body: csrfForm(), cache: 'no-store' })
-		.then(function(r){ return r.json(); })
+		.then(parseJsonResponse)
 		.then(function(j){
 			if (j.ok) {
 				hideError();
@@ -3090,7 +3099,7 @@ function dbStart(){
 	$('dlInfo').textContent = '正在初始化数据库升级任务...';
 	addStep('info', '正在初始化数据库升级任务...');
 	fetch('?act=db_start', { method: 'POST', body: csrfForm(), cache: 'no-store' })
-		.then(function(r){ return r.json(); })
+		.then(parseJsonResponse)
 		.then(function(j){
 			if (j.logs) appendLogs(j.logs);
 			if (!j.ok) { handleDbError(j, 'start'); return; }
@@ -3106,7 +3115,7 @@ function dbStep(mode, taskId){
 	if (mode) fd.append('mode', mode);
 	if (taskId) fd.append('task_id', String(taskId));
 	fetch('?act=db_step', { method: 'POST', body: fd, cache: 'no-store' })
-		.then(function(r){ return r.json(); })
+		.then(parseJsonResponse)
 		.then(function(j){
 			if (j.logs) appendLogs(j.logs);
 			if (!j.ok) { handleDbError(j, 'step'); return; }
@@ -3129,7 +3138,7 @@ function finishUpgrade(skip){
 	if (skip) fd.append('skip', '1');
 	addStep('info', skip ? '继续完成升级收尾...' : '开始清理缓存、写入版本号并清理临时文件...');
 	fetch('?act=finish', { method: 'POST', body: fd, cache: 'no-store' })
-		.then(function(r){ return r.json(); })
+		.then(parseJsonResponse)
 		.then(function(j){
 			if (j.logs) appendLogs(j.logs);
 			if (!j.ok) { handleDbError(j, 'finish'); return; }
@@ -3168,7 +3177,7 @@ function uploadPackage(){
 	var fd = csrfForm();
 	fd.append('file', f);
 	fetch('?act=upload', { method: 'POST', body: fd, cache: 'no-store' })
-		.then(function(r){ return r.json(); })
+		.then(parseJsonResponse)
 		.then(function(j){
 			if (j.ok) {
 				$('uploadTip').className = 'upd-success';
