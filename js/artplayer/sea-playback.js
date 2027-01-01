@@ -20,6 +20,19 @@
     return 'auto'
   }
 
+  // canPlayType 只能表示“可能支持”，无法识别部分 Chrome 版本的原生 HLS 兼容问题。
+  // iOS / Safari 优先原生；其他平台先尝试 hls.js，不可用时再回退原生。
+  function prefersNativeHls(video) {
+    var nav = global.navigator || {}
+    var ua = String(nav.userAgent || '')
+    var platform = String(nav.platform || '')
+    var isIOS = /iPad|iPhone|iPod/i.test(ua) || (platform === 'MacIntel' && Number(nav.maxTouchPoints) > 1)
+    var isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|SamsungBrowser|Android/i.test(ua)
+    if (!isIOS && !isSafari) return false
+    if (!video || typeof video.canPlayType !== 'function') return true
+    return Boolean(video.canPlayType('application/vnd.apple.mpegurl'))
+  }
+
   function normalizeData(data, originalUrl) {
     if (isDirectMedia(originalUrl)) {
       return {
@@ -1490,6 +1503,7 @@
   global.SeaPlayback = {
     isDirectMedia: isDirectMedia,
     mediaKind: mediaKind,
+    prefersNativeHls: prefersNativeHls,
     normalizeData: normalizeData,
     Manager: PlaybackManager,
     mountQualityControl: mountQualityControl,

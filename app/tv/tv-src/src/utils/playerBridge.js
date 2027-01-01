@@ -127,14 +127,18 @@ export async function setMediaSource(player, url, type = '', attemptId = 0) {
     instance.initialize(video, url, false)
     return { dash: instance }
   }
-  if ((kind === 'hls' || /\.m3u8(\?|$)/i.test(url)) && !video.canPlayType('application/vnd.apple.mpegurl')) {
-    const { default: Hls } = await import('hls.js')
-    if (Hls.isSupported()) {
-      const hls = new Hls({ maxBufferLength: 30, enableWorker: true })
-      hls.on(Hls.Events.ERROR, (_event, data) => { if (data?.fatal) notifyMediaFailure(player, attemptId) })
-      hls.loadSource(url)
-      hls.attachMedia(video)
-      return { hls }
+  if (kind === 'hls' && !window.SeaPlayback.prefersNativeHls(video)) {
+    try {
+      const { default: Hls } = await import('hls.js')
+      if (Hls.isSupported()) {
+        const hls = new Hls({ maxBufferLength: 30, enableWorker: true })
+        hls.on(Hls.Events.ERROR, (_event, data) => { if (data?.fatal) notifyMediaFailure(player, attemptId) })
+        hls.loadSource(url)
+        hls.attachMedia(video)
+        return { hls }
+      }
+    } catch (error) {
+      // hls.js 加载失败或当前环境不支持 MSE 时，保留原生 HLS 回退。
     }
   }
   video.src = url

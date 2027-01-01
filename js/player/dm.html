@@ -22,7 +22,7 @@
 <script>window.SEA_AI_CHECK_URL='../../include/ai_censor_api.php';</script>
 <script src="../ai_censor.js?v=20261212"></script>
 <script src="../artplayer/sea-ads.js?v=20261217media1"></script>
-<script src="../artplayer/sea-playback.js?v=20270102direct1"></script>
+<script src="../artplayer/sea-playback.js?v=20270102hls1"></script>
 <script>
 (function(){
   'use strict';
@@ -175,7 +175,7 @@
     },savedDmOptions))],
     customType:{
       m3u8:function(video,url){
-        if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;return;}
+        if(SeaPlayback.prefersNativeHls(video)){video.src=url;return;}
         loadScript('../artplayer/libs/hls.min.js').then(function(){
           if(!window.Hls||!Hls.isSupported())throw new Error('当前浏览器不支持 HLS');
           var hls=new Hls({maxBufferLength:30});hls.loadSource(url);hls.attachMedia(video);art.hls=hls;
@@ -287,6 +287,11 @@
         settled=true;removeMediaExtras(extras);reject(new Error('media'));
       }
       function ready(){if(settled)return;settled=true;resolve(extras);mediaPolicy.play({reason:'source-ready'}).catch(function(){});}
+      function loadNative(){video.src=url;if(kind==='hls'||kind==='video'||kind==='auto')video.load();ready();}
+      function fallbackNativeHls(){
+        if(video.canPlayType('application/vnd.apple.mpegurl'))loadNative();
+        else fail();
+      }
       if(kind==='flv'){
         loadScript('../artplayer/libs/flv.min.js').then(function(){
           if(!window.flvjs||!flvjs.isSupported()){fail();return;}
@@ -300,17 +305,15 @@
           dash.on(dashjs.MediaPlayer.events.ERROR,function(){if(settled)playback.failCurrent(attemptId,'dash');else fail();});
           dash.initialize(video,url,false);ready();
         }).catch(fail);
-      }else if(kind==='hls'&&!video.canPlayType('application/vnd.apple.mpegurl')){
+      }else if(kind==='hls'&&!SeaPlayback.prefersNativeHls(video)){
         loadScript('../artplayer/libs/hls.min.js').then(function(){
-          if(!window.Hls||!Hls.isSupported()){fail();return;}
+          if(!window.Hls||!Hls.isSupported()){fallbackNativeHls();return;}
           var hls=new Hls({maxBufferLength:30,enableWorker:true});extras.hls=hls;
           hls.on(Hls.Events.ERROR,function(event,data){if(data&&data.fatal){if(settled)playback.failCurrent(attemptId,'hls');else fail();}});
           hls.loadSource(url);hls.attachMedia(video);ready();
-        }).catch(fail);
+        }).catch(fallbackNativeHls);
       }else{
-        video.src=url;
-        if(kind==='hls'||kind==='video'||kind==='auto')video.load();
-        ready();
+        loadNative();
       }
     });
   }
