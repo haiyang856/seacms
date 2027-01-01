@@ -67,6 +67,7 @@
     this.started = false
     this.watchdog = 0
     this.loadPromise = null
+    this.direct = false
     this.resumeAt = 0
   }
 
@@ -116,6 +117,7 @@
     this.selectedKey = null
     this.status = 'parsing'
     this.data = null
+    this.direct = false
     this.emit()
     var originalUrl = String(this.options.url || '')
     if (originalUrl.indexOf('//') === 0 && global.location && global.location.protocol) originalUrl = global.location.protocol + originalUrl
@@ -127,6 +129,7 @@
       if (self.destroyed || runId !== self.runId) return
       var data = normalizeData(result, originalUrl)
       self.data = data
+      self.direct = Boolean(data.direct)
       self.groups = data.qualities
       if (!self.groups.length) {
         self.status = 'error'
@@ -220,10 +223,13 @@
     this.current = { extras: {}, candidate: item.candidate, attemptId: attemptId }
     this.emit()
     this.clearWatchdog()
-    this.watchdog = global.setTimeout(function () {
-      if (!self.current || self.current.attemptId !== attemptId || self.started) return
-      self.failCurrent(attemptId, 'timeout')
-    }, Number(this.options.startTimeout) || 12000)
+    // 原始地址为直连媒体时，Web 端不做开播超时判定，也不把等待误判为地址失效。
+    if (!(this.direct && this.options.disableDirectFallback)) {
+      this.watchdog = global.setTimeout(function () {
+        if (!self.current || self.current.attemptId !== attemptId || self.started) return
+        self.failCurrent(attemptId, 'timeout')
+      }, Number(this.options.startTimeout) || 12000)
+    }
 
     Promise.resolve()
       .then(function () { return self.options.load(item.candidate, attemptId) })
@@ -263,6 +269,13 @@
     if (this.failed) return
     this.failed = true
     this.clearWatchdog()
+    if (this.direct && this.options.disableDirectFallback) {
+      // 直连地址没有可顺延的候选：保留当前媒体现场，直接进入失败状态，不清理、不换源。
+      this.status = 'error'
+      this.emit({ error: '无法获取播放地址', reason: reason || 'error' })
+      if (this.options.onFinal) this.options.onFinal('无法获取播放地址')
+      return
+    }
     this.resumeAt = this.options.capturePosition ? Number(this.options.capturePosition()) || this.resumeAt : this.resumeAt
     if (this.resumeAt < 1) this.resumeAt = 0
     this.status = 'switching'

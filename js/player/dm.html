@@ -22,7 +22,7 @@
 <script>window.SEA_AI_CHECK_URL='../../include/ai_censor_api.php';</script>
 <script src="../ai_censor.js?v=20261212"></script>
 <script src="../artplayer/sea-ads.js?v=20261217media1"></script>
-<script src="../artplayer/sea-playback.js?v=20261231edge1"></script>
+<script src="../artplayer/sea-playback.js?v=20270102direct1"></script>
 <script>
 (function(){
   'use strict';
@@ -316,6 +316,7 @@
   }
   playback=new SeaPlayback.Manager({
     url:mediaUrl,
+    disableDirectFallback:true,
     from:pn,
     parse:function(originalUrl){
       var endpoint='/include/player_api.php?ac=playparse&url='+encodeURIComponent(originalUrl)+'&from='+encodeURIComponent(pn||'');

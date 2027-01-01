@@ -23,7 +23,7 @@ html,body{margin:0;width:100%;height:100%;background:#08090c;overflow:hidden}
 </div>
 <script src="../artplayer/artplayer.min.js?v=5.4.0"></script>
 <script src="../artplayer/sea-ads.js?v=20261217media1"></script>
-<script src="../artplayer/sea-playback.js?v=20261231edge1"></script>
+<script src="../artplayer/sea-playback.js?v=20270102direct1"></script>
 <script>
 (function(){
   'use strict';
@@ -206,6 +206,7 @@ html,body{margin:0;width:100%;height:100%;background:#08090c;overflow:hidden}
   }
   playback=new SeaPlayback.Manager({
     url:mediaUrl,
+    disableDirectFallback:true,
     from:pn,
     parse:function(originalUrl){
       var endpoint='/include/player_api.php?ac=playparse&url='+encodeURIComponent(originalUrl)+'&from='+encodeURIComponent(pn||'');
