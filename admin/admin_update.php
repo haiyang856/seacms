@@ -31,7 +31,11 @@ $updHandoff    = $updDir.'/handoff.json';
 $updJobFile    = $updDir.'/job.json';
 $updJobLog     = $updDir.'/job.log';
 $updJobLock    = $updDir.'/job.lock';
+$updStartFile  = $updDir.'/upgrade_started_at.json';
+$updClockFile  = $updStartFile;
 $updStepBudget = 5.0;
+$updRepairBudget = 4.0;
+$updRepairGroupBatch = 100;
 $updCopyBatch  = 500;
 $updHeavyBytes = 104857600;
 $updHeavyRows  = 500000;
@@ -164,11 +168,83 @@ function upd_db_error_code($message)
 	return 'sea-03';
 }
 
+/* ================= 升级计时 ================= */
+function upd_format_duration($seconds)
+{
+	$seconds = max(0, (int)$seconds);
+	$hours = intdiv($seconds, 3600);
+	$minutes = intdiv($seconds % 3600, 60);
+	$secs = $seconds % 60;
+	if ($hours > 0) return $hours.' 小时 '.$minutes.' 分 '.$secs.' 秒';
+	if ($minutes > 0) return $minutes.' 分 '.$secs.' 秒';
+	return $secs.' 秒';
+}
+
+function upd_upgrade_started_at($requested = null, $fallback = 0)
+{
+	global $updClockFile;
+	$saved = is_file($updClockFile) ? json_decode((string)@file_get_contents($updClockFile), true) : null;
+	$started = is_array($saved) ? intval($saved['started_at'] ?? 0) : 0;
+	$now = time();
+	$requested = $requested !== null ? (int)$requested : intval($_POST['upgrade_started_at'] ?? 0);
+	$fallback = (int)$fallback;
+	$mustSave = false;
+	if ($started <= 0) {
+		if ($fallback > 0) $started = $fallback;
+		elseif ($requested > 0 && abs($now - $requested) <= 86400) $started = $requested;
+		else $started = $now;
+		$mustSave = true;
+	} elseif ($requested > 0 && abs($now - $requested) <= 86400 && $requested < $started) {
+		$started = $requested;
+		$mustSave = true;
+	}
+	if ($mustSave) {
+		$dir = dirname($updClockFile);
+		if (!is_dir($dir)) @mkdir($dir, 0755, true);
+		@file_put_contents($updClockFile, json_encode(array('started_at' => $started), JSON_UNESCAPED_UNICODE), LOCK_EX);
+	}
+	return $started;
+}
+
+function upd_job_started_at($job)
+{
+	$fallback = intval($job['started_at'] ?? 0);
+	if ($fallback <= 0) $fallback = intval($job['created_at'] ?? 0);
+	return upd_upgrade_started_at(null, $fallback);
+}
+
+function upd_job_elapsed_text($job, $finishedAt = null)
+{
+	$started = upd_job_started_at($job);
+	$end = $finishedAt !== null ? (int)$finishedAt : intval($job['finished_at'] ?? time());
+	$elapsed = $started > 0 ? max(0, $end - $started) : 0;
+	return '升级总用时：'.upd_format_duration($elapsed).'（开始时间：'.($started > 0 ? date('Y-m-d H:i:s', $started) : '未知').'，结束时间：'.date('Y-m-d H:i:s', $end).'）';
+}
+
+function upd_load_db_config()
+{
+	global $cfg_dbhost, $cfg_dbport, $cfg_dbname, $cfg_dbuser, $cfg_dbpwd, $cfg_dbprefix;
+	if (!isset($cfg_dbname) || $cfg_dbname === '' || !isset($cfg_dbuser)) {
+		throw new RuntimeException('缺少数据库名称或用户名配置');
+	}
+	return array(
+		'host'   => isset($cfg_dbhost) && $cfg_dbhost !== '' ? $cfg_dbhost : 'localhost',
+		'port'   => (int)(isset($cfg_dbport) && $cfg_dbport !== '' ? $cfg_dbport : 3306),
+		'name'   => $cfg_dbname,
+		'user'   => $cfg_dbuser,
+		'pwd'    => isset($cfg_dbpwd) ? $cfg_dbpwd : '',
+		'prefix' => isset($cfg_dbprefix) ? (string)$cfg_dbprefix : ''
+	);
+}
+
 function upd_db_connect_or_fail()
 {
-	$db = upd_db_connect();
-	if (!$db) throw new UpdError('sea-02', '数据库连接失败，请检查 data/common.inc.php');
-	return $db;
+	try {
+		$cfg = upd_load_db_config();
+		return upd_db_connect($cfg);
+	} catch (Throwable $e) {
+		throw new UpdError('sea-02', $e->getMessage());
+	}
 }
 
 function upd_write_ver_cache($data)
@@ -505,6 +581,11 @@ function upd_emit($status, $msg, $extra = array())
 	upd_job_log_append('['.$status.'] '.$msg);
 }
 
+function upd_step($status, $msg)
+{
+	upd_emit($status, $msg);
+}
+
 /* ================= 文件规则 ================= */
 function upd_should_skip($rel)
 {
@@ -531,13 +612,16 @@ function upd_map_rel($rel)
 /* ================= 数据库结构升级 ================= */
 function upd_map_table($name, $prefix)
 {
-	if (strpos($name, 'sea_') === 0) return $prefix.substr($name, 4);
+	if (strpos($name, 'sea_') === 0) {
+		return $prefix.substr($name, 4);
+	}
 	return $name;
 }
 
 function upd_effective_prefix($db, $prefix)
 {
 	if ($prefix !== '') return $prefix;
+	/* 未配置前缀时，优先识别实际存在 sea_ 前缀表的旧站点 */
 	$res = @$db->query("SHOW TABLES LIKE 'sea\\_admin'");
 	if ($res instanceof mysqli_result) {
 		$has = ($res->num_rows > 0);
@@ -547,15 +631,19 @@ function upd_effective_prefix($db, $prefix)
 	return '';
 }
 
-function upd_db_connect()
+function upd_db_connect($cfg)
 {
-	global $cfg_dbhost, $cfg_dbuser, $cfg_dbpwd, $cfg_dbname, $cfg_dbport;
-	if (!class_exists('mysqli')) return null;
+	if (!class_exists('mysqli')) {
+		throw new RuntimeException('服务器未启用 mysqli 扩展，无法执行数据库升级');
+	}
 	mysqli_report(MYSQLI_REPORT_OFF);
-	$port = (int)($cfg_dbport ? $cfg_dbport : 3306);
-	$db = @new mysqli($cfg_dbhost, $cfg_dbuser, $cfg_dbpwd, $cfg_dbname, $port);
-	if ($db->connect_errno) return null;
-	@$db->set_charset('utf8mb4');
+	$db = @new mysqli($cfg['host'], $cfg['user'], $cfg['pwd'], $cfg['name'], $cfg['port']);
+	if ($db->connect_errno) {
+		throw new RuntimeException('数据库连接失败：'.$db->connect_error);
+	}
+	if (!@$db->set_charset('utf8mb4')) {
+		@$db->set_charset('utf8');
+	}
 	// 保留非严格模式兼容旧版空字符串写入数值列；启用 ONLY_FULL_GROUP_BY 暴露非法分组查询
 	@$db->query("SET sql_mode='ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION'");
 	return $db;
@@ -597,24 +685,24 @@ function upd_split_defs($body)
 	return $out;
 }
 
-function upd_parse_schema($sql, $prefix = '')
+function upd_parse_schema($sql, $prefix)
 {
 	$tables = array();
-	if (preg_match_all('/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([a-zA-Z0-9_]+)`?\s*\((.*?)\)\s*(ENGINE=[^;]*);/is', $sql, $m, PREG_SET_ORDER)) {
-		foreach ($m as $one) {
-			$sourceName = $one[1];
-			$targetName = upd_map_table($sourceName, $prefix);
+	if (preg_match_all('/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([A-Za-z0-9_]+)`?\s*\((.*?)\)\s*(ENGINE=[^;]*);/is', $sql, $matches, PREG_SET_ORDER)) {
+		foreach ($matches as $one) {
+			$name = $one[1];
+			$target = upd_map_table($name, $prefix);
 			$raw = $one[0];
-			if ($targetName !== $sourceName) {
+			if ($target !== $name) {
 				$raw = preg_replace(
-					'/^(\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?)'.preg_quote($sourceName, '/').'(`?)/i',
-					'${1}'.$targetName.'${2}',
+					'/^(\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?)'.preg_quote($name, '/').'(`?)/i',
+					'${1}'.$target.'${2}',
 					$raw,
 					1
 				);
 			}
-			$tables[$targetName] = array(
-				'name'    => $targetName,
+			$tables[$target] = array(
+				'name'    => $target,
 				'defs'    => upd_split_defs($one[2]),
 				'options' => trim($one[3]),
 				'raw'     => $raw
@@ -645,7 +733,7 @@ function upd_normalize_type($type)
 	$type = strtolower(preg_replace('/\s+/', ' ', trim($type)));
 	$type = preg_replace('/\(\s+/', '(', $type);
 	$type = preg_replace('/\s+\)/', ')', $type);
-	// MySQL 8.0.19+ 不再保留整数显示宽度，比较前统一去掉，避免每次升级重复 MODIFY
+	/* MySQL 8.0.19+ 不再保留整数显示宽度，比较时统一去掉 */
 	$type = preg_replace('/^(tinyint|smallint|mediumint|int|integer|bigint)\(\d+\)/', '$1', $type);
 	return trim($type);
 }
@@ -784,72 +872,7 @@ function upd_column_fits_new_type($db, $tableName, $colName, $newType)
 	return true;
 }
 
-function upd_duplicate_groups($db, $tableName, $columns, $includeNulls = false)
-{
-	$tableSql = '`'.str_replace('`', '``', $tableName).'`';
-	$columnSql = implode(',', array_map(function ($col) {
-		return '`'.str_replace('`', '``', $col).'`';
-	}, $columns));
-	$where = '';
-	if (!$includeNulls) {
-		$notNull = array_map(function ($col) {
-			return '`'.str_replace('`', '``', $col).'` IS NOT NULL';
-		}, $columns);
-		$where = ' WHERE '.implode(' AND ', $notNull);
-	}
-	$sql = "SELECT COUNT(*) FROM (SELECT {$columnSql} FROM {$tableSql}{$where} GROUP BY {$columnSql} HAVING COUNT(*)>1) AS `upd_duplicate_groups`";
-	$res = @$db->query($sql);
-	if (!($res instanceof mysqli_result)) {
-		throw new RuntimeException('检查表 '.$tableName.' 重复数据失败：'.$db->error);
-	}
-	$row = $res->fetch_row();
-	$res->free();
-	return intval($row[0] ?? 0);
-}
 
-function upd_preflight_unique_indexes($db, $schema, $existing)
-{
-	$issues = array();
-	foreach ($schema as $tableName => $table) {
-		if (!isset($existing[$tableName])) continue;
-		$tn = $db->real_escape_string($tableName);
-		$oldCols = array();
-		$res = @$db->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".$tn."'");
-		if ($res instanceof mysqli_result) {
-			while ($row = $res->fetch_assoc()) $oldCols[strtolower($row['COLUMN_NAME'])] = true;
-			$res->free();
-		}
-		$oldIdx = array();
-		$res = @$db->query("SELECT INDEX_NAME,NON_UNIQUE,GROUP_CONCAT(CONCAT(LOWER(COLUMN_NAME),IF(SUB_PART IS NULL,'',CONCAT('(',SUB_PART,')'))) ORDER BY SEQ_IN_INDEX) AS cols FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".$tn."' GROUP BY INDEX_NAME,NON_UNIQUE");
-		if ($res instanceof mysqli_result) {
-			while ($row = $res->fetch_assoc()) {
-				$oldIdx[strtoupper($row['INDEX_NAME'])] = array(
-					'cols' => strtolower($row['cols']),
-					'unique' => intval($row['NON_UNIQUE']) === 0
-				);
-			}
-			$res->free();
-		}
-		foreach ($table['defs'] as $def) {
-			$idx = upd_parse_index($def);
-			if (!$idx || !$idx['unique'] || empty($idx['cols'])) continue;
-			foreach ($idx['raw_cols'] as $rawCol) {
-				if (preg_match('/\(\s*\d+\s*\)$/', $rawCol)) continue 2;
-			}
-			$columns = array_map('strtolower', $idx['cols']);
-			if (array_diff($columns, array_keys($oldCols))) continue;
-			$key = strtoupper($idx['name']);
-			$newCompareCols = strtolower(str_replace('`', '', implode(',', $idx['raw_cols'])));
-			$needsUnique = !isset($oldIdx[$key])
-				|| !$oldIdx[$key]['unique']
-				|| $oldIdx[$key]['cols'] !== $newCompareCols;
-			if (!$needsUnique) continue;
-			$groups = upd_duplicate_groups($db, $tableName, $columns, $idx['name'] === 'PRIMARY');
-			if ($groups > 0) $issues[] = $tableName.'.'.$idx['name'].' 有 '.$groups.' 组重复键';
-		}
-	}
-	return $issues;
-}
 
 /* ================= 重复唯一键自动修复 ================= */
 function upd_parse_default($def)
@@ -869,6 +892,20 @@ function upd_parse_default($def)
 		return array('has' => true, 'value' => null);
 	}
 	return array('has' => true, 'value' => $v);
+}
+
+function upd_norm_default($value)
+{
+	if ($value === null) return null;
+	$value = (string)$value;
+	if (preg_match('/^current_timestamp(\(\d*\))?$/i', $value)) return 'CURRENT_TIMESTAMP';
+	return $value;
+}
+
+function upd_default_changed($parsed, $oldValue)
+{
+	$newValue = $parsed['has'] ? $parsed['value'] : null;
+	return upd_norm_default($newValue) !== upd_norm_default($oldValue);
 }
 
 function upd_old_index_map($db, $tableName)
@@ -943,6 +980,12 @@ function upd_sql_quote($db, $value)
 
 function upd_unique_conflict_count($db, $tableName, $parts, $includeNulls = false)
 {
+	$stats = upd_unique_conflict_stats($db, $tableName, $parts, $includeNulls);
+	return $stats['groups'];
+}
+
+function upd_unique_conflict_stats($db, $tableName, $parts, $includeNulls = false)
+{
 	$tblSql = '`'.str_replace('`', '``', $tableName).'`';
 	$exprs = array();
 	$notNull = array();
@@ -952,13 +995,74 @@ function upd_unique_conflict_count($db, $tableName, $parts, $includeNulls = fals
 		$notNull[] = $c.' IS NOT NULL';
 	}
 	$where = $includeNulls ? '' : ' WHERE '.implode(' AND ', $notNull);
-	$sql = 'SELECT COUNT(*) FROM (SELECT '.implode(',', $exprs).' FROM '.$tblSql.$where.' GROUP BY '.implode(',', $exprs).' HAVING COUNT(*)>1) AS `upd_conflict`';
+	$groupExpr = implode(',', $exprs);
+	$sql = 'SELECT COUNT(*) AS groups_count, COALESCE(SUM(c - 1), 0) AS duplicate_rows FROM (SELECT COUNT(*) AS c FROM '.$tblSql.$where.' GROUP BY '.$groupExpr.' HAVING COUNT(*)>1) AS `upd_conflict`';
 	$res = @$db->query($sql);
-	if (!($res instanceof mysqli_result)) return 0;
-	$row = $res->fetch_row();
+	if (!($res instanceof mysqli_result)) {
+		throw new UpdError('sea-05', '统计表 '.$tableName.' 的重复唯一值失败：'.$db->error);
+	}
+	$row = $res->fetch_assoc();
 	$res->free();
-	return intval($row[0] ?? 0);
+	return array('groups' => intval($row['groups_count'] ?? 0), 'rows' => intval($row['duplicate_rows'] ?? 0));
 }
+
+
+function upd_repair_lookup_condition($db, $colSql, $prefixLen, $value)
+{
+	$quoted = upd_sql_quote($db, $value);
+	if ($prefixLen === null) return $colSql.' = '.$quoted;
+	$like = addcslashes((string)$value, '\\%_');
+	return $colSql.' LIKE '.upd_sql_quote($db, $like.'%').' AND LEFT('.$colSql.','.(int)$prefixLen.') = '.$quoted;
+}
+
+function upd_repair_lookup_index_length($colInfo, $prefixLen)
+{
+	if ($prefixLen !== null && (int)$prefixLen > 0) return (int)$prefixLen;
+	$type = upd_normalize_type($colInfo['COLUMN_TYPE'] ?? '');
+	if (preg_match('/^(?:var)?char\((\d+)\)/i', $type, $m)) return max(1, min(191, (int)$m[1]));
+	return 191;
+}
+
+function upd_repair_ensure_lookup_index($db, $tableName, $colInfo, $prefixLen, $state)
+{
+	$col = $colInfo['COLUMN_NAME'];
+	$colLc = strtolower($col);
+	$oldIdx = upd_old_index_map($db, $tableName);
+	foreach ($oldIdx as $name => $idx) {
+		$cols = $idx['cols'];
+		if ($cols === $colLc || strpos($cols, $colLc.',') === 0 || preg_match('/^'.preg_quote($colLc, '/').'\(\d+\)(?:,|$)/', $cols)) {
+			return array('name' => $name, 'created' => false);
+		}
+	}
+
+	$indexName = 'idx_upd_repair_tmp';
+	$tblSql = '`'.str_replace('`', '``', $tableName).'`';
+	$colSql = '`'.str_replace('`', '``', $col).'`';
+	$len = upd_repair_lookup_index_length($colInfo, $prefixLen);
+	$sql = 'ALTER TABLE '.$tblSql.' ADD INDEX `'.$indexName.'` ('.$colSql.'('.$len.'))';
+	if (!$db->query($sql)) {
+		$errorNo = (int)$db->errno;
+		$oldIdx = upd_old_index_map($db, $tableName);
+		if ($errorNo !== 1061 || !isset($oldIdx[strtoupper($indexName)])) {
+			throw new UpdError('sea-05', '为表 '.$tableName.' 创建临时修复索引失败：'.$db->error);
+		}
+	}
+	upd_step('info', '表 '.$tableName.' 已创建临时查询索引 `'.$indexName.'`，用于加速重复数据修复');
+	return array('name' => strtoupper($indexName), 'created' => true);
+}
+
+function upd_repair_drop_lookup_index($db, $tableName, $indexName)
+{
+	if (strtoupper((string)$indexName) !== 'IDX_UPD_REPAIR_TMP') return;
+	$oldIdx = upd_old_index_map($db, $tableName);
+	if (!isset($oldIdx['IDX_UPD_REPAIR_TMP'])) return;
+	$tblSql = '`'.str_replace('`', '``', $tableName).'`';
+	if (!$db->query('ALTER TABLE '.$tblSql.' DROP INDEX `idx_upd_repair_tmp`')) {
+		throw new UpdError('sea-05', '删除表 '.$tableName.' 的临时修复索引失败：'.$db->error);
+	}
+	upd_step('info', '表 '.$tableName.' 的临时查询索引已自动删除');
+}
+
 
 function upd_repair_ensure_column($db, $tableName, $table, $colDef, &$oldCols)
 {
@@ -977,7 +1081,7 @@ function upd_repair_ensure_column($db, $tableName, $table, $colDef, &$oldCols)
 	$sql = 'ALTER TABLE `'.str_replace('`', '``', $tableName).'` ADD COLUMN `'.str_replace('`', '``', $colDef['name']).'` '.$colDef['def']
 		.($prevCol !== null ? ' AFTER `'.str_replace('`', '``', $prevCol).'`' : ' FIRST');
 	if (!$db->query($sql)) {
-		upd_emit('warn', '表 '.$tableName.' 自动补齐列 '.$colDef['name'].' 失败：'.$db->error);
+		upd_step('warn', '表 `'.$tableName.'` 自动补齐列 `'.$colDef['name'].'` 失败：'.$db->error);
 		return false;
 	}
 	$oldCols[$lc] = array(
@@ -990,13 +1094,14 @@ function upd_repair_ensure_column($db, $tableName, $table, $colDef, &$oldCols)
 	return true;
 }
 
-function upd_repair_single_column_unique($db, $tableName, $colInfo, $prefixLen)
+function upd_repair_single_column_unique($db, $tableName, $colInfo, $prefixLen, $includeNulls = false, $collectStats = true)
 {
+	global $updRepairBudget, $updRepairGroupBatch;
 	$col = $colInfo['COLUMN_NAME'];
 	$tblSql = '`'.str_replace('`', '``', $tableName).'`';
 	$colSql = '`'.str_replace('`', '``', $col).'`';
 	$pkName = upd_table_pk_column($db, $tableName);
-	if ($pkName === null) return 0;
+	if ($pkName === null) throw new UpdError('sea-05', '表 '.$tableName.' 缺少单列主键，无法自动修复重复唯一值');
 	$pkSql = '`'.str_replace('`', '``', $pkName).'`';
 	$type = upd_normalize_type($colInfo['COLUMN_TYPE']);
 	$maxLen = $prefixLen !== null ? (int)$prefixLen : 0;
@@ -1012,60 +1117,93 @@ function upd_repair_single_column_unique($db, $tableName, $colInfo, $prefixLen)
 	}
 	$nullable = (strtoupper((string)$colInfo['IS_NULLABLE']) === 'YES');
 	$keyExpr = $prefixLen !== null ? 'LEFT('.$colSql.','.(int)$prefixLen.')' : $colSql;
+	$where = $includeNulls ? '' : ' WHERE '.$colSql.' IS NOT NULL';
+	$budget = max(0.5, (float)$updRepairBudget);
+	$groupLimit = max(1, (int)$updRepairGroupBatch);
+	$start = microtime(true);
 	$fixed = 0;
-	$guard = 0;
-	while ($guard < 500) {
-		$guard++;
-		$res = @$db->query("SELECT ".$keyExpr." AS k, COUNT(*) AS c FROM ".$tblSql." WHERE ".$colSql." IS NOT NULL GROUP BY ".$keyExpr." HAVING c > 1 LIMIT 50");
-		if (!($res instanceof mysqli_result)) break;
+	$processedGroups = 0;
+	$done = false;
+	$stop = false;
+
+	while (!$stop && $processedGroups < $groupLimit && (microtime(true) - $start) < $budget) {
+		$limit = $groupLimit - $processedGroups;
+		$res = @$db->query("SELECT ".$keyExpr." AS k, COUNT(*) AS c FROM ".$tblSql.$where." GROUP BY ".$keyExpr." HAVING c > 1 LIMIT ".$limit);
+		if (!($res instanceof mysqli_result)) {
+			throw new UpdError('sea-05', '读取表 '.$tableName.' 的重复唯一值失败：'.$db->error);
+		}
 		$keys = array();
 		while ($r = $res->fetch_assoc()) $keys[] = (string)$r['k'];
 		$res->free();
-		if (empty($keys)) break;
-		$progress = false;
+		if (empty($keys)) { $done = true; break; }
+
 		foreach ($keys as $k) {
-			$cond = $keyExpr.' = '.upd_sql_quote($db, $k);
+			if ($processedGroups >= $groupLimit || (microtime(true) - $start) >= $budget) { $stop = true; break; }
+			$cond = upd_repair_lookup_condition($db, $colSql, $prefixLen, $k);
 			$rr = @$db->query("SELECT ".$pkSql." AS pk, ".$colSql." AS v FROM ".$tblSql." WHERE ".$cond." ORDER BY ".$pkSql." ASC LIMIT 500");
-			if (!($rr instanceof mysqli_result)) continue;
+			if (!($rr instanceof mysqli_result)) {
+				throw new UpdError('sea-05', '读取表 '.$tableName.' 的重复分组失败：'.$db->error);
+			}
 			$rows = array();
 			while ($x = $rr->fetch_assoc()) $rows[] = $x;
 			$rr->free();
 			$first = true;
+			$groupChanged = 0;
+			$budgetExceeded = false;
 			foreach ($rows as $row) {
+				if (!$first && $groupChanged > 0 && (microtime(true) - $start) >= $budget) { $budgetExceeded = true; break; }
 				if ($first) { $first = false; continue; }
 				$val = (string)$row['v'];
 				$pkVal = $row['pk'];
 				$pkCond = is_numeric($pkVal) ? (string)$pkVal : upd_sql_quote($db, $pkVal);
 				if ($nullable && trim($val) === '') {
-					if ($db->query("UPDATE ".$tblSql." SET ".$colSql." = NULL WHERE ".$pkSql." = ".$pkCond)) {
-						$fixed++;
-						$progress = true;
+					if (!$db->query("UPDATE ".$tblSql." SET ".$colSql." = NULL WHERE ".$pkSql." = ".$pkCond)) {
+						throw new UpdError('sea-05', '修复表 '.$tableName.' 的空唯一值失败：'.$db->error);
 					}
+					$fixed++;
+					$groupChanged++;
 					continue;
 				}
 				$base = trim($val) === '' ? 'dup' : $val;
 				$suffix = '_'.$pkVal;
 				$candidate = $base;
 				for ($try = 1; $try <= 1000; $try++) {
+					if ($groupChanged > 0 && (microtime(true) - $start) >= $budget) { $budgetExceeded = true; break; }
 					$suf = $try === 1 ? $suffix : $suffix.'_'.$try;
 					$keep = $maxLen - strlen($suf);
 					if ($keep < 1) $keep = 1;
 					$head = function_exists('mb_substr') ? mb_substr($base, 0, $keep, 'UTF-8') : substr($base, 0, $keep);
 					$candidate = $head.$suf;
-					$chk = @$db->query("SELECT 1 FROM ".$tblSql." WHERE ".$keyExpr." = ".upd_sql_quote($db, $candidate)." AND ".$pkSql." <> ".$pkCond." LIMIT 1");
-					$exists = ($chk instanceof mysqli_result) && $chk->num_rows > 0;
-					if ($chk instanceof mysqli_result) $chk->free();
+					$candidateCond = upd_repair_lookup_condition($db, $colSql, $prefixLen, $candidate);
+					$chk = @$db->query("SELECT 1 FROM ".$tblSql." WHERE ".$candidateCond." AND ".$pkSql." <> ".$pkCond." LIMIT 1");
+					if (!($chk instanceof mysqli_result)) {
+						throw new UpdError('sea-05', '检查候选唯一值失败：'.$db->error);
+					}
+					$exists = $chk->num_rows > 0;
+					$chk->free();
 					if (!$exists) break;
 				}
-				if ($db->query("UPDATE ".$tblSql." SET ".$colSql." = ".upd_sql_quote($db, $candidate)." WHERE ".$pkSql." = ".$pkCond)) {
-					$fixed++;
-					$progress = true;
+				if ($budgetExceeded) break;
+				if (!$db->query("UPDATE ".$tblSql." SET ".$colSql." = ".upd_sql_quote($db, $candidate)." WHERE ".$pkSql." = ".$pkCond)) {
+					throw new UpdError('sea-05', '修复表 '.$tableName.' 的重复唯一值失败：'.$db->error);
 				}
+				$fixed++;
+				$groupChanged++;
 			}
+			if ($budgetExceeded) { $stop = true; break; }
+			if ($groupChanged === 0 && count($rows) > 1) {
+				throw new UpdError('sea-05', '表 '.$tableName.' 的重复唯一值无法自动修复，请检查主键和更新权限');
+			}
+			$processedGroups++;
 		}
-		if (!$progress) break;
 	}
-	return $fixed;
+
+	$stats = null;
+	if ($collectStats || $done) {
+		$stats = upd_unique_conflict_stats($db, $tableName, array(array('name' => $col, 'prefix' => $prefixLen)), $includeNulls);
+		if ($stats['groups'] === 0) $done = true;
+	}
+	return array('fixed' => $fixed, 'done' => $done, 'stats' => $stats, 'processed_groups' => $processedGroups);
 }
 
 function upd_repair_multi_column_unique_delete($db, $tableName, $parts)
@@ -1108,10 +1246,29 @@ function upd_repair_backfill_unique_column($db, $tableName, $colDef)
 	return 0;
 }
 
-function upd_repair_duplicate_unique_indexes($db, $schema, $existing)
+function upd_repair_duplicate_unique_indexes($db, $schema, $existing, $state = array())
 {
-	$totalFixed = 0;
+	$state = is_array($state) ? $state : array();
+	$totalFixed = intval($state['total_fixed'] ?? 0);
+	$batchNo = intval($state['batch'] ?? 0) + 1;
+	$baselineRows = intval($state['baseline_rows'] ?? 0);
+	$resumeTable = isset($state['table']) ? (string)$state['table'] : '';
+	$resumeIndex = isset($state['index']) ? (string)$state['index'] : '';
+	$resumeReached = ($resumeTable === '' && $resumeIndex === '');
+	$pending = false;
+	$lastStats = array('groups' => intval($state['remaining_groups'] ?? 0), 'rows' => intval($state['remaining_rows'] ?? 0));
+	$lastTable = $resumeTable;
+	$lastIndex = $resumeIndex;
+	$lastColumn = isset($state['column']) ? (string)$state['column'] : '';
+	$processedIndex = false;
+	$batchFixed = 0;
+	$batchGroups = 0;
+	$tempIndex = isset($state['temp_index']) ? (string)$state['temp_index'] : '';
+	$tempIndexTable = isset($state['temp_index_table']) ? (string)$state['temp_index_table'] : '';
+	$statsCalibrated = false;
+
 	foreach ($schema as $tableName => $table) {
+		if ($pending) break;
 		if (!isset($existing[$tableName])) continue;
 		$oldIdx = upd_old_index_map($db, $tableName);
 		$oldCols = upd_old_columns_map($db, $tableName);
@@ -1125,6 +1282,10 @@ function upd_repair_duplicate_unique_indexes($db, $schema, $existing)
 			$idx = upd_parse_index($def);
 			if (!$idx || !$idx['unique'] || empty($idx['cols'])) continue;
 			$key = strtoupper($idx['name']);
+			if (!$resumeReached) {
+				if ($tableName === $resumeTable && $key === $resumeIndex) $resumeReached = true;
+				else continue;
+			}
 			$newCompareCols = strtolower(str_replace('`', '', implode(',', $idx['raw_cols'])));
 			$needsUnique = !isset($oldIdx[$key])
 				|| !$oldIdx[$key]['unique']
@@ -1162,10 +1323,27 @@ function upd_repair_duplicate_unique_indexes($db, $schema, $existing)
 			}
 			if ($skip) continue;
 
-			$groups = upd_unique_conflict_count($db, $tableName, $parts, $idx['name'] === 'PRIMARY');
-			if ($groups <= 0) continue;
+			$includeNulls = ($idx['name'] === 'PRIMARY');
+			$sameRepair = intval($state['batch'] ?? 0) > 0 && $resumeTable === $tableName && $resumeIndex === $key;
+			if (!$sameRepair && $tempIndex !== '') {
+				upd_repair_drop_lookup_index($db, $tempIndexTable, $tempIndex);
+				$tempIndex = '';
+				$tempIndexTable = '';
+			}
+			if ($sameRepair && $lastStats['groups'] > 0) {
+				$beforeStats = $lastStats;
+			} else {
+				$beforeStats = upd_unique_conflict_stats($db, $tableName, $parts, $includeNulls);
+			}
+			if ($beforeStats['groups'] <= 0) continue;
+			if ($baselineRows <= 0) {
+				$baselineRows = $totalFixed + $beforeStats['rows'];
+			}
 
 			$fixed = 0;
+			$done = true;
+			$stats = $beforeStats;
+			$processedGroups = 0;
 			$newPart = null;
 			foreach ($parts as $p) {
 				if (!$p['existing']) { $newPart = $p; break; }
@@ -1173,211 +1351,82 @@ function upd_repair_duplicate_unique_indexes($db, $schema, $existing)
 			if ($newPart !== null) {
 				$cd = $colDefs[strtolower($newPart['name'])];
 				$fixed = upd_repair_backfill_unique_column($db, $tableName, $cd);
-				if ($fixed > 0) {
-					upd_emit('warn', '表 '.$tableName.' 的唯一索引 '.$idx['name'].' 存在重复数据，已为新增列 '.$newPart['name'].' 回填唯一值（'.$fixed.' 行）');
-				}
+				$stats = upd_unique_conflict_stats($db, $tableName, $parts, $includeNulls);
+				$done = ($stats['groups'] === 0);
 			} elseif (count($parts) === 1) {
 				$p = $parts[0];
-				$fixed = upd_repair_single_column_unique($db, $tableName, $oldCols[strtolower($p['name'])], $p['prefix']);
-				if ($fixed > 0) {
-					upd_emit('warn', '表 '.$tableName.' 的唯一索引 '.$idx['name'].' 存在重复数据，已自动修复 '.$p['name'].'（'.$fixed.' 行）');
+				$collectStats = ($batchNo <= 1 || $batchNo % 10 === 0);
+				if ($tempIndex === '' || $tempIndexTable !== $tableName) {
+					$indexInfo = upd_repair_ensure_lookup_index($db, $tableName, $oldCols[strtolower($p['name'])], $p['prefix'], $state);
+					if ($indexInfo['name'] === 'IDX_UPD_REPAIR_TMP') {
+						$indexInfo['created'] = true;
+					}
+					if ($indexInfo['created']) {
+						$tempIndex = 'IDX_UPD_REPAIR_TMP';
+						$tempIndexTable = $tableName;
+					} else {
+						$tempIndex = '';
+						$tempIndexTable = '';
+					}
 				}
+				$repair = upd_repair_single_column_unique($db, $tableName, $oldCols[strtolower($p['name'])], $p['prefix'], $includeNulls, $collectStats);
+				$fixed = $repair['fixed'];
+				$done = $repair['done'];
+				if ($repair['stats'] !== null) {
+					$stats = $repair['stats'];
+					$statsCalibrated = true;
+				} else {
+					$stats = array(
+						'groups' => max(0, $lastStats['groups'] - $repair['processed_groups']),
+						'rows' => max(0, $lastStats['rows'] - $fixed)
+					);
+				}
+				$processedGroups = $repair['processed_groups'];
 			} else {
 				$fixed = upd_repair_multi_column_unique_delete($db, $tableName, $parts);
-				if ($fixed > 0) {
-					upd_emit('warn', '表 '.$tableName.' 的唯一索引 '.$idx['name'].' 存在重复数据，已自动删除重复行（'.$fixed.' 行）');
-				}
+				$stats = upd_unique_conflict_stats($db, $tableName, $parts, $includeNulls);
+				$done = ($stats['groups'] === 0);
 			}
+
+			$batchFixed += $fixed;
+			$batchGroups += $processedGroups;
 			$totalFixed += $fixed;
+			$lastStats = $stats;
+			$lastTable = $tableName;
+			$lastIndex = $key;
+			$lastColumn = implode(',', array_map(function ($p) { return $p['name']; }, $parts));
+			$processedIndex = true;
+			if (!$done) { $pending = true; break; }
+			break 2;
 		}
 	}
-	return $totalFixed;
+
+	$repairComplete = !$pending && !$processedIndex;
+	if ($repairComplete && $tempIndex !== '') {
+		upd_repair_drop_lookup_index($db, $tempIndexTable, $tempIndex);
+		$tempIndex = '';
+		$tempIndexTable = '';
+	}
+
+	$state = array(
+		'table' => $pending ? $lastTable : '',
+		'index' => $pending ? $lastIndex : '',
+		'column' => $lastColumn,
+		'batch' => $batchNo,
+		'last_batch_fixed' => $batchFixed,
+		'last_batch_groups' => $batchGroups,
+		'total_fixed' => $totalFixed,
+		'baseline_rows' => max($baselineRows, $totalFixed + $lastStats['rows']),
+		'remaining_groups' => $lastStats['groups'],
+		'remaining_rows' => $lastStats['rows'],
+		'temp_index' => $tempIndex,
+		'temp_index_table' => $tempIndexTable,
+		'stats_calibrated' => !empty($statsCalibrated),
+		'updated_at' => time()
+	);
+	return array('done' => !$pending && !$processedIndex, 'fixed' => $batchFixed, 'total_fixed' => $totalFixed, 'state' => $state);
 }
 
-function upd_apply_schema($sql)
-{
-	global $cfg_dbprefix;
-	$db = upd_db_connect();
-	if (!$db) return array(null, '数据库连接失败，请检查 data/common.inc.php');
-	$prefix = upd_effective_prefix($db, isset($cfg_dbprefix) ? (string)$cfg_dbprefix : '');
-	$schema = upd_parse_schema($sql, $prefix);
-	if (empty($schema)) return array(null, '未能从 install/seacms.sql 解析出建表语句');
-
-	$stats = array('created' => 0, 'altered' => 0, 'cols_add' => 0, 'cols_mod' => 0, 'idx_add' => 0, 'idx_fix' => 0, 'skipped' => 0, 'optimized' => 0, 'errors' => array());
-	$existing = array();
-	$res = $db->query("SELECT TABLE_NAME,ENGINE,TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()");
-	if (!$res) {
-		$db->close();
-		return array(null, '读取数据库表列表失败：'.$db->error);
-	}
-	while ($row = $res->fetch_assoc()) $existing[$row['TABLE_NAME']] = $row;
-	$res->free();
-
-	try {
-		/* 自动修复旧数据中会导致唯一索引创建失败的重复值（空串、重复键、新增唯一列等） */
-		$repairedRows = upd_repair_duplicate_unique_indexes($db, $schema, $existing);
-		if ($repairedRows > 0) {
-			upd_emit('warn', '已自动修复旧数据重复值共 '.$repairedRows.' 处，继续执行升级');
-		}
-		$uniqueIssues = upd_preflight_unique_indexes($db, $schema, $existing);
-	} catch (Throwable $e) {
-		$db->close();
-		return array(null, $e->getMessage());
-	}
-	if ($uniqueIssues) {
-		$db->close();
-		return array($stats, '唯一索引预检查未通过，尚未修改表结构：'.implode('；', $uniqueIssues).'。自动修复后仍存在重复数据（可能缺少主键或修复失败），请先备份并定向清理重复数据。');
-	}
-
-	foreach ($schema as $tableName => $table) {
-		$tn = $db->real_escape_string($tableName);
-		$createSql = preg_replace('/ENGINE=\w+/i', 'ENGINE=InnoDB', $table['raw']);
-		$createSql = preg_replace('/DEFAULT\s+CHARSET=\w+(\s+COLLATE=\w+)?/i', 'DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci', $createSql);
-
-		if (!isset($existing[$tableName])) {
-			if ($db->query($createSql)) {
-				$stats['created']++;
-				upd_emit('success', '已创建新表 '.$tableName);
-			} else {
-				$stats['errors'][] = $tableName.' 建表失败：'.$db->error;
-				upd_emit('error', $tableName.' 建表失败：'.$db->error);
-			}
-			continue;
-		}
-
-		$clauses = array();
-		$changed = false;
-
-		/* 列对比 */
-		$oldCols = array();
-		$r = $db->query("SELECT COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".$tn."' ORDER BY ORDINAL_POSITION");
-		if ($r) {
-			while ($c = $r->fetch_assoc()) $oldCols[strtolower($c['COLUMN_NAME'])] = $c;
-		}
-		$prev = null;
-		foreach ($table['defs'] as $def) {
-			$col = upd_parse_column($def);
-			if (!$col) continue;
-			$name = $col['name'];
-			$key = strtolower($name);
-			if (!isset($oldCols[$key])) {
-				$clause = 'ADD COLUMN `'.$name.'` '.$col['def'].($prev !== null ? ' AFTER `'.$prev.'`' : ' FIRST');
-				$clauses[] = $clause;
-				$stats['cols_add']++;
-				$changed = true;
-			} else {
-				$oc = $oldCols[$key];
-				$newType = upd_normalize_type(upd_col_type($col['def']));
-				$oldType = upd_normalize_type($oc['COLUMN_TYPE']);
-				$newNull = preg_match('/\bNOT\s+NULL\b/i', $col['def']) ? 'NO' : 'YES';
-				$newAuto = stripos($col['def'], 'auto_increment') !== false;
-				$oldAuto = stripos($oc['EXTRA'], 'auto_increment') !== false;
-				$typeDiff = ($newType !== $oldType);
-				if ($typeDiff && upd_is_downgrade($oldType, $newType)) {
-					if (!upd_column_fits_new_type($db, $tableName, $name, $newType)) {
-						$stats['skipped']++;
-						upd_emit('warn', '表 '.$tableName.' 字段 '.$name.' 本地类型更大且现有数据超出新类型容量，已跳过修改以免数据截断');
-						$prev = $name;
-						continue;
-					}
-					upd_emit('warn', '表 '.$tableName.' 字段 '.$name.' 类型容量收紧，已校验现有数据长度未超出新类型，继续执行修改');
-				}
-				if ($typeDiff || $newNull !== $oc['IS_NULLABLE'] || $newAuto !== $oldAuto) {
-					$clauses[] = 'MODIFY COLUMN `'.$name.'` '.$col['def'];
-					$stats['cols_mod']++;
-					$changed = true;
-				}
-			}
-			$prev = $name;
-		}
-
-		/* 索引对比 */
-		$oldIdx = array();
-		$r = $db->query("SELECT INDEX_NAME,NON_UNIQUE,GROUP_CONCAT(CONCAT(LOWER(COLUMN_NAME),IF(SUB_PART IS NULL,'',CONCAT('(',SUB_PART,')'))) ORDER BY SEQ_IN_INDEX) cols FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='".$tn."' GROUP BY INDEX_NAME,NON_UNIQUE");
-		if ($r) {
-			while ($i = $r->fetch_assoc()) {
-				$oldIdx[strtoupper($i['INDEX_NAME'])] = array(
-					'cols' => strtolower($i['cols']),
-					'unique' => intval($i['NON_UNIQUE']) === 0
-				);
-			}
-		}
-		foreach ($table['defs'] as $def) {
-			$idx = upd_parse_index($def);
-			if (!$idx) continue;
-			$idxKey = strtoupper($idx['name']);
-			$cols = implode(',', $idx['raw_cols']);
-			$newCols = implode(',', $idx['raw_cols']);
-			$newCompareCols = strtolower(str_replace('`', '', $newCols));
-			$needsRebuild = isset($oldIdx[$idxKey]) && (
-				$oldIdx[$idxKey]['cols'] !== $newCompareCols
-				|| $idx['unique'] !== $oldIdx[$idxKey]['unique']
-			);
-			if (!isset($oldIdx[$idxKey])) {
-				if ($idx['name'] === 'PRIMARY') {
-					$clauses[] = 'ADD PRIMARY KEY ('.$cols.')';
-				} elseif ($idx['kind'] === 'FULLTEXT' || $idx['kind'] === 'SPATIAL') {
-					$clauses[] = 'ADD '.$idx['kind'].' KEY `'.$idx['name'].'` ('.$cols.')';
-				} else {
-					$clauses[] = 'ADD '.($idx['unique'] ? 'UNIQUE ' : '').'KEY `'.$idx['name'].'` ('.$cols.')';
-				}
-				$stats['idx_add']++;
-				$changed = true;
-			} elseif ($needsRebuild) {
-				if (!empty($idx['cols'])) {
-					if ($idx['name'] === 'PRIMARY') {
-						$clauses[] = 'DROP PRIMARY KEY';
-						$clauses[] = 'ADD PRIMARY KEY ('.$cols.')';
-					} else {
-						$clauses[] = 'DROP INDEX `'.$idx['name'].'`';
-						if ($idx['kind'] === 'FULLTEXT' || $idx['kind'] === 'SPATIAL') {
-							$clauses[] = 'ADD '.$idx['kind'].' KEY `'.$idx['name'].'` ('.$cols.')';
-						} else {
-							$clauses[] = 'ADD '.($idx['unique'] ? 'UNIQUE ' : '').'KEY `'.$idx['name'].'` ('.$cols.')';
-						}
-					}
-					$stats['idx_fix']++;
-					$changed = true;
-				}
-			}
-		}
-
-		/* 引擎与字符集 */
-		$needConvert = (strcasecmp((string)$existing[$tableName]['TABLE_COLLATION'], 'utf8mb4_unicode_ci') !== 0);
-		$engineDiff = (strcasecmp((string)$existing[$tableName]['ENGINE'], 'InnoDB') !== 0);
-		if ($needConvert || $engineDiff || !empty($clauses)) {
-			if ($needConvert) {
-				$clauses[] = 'CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
-				if ($engineDiff) {
-					$clauses[] = 'ENGINE=InnoDB';
-				}
-			} else {
-				$clauses[] = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci';
-			}
-		}
-
-		if (!empty($clauses)) {
-			$alterSql = 'ALTER TABLE `'.$tableName.'` '.implode(', ', $clauses);
-			if ($db->query($alterSql)) {
-				$stats['altered']++;
-				$changed = true;
-				upd_emit('success', '表 '.$tableName.' 结构已更新');
-			} else {
-				$stats['errors'][] = $tableName.' 升级失败：'.$db->error;
-				upd_emit('error', $tableName.' 升级失败：'.$db->error);
-			}
-		}
-		if ($changed) {
-			$db->query('OPTIMIZE TABLE `'.$tableName.'`');
-			$stats['optimized']++;
-		}
-	}
-	$db->close();
-	if ($stats['skipped'] > 0) {
-		upd_emit('info', '跳过 '.$stats['skipped'].' 个本地定义更大或不同的列/索引，未做破坏性修改');
-	}
-	return array($stats, null);
-}
 
 /* ================= 分步升级：任务规划 ================= */
 function upd_make_task($type, $params = array(), $extras = array())
@@ -1448,39 +1497,63 @@ function upd_inspect_table_diff($db, $tableName, $table, $metaRow)
 {
 	$oldCols = upd_table_cols_meta($db, $tableName);
 	$oldIdx  = upd_table_idx_meta($db, $tableName);
-	$colDiff = false;
+	$sqlCols = array();
+	$sqlOrder = array();
 	foreach ($table['defs'] as $def) {
 		$col = upd_parse_column($def);
 		if (!$col) continue;
 		$key = strtolower($col['name']);
-		if (!isset($oldCols[$key])) { $colDiff = true; break; }
+		$sqlCols[$key] = $col;
+		$sqlOrder[] = $key;
+	}
+	$colDiff = false;
+	foreach ($sqlCols as $key => $col) {
+		if (!isset($oldCols[$key])) { $colDiff = true; continue; }
 		$oc = $oldCols[$key];
 		$newType = upd_normalize_type(upd_col_type($col['def']));
 		$oldType = upd_normalize_type($oc['COLUMN_TYPE']);
 		$newNull = preg_match('/\bNOT\s+NULL\b/i', $col['def']) ? 'NO' : 'YES';
 		$newAuto = stripos($col['def'], 'auto_increment') !== false;
 		$oldAuto = stripos($oc['EXTRA'], 'auto_increment') !== false;
-		if ($newType !== $oldType || $newNull !== $oc['IS_NULLABLE'] || $newAuto !== $oldAuto) { $colDiff = true; break; }
+		if ($newType !== $oldType || $newNull !== $oc['IS_NULLABLE'] || $newAuto !== $oldAuto) { $colDiff = true; }
 	}
+	$extraCols = 0;
+	$existingOrder = array();
+	foreach ($oldCols as $key => $oc) {
+		if (!isset($sqlCols[$key])) { $extraCols++; continue; }
+		$existingOrder[] = $key;
+	}
+	$expectedOrder = array();
+	foreach ($sqlOrder as $key) {
+		if (isset($oldCols[$key])) $expectedOrder[] = $key;
+	}
+	$orderDiff = ($existingOrder !== $expectedOrder);
 	$idxDiff = false;
+	$missingIdx = 0;
+	$changedIdx = 0;
 	foreach ($table['defs'] as $def) {
 		$idx = upd_parse_index($def);
 		if (!$idx) continue;
 		$key = strtoupper($idx['name']);
 		$newCompareCols = strtolower(str_replace('`', '', implode(',', $idx['raw_cols'])));
-		if (!isset($oldIdx[$key]) || $oldIdx[$key]['cols'] !== $newCompareCols || (bool)$idx['unique'] !== (bool)$oldIdx[$key]['unique']) {
-			$idxDiff = true;
-			break;
-		}
+		$missing = !isset($oldIdx[$key]);
+		$changed = !$missing && ($oldIdx[$key]['cols'] !== $newCompareCols || (bool)$idx['unique'] !== (bool)$oldIdx[$key]['unique']);
+		if ($missing) { $idxDiff = true; $missingIdx++; }
+		if ($changed) { $idxDiff = true; $changedIdx++; }
 	}
 	$needConvert = (isset($metaRow['TABLE_COLLATION']) && strcasecmp((string)$metaRow['TABLE_COLLATION'], 'utf8mb4_unicode_ci') !== 0);
 	$engineDiff  = (isset($metaRow['ENGINE']) && strcasecmp((string)$metaRow['ENGINE'], 'InnoDB') !== 0);
 	return array(
 		'col_diff'     => $colDiff,
 		'idx_diff'     => $idxDiff,
+		'missing_idx'  => $missingIdx,
+		'changed_idx'  => $changedIdx,
+		'extra_cols'   => $extraCols,
+		'order_diff'   => $orderDiff,
 		'need_convert' => $needConvert,
 		'engine_diff'  => $engineDiff,
-		'any'          => ($colDiff || $idxDiff || $needConvert || $engineDiff)
+		'missing_only' => (!$colDiff && $missingIdx > 0 && $changedIdx === 0 && !$needConvert && !$engineDiff && $extraCols === 0 && !$orderDiff),
+		'any'          => ($colDiff || $idxDiff || $needConvert || $engineDiff || $extraCols > 0 || $orderDiff)
 	);
 }
 
@@ -1498,16 +1571,11 @@ function upd_table_needs_unique_repair($db, $tableName, $table)
 	return false;
 }
 
-function upd_plan_schema($sql)
+function upd_plan_schema($schema)
 {
-	global $cfg_dbprefix, $updHeavyBytes, $updHeavyRows;
-	$db = upd_db_connect_or_fail();
-	$prefix = upd_effective_prefix($db, isset($cfg_dbprefix) ? (string)$cfg_dbprefix : '');
-	$schema = upd_parse_schema($sql, $prefix);
-	if (empty($schema)) {
-		$db->close();
-		throw new UpdError('sea-04', '未能从 install/seacms.sql 解析出建表语句');
-	}
+	global $updHeavyBytes, $updHeavyRows;
+	$cfg = upd_load_db_config();
+	$db = upd_db_connect($cfg);
 	$existing = array();
 	$res = @$db->query("SELECT TABLE_NAME,ENGINE,TABLE_COLLATION,DATA_LENGTH,INDEX_LENGTH,TABLE_ROWS FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()");
 	if (!$res) {
@@ -1517,7 +1585,6 @@ function upd_plan_schema($sql)
 	}
 	while ($row = $res->fetch_assoc()) $existing[$row['TABLE_NAME']] = $row;
 	$res->free();
-
 	$repairTasks = array();
 	$schemaTasks = array();
 	foreach ($schema as $tableName => $table) {
@@ -1533,7 +1600,7 @@ function upd_plan_schema($sql)
 		$size = intval($existing[$tableName]['DATA_LENGTH']) + intval($existing[$tableName]['INDEX_LENGTH']);
 		$rows = intval($existing[$tableName]['TABLE_ROWS']);
 		$heavy = ($size > $updHeavyBytes || $rows > $updHeavyRows);
-		if ($heavy) {
+		if ($heavy && empty($diff['missing_only'])) {
 			$shadow = upd_shadow_name($tableName, '__upd_new');
 			$backup = upd_shadow_name($tableName, '__upd_old');
 			$schemaTasks[] = upd_make_task('rebuild_init', array('table' => $tableName, 'shadow' => $shadow, 'backup' => $backup));
@@ -1553,14 +1620,18 @@ function upd_plan_schema($sql)
 /* ================= 分步升级：数据库任务执行 ================= */
 function upd_load_package_schema($db)
 {
-	global $updHandoff, $cfg_dbprefix;
+	global $updHandoff;
 	$handoff = upd_read_json_file($updHandoff);
 	if (!$handoff || empty($handoff['package_root'])) throw new UpdError('sea-12', '未找到升级包交接信息');
 	$sqlFile = rtrim($handoff['package_root'], '/').'/install/seacms.sql';
+	if (!is_file($sqlFile)) throw new UpdError('sea-12', '未找到 install/seacms.sql');
 	$sql = @file_get_contents($sqlFile);
 	if ($sql === false || trim($sql) === '') throw new UpdError('sea-12', '读取升级包内 install/seacms.sql 失败');
-	$prefix = upd_effective_prefix($db, isset($cfg_dbprefix) ? (string)$cfg_dbprefix : '');
-	return upd_parse_schema($sql, $prefix);
+	$cfg = upd_load_db_config();
+	$prefix = upd_effective_prefix($db, $cfg['prefix']);
+	$schema = upd_parse_schema($sql, $prefix);
+	if (empty($schema)) throw new UpdError('sea-04', '未能从 install/seacms.sql 解析出建表语句');
+	return $schema;
 }
 
 function upd_execute_create_table($db, $task)
@@ -1570,32 +1641,48 @@ function upd_execute_create_table($db, $task)
 	$schema = upd_load_package_schema($db);
 	if (!isset($schema[$tableName])) throw new UpdError('sea-04', '升级包中未找到表 '.$tableName.' 的定义');
 	if (upd_table_meta_row($db, $tableName) !== null) {
-		upd_emit('info', '数据表 '.$tableName.' 已存在，跳过创建');
+		upd_step('info', '数据表 '.$tableName.' 已存在，跳过创建');
 		return array('task_done' => true, 'msg' => '');
 	}
 	$raw = $schema[$tableName]['raw'];
 	$createSql = preg_replace('/ENGINE=\w+/i', 'ENGINE=InnoDB', $raw);
 	$createSql = preg_replace('/DEFAULT\s+CHARSET=\w+(\s+COLLATE=\w+)?/i', 'DEFAULT CHARSET=utf8mb4 COLLATE='.$updCollate, $createSql);
 	if (!$db->query($createSql)) throw new UpdError('sea-03', '数据表 '.$tableName.' 建表失败：'.$db->error);
-	upd_emit('success', '已创建新表 '.$tableName);
+	upd_step('success', '已创建新表 '.$tableName);
 	return array('task_done' => true, 'msg' => '已创建新表 '.$tableName);
 }
 
-function upd_execute_repair_table($db, $task)
+function upd_execute_repair_table($db, &$job, &$task)
 {
 	$tableName = $task['params']['table'];
 	$schema = upd_load_package_schema($db);
 	if (!isset($schema[$tableName])) return array('task_done' => true, 'msg' => '');
 	$meta = upd_table_meta_row($db, $tableName);
 	if ($meta === null) return array('task_done' => true, 'msg' => '');
+	$repairState = isset($task['cursor']['unique_repair']) && is_array($task['cursor']['unique_repair']) ? $task['cursor']['unique_repair'] : array();
 	try {
-		$fixed = upd_repair_duplicate_unique_indexes($db, array($tableName => $schema[$tableName]), array($tableName => $meta));
+		$result = upd_repair_duplicate_unique_indexes($db, array($tableName => $schema[$tableName]), array($tableName => $meta), $repairState);
 	} catch (Throwable $e) {
 		$msg = $e->getMessage();
 		throw new UpdError(upd_db_error_code($msg) === 'sea-01' || upd_db_error_code($msg) === 'sea-02' ? upd_db_error_code($msg) : 'sea-05', '数据修复失败：'.$msg);
 	}
-	if ($fixed > 0) upd_emit('warn', '表 '.$tableName.' 已自动修复重复数据 '.$fixed.' 处');
-	return array('task_done' => true, 'msg' => $fixed > 0 ? '表 '.$tableName.' 数据修复完成' : '');
+	$task['cursor']['unique_repair'] = $result['state'];
+	$st = $result['state'];
+	$batch = max(1, intval($st['batch']));
+	$batchFixed = intval($st['last_batch_fixed']);
+	$totalFixed = intval($st['total_fixed']);
+	$remainingGroups = intval($st['remaining_groups']);
+	$remainingRows = intval($st['remaining_rows']);
+	$progressText = '表 '.$tableName.' 第 '.$batch.' 批：本批修复 '.$batchFixed.' 行，累计修复 '.$totalFixed.' 行';
+	if (!$result['done']) $progressText .= '，剩余 '.$remainingGroups.' 组 / '.$remainingRows.' 行待修复';
+	if ($batchFixed > 0 || !$result['done']) upd_step($result['done'] ? 'success' : 'info', $progressText);
+	$msg = $progressText;
+	if ($result['done']) {
+		$msg .= '；重复数据修复完成';
+	} else {
+		$job['last_error'] = null;
+	}
+	return array('task_done' => $result['done'], 'msg' => $msg, 'repair' => $st);
 }
 
 function upd_execute_ddl_direct($db, $task)
@@ -1610,16 +1697,35 @@ function upd_execute_ddl_direct($db, $task)
 
 	$clauses = array();
 	$oldCols = upd_table_cols_meta($db, $tableName);
-	$prev = null;
+	$sqlCols = array();
+	$sqlOrder = array();
 	foreach ($table['defs'] as $def) {
 		$col = upd_parse_column($def);
 		if (!$col) continue;
-		$name = $col['name'];
-		$key = strtolower($name);
-		if (!isset($oldCols[$key])) {
+		$lc = strtolower($col['name']);
+		$sqlCols[$lc] = $col;
+		$sqlOrder[] = $col['name'];
+	}
+	/* 删除 SQL 中不存在的额外字段 */
+	$existingOrder = array();
+	foreach ($oldCols as $lc => $oc) {
+		if (!isset($sqlCols[$lc])) {
+			$clauses[] = 'DROP COLUMN `'.str_replace('`', '``', $oc['COLUMN_NAME']).'`';
+			upd_step('info', '表 '.$tableName.' 将删除 SQL 中不存在的字段 '.$oc['COLUMN_NAME']);
+			continue;
+		}
+		$existingOrder[] = $lc;
+	}
+	$modifyDefs = array();
+	$skippedCols = array();
+	$prev = null;
+	foreach ($sqlOrder as $name) {
+		$lc = strtolower($name);
+		$col = $sqlCols[$lc];
+		if (!isset($oldCols[$lc])) {
 			$clauses[] = 'ADD COLUMN `'.$name.'` '.$col['def'].($prev !== null ? ' AFTER `'.$prev.'`' : ' FIRST');
 		} else {
-			$oc = $oldCols[$key];
+			$oc = $oldCols[$lc];
 			$newType = upd_normalize_type(upd_col_type($col['def']));
 			$oldType = upd_normalize_type($oc['COLUMN_TYPE']);
 			$newNull = preg_match('/\bNOT\s+NULL\b/i', $col['def']) ? 'NO' : 'YES';
@@ -1628,17 +1734,41 @@ function upd_execute_ddl_direct($db, $task)
 			$typeDiff = ($newType !== $oldType);
 			if ($typeDiff && upd_is_downgrade($oldType, $newType)) {
 				if (!upd_column_fits_new_type($db, $tableName, $name, $newType)) {
-					upd_emit('warn', '表 '.$tableName.' 字段 '.$name.' 本地类型更大且现有数据超出新类型容量，已跳过修改以免数据截断');
+					upd_step('warn', '表 '.$tableName.' 字段 '.$name.' 本地类型更大且现有数据超出新类型容量，已跳过修改以免数据截断');
+					$skippedCols[$lc] = true;
 					$prev = $name;
 					continue;
 				}
-				upd_emit('warn', '表 '.$tableName.' 字段 '.$name.' 类型容量收紧，已校验现有数据长度未超出新类型，继续执行修改');
+				upd_step('warn', '表 '.$tableName.' 字段 '.$name.' 类型容量收紧，已校验现有数据长度未超出新类型，继续执行修改');
 			}
-			if ($typeDiff || $newNull !== $oc['IS_NULLABLE'] || $newAuto !== $oldAuto) {
-				$clauses[] = 'MODIFY COLUMN `'.$name.'` '.$col['def'];
+			$defaultDiff = upd_default_changed(upd_parse_default($col['def']), $oc['COLUMN_DEFAULT']);
+			if ($typeDiff || $newNull !== $oc['IS_NULLABLE'] || $newAuto !== $oldAuto || $defaultDiff) {
+				$modifyDefs[$lc] = $col['def'];
 			}
 		}
 		$prev = $name;
+	}
+	/* 按 SQL 定义顺序调整字段顺序 */
+	$expectedOrder = array();
+	foreach ($sqlOrder as $name) {
+		$lc = strtolower($name);
+		if (isset($oldCols[$lc])) $expectedOrder[] = $lc;
+	}
+	if ($existingOrder !== $expectedOrder) {
+		$prev = null;
+		foreach ($sqlOrder as $name) {
+			$lc = strtolower($name);
+			if (isset($oldCols[$lc]) && empty($skippedCols[$lc])) {
+				$pos = ($prev === null) ? ' FIRST' : ' AFTER `'.$prev.'`';
+				$modifyDefs[$lc] = $sqlCols[$lc]['def'].$pos;
+			}
+			$prev = $name;
+		}
+		upd_step('info', '表 '.$tableName.' 将按升级包定义调整字段顺序');
+	}
+	foreach ($sqlOrder as $name) {
+		$lc = strtolower($name);
+		if (isset($modifyDefs[$lc])) $clauses[] = 'MODIFY COLUMN `'.$name.'` '.$modifyDefs[$lc];
 	}
 
 	$oldIdx = upd_table_idx_meta($db, $tableName);
@@ -1667,7 +1797,9 @@ function upd_execute_ddl_direct($db, $task)
 
 	$needConvert = (strcasecmp((string)$metaRow['TABLE_COLLATION'], $updCollate) !== 0);
 	$engineDiff = (strcasecmp((string)$metaRow['ENGINE'], 'InnoDB') !== 0);
-	if ($needConvert || $engineDiff || !empty($clauses)) {
+	$currentDiff = upd_inspect_table_diff($db, $tableName, $table, $metaRow);
+	$onlyMissingIndexes = !empty($currentDiff['missing_only']);
+	if (!$onlyMissingIndexes && ($needConvert || $engineDiff || !empty($clauses))) {
 		if ($needConvert) {
 			$clauses[] = 'CONVERT TO CHARACTER SET utf8mb4 COLLATE '.$updCollate;
 			if ($engineDiff) $clauses[] = 'ENGINE=InnoDB';
@@ -1681,7 +1813,7 @@ function upd_execute_ddl_direct($db, $task)
 		$err = $db->error;
 		throw new UpdError(upd_db_error_code($err), '表 '.$tableName.' 升级失败：'.$err);
 	}
-	upd_emit('success', '表 '.$tableName.' 结构已更新');
+	upd_step('success', '表 '.$tableName.' 结构已更新');
 	return array('task_done' => true, 'msg' => '表 '.$tableName.' 结构已更新');
 }
 
@@ -1725,9 +1857,12 @@ function upd_build_shadow_create($db, $tableName, $table, $shadow)
 				$oldType = upd_normalize_type(upd_col_type($oldBody));
 				$newType = upd_normalize_type(upd_col_type($col['def']));
 				if (upd_is_downgrade($oldType, $newType)) {
-					upd_emit('warn', '表 '.$tableName.' 字段 '.$col['name'].' 本地类型更大，影子表保留原字段定义以免数据截断');
-					$outCols[] = $oldColDefs[$lc];
-					continue;
+					if (!upd_column_fits_new_type($db, $tableName, $col['name'], $newType)) {
+						upd_step('warn', '表 '.$tableName.' 字段 '.$col['name'].' 本地类型更大且现有数据超出新类型容量，影子表保留原字段定义以免数据截断');
+						$outCols[] = $oldColDefs[$lc];
+						continue;
+					}
+					upd_step('warn', '表 '.$tableName.' 字段 '.$col['name'].' 类型容量收紧，已校验现有数据长度未超出新类型，影子表使用新定义');
 				}
 			}
 			$outCols[] = $def;
@@ -1737,13 +1872,10 @@ function upd_build_shadow_create($db, $tableName, $table, $shadow)
 		if ($idx) $usedIdx[strtoupper($idx['name'])] = true;
 		$outIdxs[] = $def;
 	}
-	/* 保留本地额外字段/索引，不做破坏性删除 */
+	/* 删除 SQL 中不存在的额外字段，保留本地额外索引 */
 	foreach ($existingDefs as $def) {
 		$col = upd_parse_column($def);
-		if ($col) {
-			if (!isset($usedCols[strtolower($col['name'])])) $outCols[] = $def;
-			continue;
-		}
+		if ($col) continue;
 		$idx = upd_parse_index($def);
 		if ($idx && !isset($usedIdx[strtoupper($idx['name'])])) $outIdxs[] = $def;
 	}
@@ -1752,19 +1884,49 @@ function upd_build_shadow_create($db, $tableName, $table, $shadow)
 	return 'CREATE TABLE '.$shadowSql.' ('."\n".implode(",\n", $outDefs)."\n".') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE='.$updCollate;
 }
 
-function upd_execute_rebuild_init($db, $task)
+function upd_skip_rebuild_followups(&$job, $tableName)
+{
+	$start = intval($job['current'] ?? 0) + 1;
+	$now = time();
+	for ($i = $start; $i < count($job['tasks']); $i++) {
+		$type = $job['tasks'][$i]['type'];
+		if (!in_array($type, array('rebuild_copy', 'rebuild_swap', 'rebuild_drop_old'), true)) break;
+		if (($job['tasks'][$i]['params']['table'] ?? '') !== $tableName) break;
+		$job['tasks'][$i]['status'] = 'skipped';
+		$job['tasks'][$i]['error'] = '';
+		$job['tasks'][$i]['updated_at'] = $now;
+	}
+}
+
+function upd_execute_rebuild_init($db, &$job, $task)
 {
 	$tableName = $task['params']['table'];
 	$shadow = $task['params']['shadow'];
+	$backup = $task['params']['backup'];
 	$schema = upd_load_package_schema($db);
 	if (!isset($schema[$tableName])) throw new UpdError('sea-04', '升级包中未找到表 '.$tableName.' 的定义');
-	if (upd_table_meta_row($db, $tableName) === null) throw new UpdError('sea-04', '数据表 '.$tableName.' 不存在');
+	$metaRow = upd_table_meta_row($db, $tableName);
+	if ($metaRow === null) throw new UpdError('sea-04', '数据表 '.$tableName.' 不存在');
+	if (upd_table_meta_row($db, $shadow) === null && upd_table_meta_row($db, $backup) === null) {
+		$diff = upd_inspect_table_diff($db, $tableName, $schema[$tableName], $metaRow);
+		if (empty($diff['any'])) {
+			upd_skip_rebuild_followups($job, $tableName);
+			upd_step('success', '表 '.$tableName.' 复核时已与升级结构一致，无需重建，已跳过后续复制和切换');
+			return array('task_done' => true, 'msg' => '表 '.$tableName.' 已一致，跳过整表重建');
+		}
+		if (!empty($diff['missing_only'])) {
+			$result = upd_execute_ddl_direct($db, $task);
+			upd_skip_rebuild_followups($job, $tableName);
+			upd_step('success', '表 '.$tableName.' 仅缺少索引，已直接补齐并跳过整表复制');
+			return $result;
+		}
+	}
 	if (upd_table_meta_row($db, $shadow) !== null) {
 		if (!$db->query('DROP TABLE `'.str_replace('`', '``', $shadow).'`')) throw new UpdError('sea-06', '清理旧影子表失败：'.$db->error);
 	}
 	$createSql = upd_build_shadow_create($db, $tableName, $schema[$tableName], $shadow);
 	if (!$db->query($createSql)) throw new UpdError('sea-06', '创建影子表 '.$shadow.' 失败：'.$db->error);
-	upd_emit('success', '已创建表 '.$tableName.' 的影子表 '.$shadow);
+	upd_step('success', '已创建表 '.$tableName.' 的影子表 '.$shadow);
 	return array('task_done' => true, 'msg' => '已创建影子表 '.$shadow);
 }
 
@@ -1869,10 +2031,10 @@ function upd_execute_rebuild_copy($db, &$job, &$task)
 	}
 	$copied = intval($task['cursor']['copied']);
 	if ($done) {
-		upd_emit('success', '表 '.$tableName.' 数据复制完成，共 '.$copied.' 行');
+		upd_step('success', '表 '.$tableName.' 数据复制完成，共 '.$copied.' 行');
 		return array('task_done' => true, 'msg' => '表 '.$tableName.' 数据复制完成（'.$copied.' 行）');
 	}
-	upd_emit('info', '表 '.$tableName.' 数据复制中，已复制 '.$copied.' 行');
+	upd_step('info', '表 '.$tableName.' 数据复制中，已复制 '.$copied.' 行');
 	return array('task_done' => false, 'msg' => '表 '.$tableName.' 数据复制中（已复制 '.$copied.' 行）');
 }
 
@@ -1884,7 +2046,7 @@ function upd_execute_rebuild_swap($db, $task)
 	if (upd_table_meta_row($db, $shadow) === null) {
 		/* 响应丢失后重试：影子表已消失且旧备份表存在，说明上一次 RENAME 已成功 */
 		if (upd_table_meta_row($db, $tableName) !== null && upd_table_meta_row($db, $backup) !== null) {
-			upd_emit('info', '表 '.$tableName.' 已完成切换，跳过重复切换');
+			upd_step('info', '表 '.$tableName.' 已完成切换，跳过重复切换');
 			return array('task_done' => true, 'msg' => '表 '.$tableName.' 已切换完成');
 		}
 		throw new UpdError('sea-08', '影子表 '.$shadow.' 不存在，无法切换');
@@ -1895,7 +2057,7 @@ function upd_execute_rebuild_swap($db, $task)
 	}
 	$sql = 'RENAME TABLE `'.str_replace('`', '``', $tableName).'` TO `'.str_replace('`', '``', $backup).'`, `'.str_replace('`', '``', $shadow).'` TO `'.str_replace('`', '``', $tableName).'`';
 	if (!$db->query($sql)) throw new UpdError('sea-08', '数据表 '.$tableName.' 切换失败：'.$db->error);
-	upd_emit('success', '表 '.$tableName.' 已切换到新结构，旧表备份为 '.$backup);
+	upd_step('success', '表 '.$tableName.' 已切换到新结构，旧表备份为 '.$backup);
 	return array('task_done' => true, 'msg' => '表 '.$tableName.' 已切换到新结构');
 }
 
@@ -1905,7 +2067,7 @@ function upd_execute_rebuild_drop_old($db, $task)
 	$backup = $task['params']['backup'];
 	if (upd_table_meta_row($db, $backup) === null) return array('task_done' => true, 'msg' => '');
 	if (!$db->query('DROP TABLE `'.str_replace('`', '``', $backup).'`')) throw new UpdError('sea-09', '删除旧备份表 '.$backup.' 失败：'.$db->error);
-	upd_emit('success', '旧备份表 '.$backup.' 已清理');
+	upd_step('success', '旧备份表 '.$backup.' 已清理');
 	return array('task_done' => true, 'msg' => '旧备份表 '.$backup.' 已清理');
 }
 
@@ -1914,9 +2076,9 @@ function upd_execute_task($db, &$job, &$task)
 	$type = $task['type'];
 	switch ($type) {
 		case 'create_table':     return upd_execute_create_table($db, $task);
-		case 'repair_table':     return upd_execute_repair_table($db, $task);
+		case 'repair_table':     return upd_execute_repair_table($db, $job, $task);
 		case 'ddl_direct':       return upd_execute_ddl_direct($db, $task);
-		case 'rebuild_init':     return upd_execute_rebuild_init($db, $task);
+		case 'rebuild_init':     return upd_execute_rebuild_init($db, $job, $task);
 		case 'rebuild_copy':     return upd_execute_rebuild_copy($db, $job, $task);
 		case 'rebuild_swap':     return upd_execute_rebuild_swap($db, $task);
 		case 'rebuild_drop_old': return upd_execute_rebuild_drop_old($db, $task);
@@ -1963,6 +2125,9 @@ function upd_job_summary($job)
 	if ($idx !== null && isset($job['tasks'][$idx])) {
 		$t = $job['tasks'][$idx];
 		$current = array('id' => $t['id'], 'type' => $t['type'], 'table' => isset($t['params']['table']) ? $t['params']['table'] : '', 'status' => $t['status'], 'attempts' => $t['attempts']);
+		if ($t['type'] === 'repair_table' && isset($t['cursor']['unique_repair']) && is_array($t['cursor']['unique_repair'])) {
+			$current['repair'] = $t['cursor']['unique_repair'];
+		}
 	}
 	return array(
 		'job_id'     => isset($job['job_id']) ? $job['job_id'] : '',
@@ -1980,7 +2145,7 @@ function upd_job_summary($job)
 function upd_job_lock_acquire()
 {
 	global $updJobLock, $updDir;
-	if (!upd_ensure_dir($updDir)) return null;
+	if (!is_dir($updDir) && !@mkdir($updDir, 0755, true)) return null;
 	$fp = @fopen($updJobLock, 'c');
 	if (!$fp) return null;
 	if (!@flock($fp, LOCK_EX | LOCK_NB)) {
@@ -1995,6 +2160,11 @@ function upd_run_one_step($job)
 {
 	$idx = upd_job_current_index($job);
 	if ($idx === null) return array('ok' => true, 'done' => true, 'state' => upd_job_summary($job));
+	$job['started_at'] = upd_job_started_at($job);
+	if (empty($job['start_logged'])) {
+		$job['start_logged'] = true;
+		upd_step('info', '开始执行数据库升级（继续未完成任务），开始时间：'.date('Y-m-d H:i:s', $job['started_at']));
+	}
 	$job['current'] = $idx;
 	$task = &$job['tasks'][$idx];
 	$task['status'] = 'running';
@@ -2058,6 +2228,7 @@ function upd_action_prepare()
 {
 	global $updZip, $updPkg, $updDir, $updProgress, $updAdminDir, $updHandoff, $updJobFile, $updJobLog, $updVerFile;
 	if (!upd_csrf_ok()) upd_fail('sea-19', 'CSRF 校验失败，请刷新页面重试');
+	upd_upgrade_started_at();
 	if (!is_file($updZip)) upd_fail('sea-12', '未找到升级包，请先下载或手动上传至 data/update/update.zip');
 	$zip = new ZipArchive();
 	if ($zip->open($updZip) !== true) upd_fail('sea-12', '升级包无法打开或已损坏');
@@ -2219,49 +2390,68 @@ function upd_action_db_start()
 	if (!upd_csrf_ok()) upd_fail('sea-19', 'CSRF 校验失败，请刷新页面重试');
 	if (!upd_job_lock_acquire()) upd_fail('sea-14', '已有另一个升级任务正在执行，请稍后重试');
 	$job = upd_read_json_file($updJobFile);
-	if ($job) {
+	if ($job && !empty($job['tasks'])) {
+		$startLogs = array();
+		$jobChanged = false;
+		$resolvedStartedAt = upd_job_started_at($job);
+		if (intval($job['started_at'] ?? 0) !== $resolvedStartedAt) {
+			$job['started_at'] = $resolvedStartedAt;
+			$jobChanged = true;
+		}
+		if (empty($job['start_logged'])) {
+			$job['start_logged'] = true;
+			$job['updated_at'] = time();
+			upd_job_log_append('[info] 开始执行数据库升级（继续未完成任务），开始时间：'.date('Y-m-d H:i:s', $job['started_at']));
+			$startLogs[] = array('status' => 'info', 'msg' => '开始执行数据库升级（继续未完成任务），开始时间：'.date('Y-m-d H:i:s', $job['started_at']), 't' => date('H:i:s'));
+			$jobChanged = true;
+		}
+		if ($jobChanged) upd_write_json_file($updJobFile, $job);
 		$sum = upd_job_summary($job);
 		if (!empty($sum['last_error'])) {
 			$sum['last_error']['state'] = $sum;
-			$sum['last_error']['logs'] = array();
+			$sum['last_error']['logs'] = $startLogs;
 			upd_json($sum['last_error']);
 		}
-		upd_json(array('ok' => true, 'state' => $sum, 'logs' => array(), 'message' => '检测到未完成升级任务，继续执行'));
+		upd_json(array('ok' => true, 'state' => $sum, 'logs' => $startLogs, 'message' => '检测到未完成升级任务，继续执行'));
 	}
 	$handoff = upd_read_json_file($updHandoff);
 	if (!$handoff || empty($handoff['package_root']) || !is_dir($handoff['package_root'])) {
 		upd_fail('sea-12', '未找到有效的升级包交接状态，请重新开始升级');
 	}
-	$sqlFile = rtrim($handoff['package_root'], '/').'/install/seacms.sql';
-	if (!is_file($sqlFile)) upd_fail('sea-12', '升级包内缺少 install/seacms.sql');
-	$sql = @file_get_contents($sqlFile);
-	if ($sql === false || trim($sql) === '') upd_fail('sea-12', '读取升级包内 install/seacms.sql 失败');
+	$newJobStartedAt = upd_upgrade_started_at();
 	try {
-		$tasks = upd_plan_schema($sql);
+		$db = upd_db_connect_or_fail();
+		$schema = upd_load_package_schema($db);
+		$db->close();
+		$tasks = upd_plan_schema($schema);
 	} catch (Throwable $e) {
 		$code = ($e instanceof UpdError) ? $e->errCode : 'sea-04';
 		$detail = ($e instanceof UpdError) ? $e->errDetail : $e->getMessage();
 		upd_fail($code, $detail, array('step' => 'schema_plan'));
 	}
+	$now = $newJobStartedAt;
 	$job = array(
-		'job_id'        => uniqid('upd_', true),
-		'stage'         => 'db_running',
-		'tasks'         => $tasks,
-		'current'       => 0,
-		'created_at'    => time(),
-		'updated_at'    => time(),
-		'lock'          => array('owner' => getmypid().'-'.mt_rand(1000, 9999), 'heartbeat' => time()),
-		'last_error'    => null,
-		'package_ver'   => isset($handoff['package_ver']) ? $handoff['package_ver'] : '',
-		'package_time'  => isset($handoff['package_time']) ? $handoff['package_time'] : 0
+		'job_id'       => uniqid('upd_', true),
+		'stage'        => 'db_running',
+		'tasks'        => $tasks,
+		'current'      => 0,
+		'created_at'   => $now,
+		'started_at'   => $now,
+		'start_logged' => true,
+		'updated_at'   => $now,
+		'lock'         => array('owner' => getmypid().'-'.mt_rand(1000, 9999), 'heartbeat' => time()),
+		'last_error'   => null
 	);
 	if (!upd_write_json_file($updJobFile, $job)) upd_fail('sea-14', '写入升级任务状态失败，请检查 data/update 目录权限');
+	upd_job_log_append('[info] 开始执行数据库升级，开始时间：'.date('Y-m-d H:i:s', $now));
 	$sum = upd_job_summary($job);
-	$total = count($tasks);
 	upd_json(array(
 		'ok' => true,
 		'state' => $sum,
-		'logs' => array(array('status' => 'info', 'msg' => '数据库升级任务已生成，共 '.$total.' 个步骤', 't' => date('H:i:s'))),
+		'logs' => array(
+			array('status' => 'info', 'msg' => '开始执行数据库升级，开始时间：'.date('Y-m-d H:i:s', $now), 't' => date('H:i:s', $now)),
+			array('status' => 'info', 'msg' => '数据库升级任务已生成，共 '.count($tasks).' 个步骤', 't' => date('H:i:s'))
+		),
 		'message' => '数据库升级任务已生成'
 	));
 }
@@ -2308,9 +2498,7 @@ function upd_action_db_step()
 		}
 	}
 	$res = upd_run_one_step($job);
-	if (empty($res['ok'])) {
-		upd_json($res['error']);
-	}
+	if (empty($res['ok'])) upd_json($res['error']);
 	$res['logs'] = isset($res['logs']) ? $res['logs'] : array();
 	upd_json($res);
 }
@@ -2328,7 +2516,7 @@ function upd_action_db_status()
 
 function upd_action_finish()
 {
-	global $updJobFile, $updHandoff, $updPkg, $updZip, $updProgress, $updJobLog, $updVerFile;
+	global $updJobFile, $updHandoff, $updPkg, $updZip, $updProgress, $updJobLog, $updVerFile, $updClockFile;
 	if (!upd_csrf_ok()) upd_fail('sea-19', 'CSRF 校验失败，请刷新页面重试');
 	if (!upd_job_lock_acquire()) upd_fail('sea-14', '已有另一个升级任务正在执行，请稍后重试');
 	$job = upd_read_json_file($updJobFile);
@@ -2385,18 +2573,27 @@ function upd_action_finish()
 	} else {
 		$logs[] = array('status' => 'success', 'msg' => '版本号已更新', 't' => date('H:i:s'));
 	}
+	$finishedAt = time();
+	if (!$job) {
+		$clock = is_file($updClockFile) ? json_decode((string)@file_get_contents($updClockFile), true) : null;
+		if (is_array($clock) && intval($clock['started_at'] ?? 0) > 0) $job = array('started_at' => intval($clock['started_at']));
+	}
+	$elapsedText = $job ? upd_job_elapsed_text($job, $finishedAt) : '升级总用时：未知（未找到升级任务开始时间）';
 	upd_rmdir($updPkg);
 	@unlink($updZip);
 	@unlink($updProgress);
 	@unlink($updHandoff);
 	@unlink($updJobFile);
 	@unlink($updJobLog);
+	@unlink($updClockFile);
 	@unlink($GLOBALS['updJobLock']);
 	$logs[] = array('status' => 'success', 'msg' => '升级临时文件已清理', 't' => date('H:i:s'));
+	$logs[] = array('status' => 'success', 'msg' => $elapsedText, 't' => date('H:i:s', $finishedAt));
 	upd_json(array(
 		'ok' => true,
 		'done' => true,
 		'message' => '升级流程全部完成'.($warnings ? '（存在警告，请查看日志）' : ''),
+		'elapsed_text' => $elapsedText,
 		'warnings' => $warnings,
 		'logs' => $logs
 	));
@@ -2422,212 +2619,6 @@ function upd_clear_cache()
 	}
 	if (function_exists('opcache_reset')) @opcache_reset();
 	return array($count, $fail);
-}
-
-/* ================= 动作：执行升级（NDJSON 流） ================= */
-function upd_action_upgrade()
-{
-	global $updZip, $updPkg, $updDir, $updProgress, $updAdminDir, $updVerFile;
-
-	@header('Content-Type: application/x-ndjson; charset=utf-8');
-	@header('X-Accel-Buffering: no');
-	while (ob_get_level() > 0) { @ob_end_flush(); }
-
-	register_shutdown_function(function () {
-		$e = error_get_last();
-		if ($e && in_array($e['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR), true)) {
-			upd_emit('error', '升级异常终止：'.$e['message']);
-		}
-	});
-
-	if (!upd_csrf_ok()) {
-		upd_emit('error', 'CSRF 校验失败，请刷新页面重试');
-		exit();
-	}
-	if (!is_file($updZip)) {
-		upd_emit('error', '未找到升级包，请先下载或手动上传至 data/update/update.zip');
-		exit();
-	}
-
-	$zip = new ZipArchive();
-	if ($zip->open($updZip) !== true) {
-		upd_emit('error', '升级包无法打开或已损坏');
-		exit();
-	}
-
-	/* 1. 解压 */
-	upd_emit('info', '开始解压升级包...');
-	upd_rmdir($updPkg);
-	if (!upd_ensure_dir($updPkg)) {
-		upd_emit('error', '无法创建解压目录 data/update/pkg');
-		exit();
-	}
-	if (!$zip->extractTo($updPkg)) {
-		$zip->close();
-		upd_emit('error', '解压失败，请检查磁盘空间与目录权限');
-		exit();
-	}
-	$zip->close();
-	$root = null;
-	if (is_file($updPkg.'/install/seacms.sql')) {
-		$root = $updPkg;
-	} else {
-		$dirs = glob($updPkg.'/*', GLOB_ONLYDIR);
-		if (is_array($dirs)) {
-			foreach ($dirs as $d) {
-				if (is_file($d.'/install/seacms.sql')) { $root = $d; break; }
-			}
-		}
-	}
-	if ($root === null) {
-		upd_emit('error', '升级包结构异常：未找到 install/seacms.sql');
-		exit();
-	}
-	upd_emit('success', '解压完成');
-
-	/* 1.5 升级包版本一致性校验 */
-	$pkgVerFile = $root.'/data/admin/ver.json';
-	$pkgTime = 0;
-	if (is_file($pkgVerFile)) {
-		$pkgData = json_decode(@file_get_contents($pkgVerFile), true);
-		if (is_array($pkgData) && isset($pkgData['time'])) $pkgTime = (int)$pkgData['time'];
-	}
-	$localVer = upd_local_version();
-	if ($pkgTime > 0 && $pkgTime === (int)$localVer['time']) {
-		upd_rmdir($updPkg);
-		upd_emit('success', '升级包版本和当前版本一致，无需升级。');
-		exit();
-	}
-
-	/* 2. 递归遍历，权限校验与修正 */
-	upd_emit('info', '开始递归校验文件权限...');
-	$fileMap = array();
-	$skipped = 0;
-	$it = new RecursiveIteratorIterator(
-		new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
-		RecursiveIteratorIterator::SELF_FIRST
-	);
-	foreach ($it as $file) {
-		$rel = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
-		$isFile = $file->isFile();
-		if (upd_should_skip($rel)) { if ($isFile) $skipped++; continue; }
-		$dest = sea_ROOT.'/'.upd_map_rel($rel);
-		/* data 目录及其子目录只新增本地不存在的内容，已有文件/目录不修改不替换 */
-		if (strpos($rel, 'data/') === 0) {
-			if (file_exists($dest)) { if ($isFile) $skipped++; continue; }
-			if (!$isFile) { @mkdir($dest, 0755, true); continue; }
-			$fileMap[$rel] = $dest;
-			continue;
-		}
-		if (!$isFile) continue;
-		$fileMap[$rel] = $dest;
-	}
-	$fixed = 0;
-	$broken = array();
-	$checkedDirs = array();
-	foreach ($fileMap as $rel => $dest) {
-		$dir = dirname($dest);
-		if (!isset($checkedDirs[$dir])) {
-			$checkedDirs[$dir] = true;
-			if (!upd_ensure_dir($dir)) {
-				$broken[] = $dir.'（目录不可写）';
-				continue;
-			}
-		}
-		if (is_file($dest) && !is_writable($dest)) {
-			@chmod($dest, 0664);
-			clearstatcache(true, $dest);
-			if (is_writable($dest)) $fixed++;
-			else $broken[] = $dest;
-		}
-	}
-	if (!empty($broken)) {
-		$shown = array_slice($broken, 0, 8);
-		upd_emit('error', '存在无法修正权限的文件，已中止升级：');
-		foreach ($shown as $b) upd_emit('error', $b);
-		if (count($broken) > count($shown)) upd_emit('error', '……其余 '. (count($broken) - count($shown)) .' 项未显示');
-		exit();
-	}
-	upd_emit('success', '权限校验完成'.($fixed > 0 ? '，自动修正 '.$fixed.' 个文件权限' : '，无需修正'));
-
-	/* 3. 覆盖文件（templets/default 已排除，admin 目录已映射） */
-	upd_emit('info', '开始覆盖升级文件（templets/default、member/templets/default 已排除，data 目录仅新增不覆盖，后台目录映射为 '.$updAdminDir.'）...');
-	$copied = 0;
-	$failed = 0;
-	$failFiles = array();
-	foreach ($fileMap as $rel => $dest) {
-		$dir = dirname($dest);
-		if (!is_dir($dir) && !@mkdir($dir, 0755, true)) { $failed++; $failFiles[] = $rel; continue; }
-		$in = @fopen($root.'/'.$rel, 'rb');
-		$out = @fopen($dest, 'wb');
-		if (!$in || !$out) {
-			if ($in) fclose($in);
-			if ($out) fclose($out);
-			$failed++;
-			$failFiles[] = $rel;
-			continue;
-		}
-		$ok = stream_copy_to_stream($in, $out);
-		fclose($in);
-		fclose($out);
-		if ($ok === false) { $failed++; $failFiles[] = $rel; }
-		else $copied++;
-	}
-	if ($failed > 0) {
-		upd_emit('error', '有 '.$failed.' 个文件覆盖失败，升级中止（数据库未改动）：');
-		foreach (array_slice($failFiles, 0, 8) as $f) upd_emit('error', $f);
-		exit();
-	}
-	upd_emit('success', '文件覆盖完成：更新 '.$copied.' 个文件，跳过 '.$skipped.' 个（templets/default、member/templets/default、已存在的 data 文件）');
-
-	/* 4. 数据库结构升级 */
-	upd_emit('info', '开始比对并升级数据库结构...');
-	$sqlFile = $root.'/install/seacms.sql';
-	$sqlContent = @file_get_contents($sqlFile);
-	if ($sqlContent === false || trim($sqlContent) === '') {
-		upd_emit('error', '读取升级包内 install/seacms.sql 失败');
-		exit();
-	}
-	list($dbStats, $dbError) = upd_apply_schema($sqlContent);
-	if ($dbError !== null) {
-		upd_emit('error', $dbError);
-		exit();
-	}
-	upd_emit('success', '数据库升级完成：新建表 '.$dbStats['created'].'，变更表 '.$dbStats['altered'].'，新增列 '.$dbStats['cols_add'].'，修改列 '.$dbStats['cols_mod'].'，新增索引 '.$dbStats['idx_add'].'，优化表 '.$dbStats['optimized']);
-	if (!empty($dbStats['errors'])) {
-		foreach ($dbStats['errors'] as $e) upd_emit('error', $e);
-		upd_emit('error', '数据库升级存在错误，升级包已保留以便排查');
-		exit();
-	}
-
-	/* 5. 清理缓存 */
-	upd_emit('info', '开始清理系统缓存...');
-	list($cacheCount, $cacheFail) = upd_clear_cache();
-	if ($cacheFail > 0) upd_emit('error', '有 '.$cacheFail.' 个缓存文件清理失败');
-	else upd_emit('success', '缓存清理完成，共清理 '.$cacheCount.' 个缓存文件');
-
-	/* 6. 写入版本号 */
-	$pkgVer = $root.'/data/admin/ver.json';
-	$verWritten = false;
-	if (is_file($pkgVer)) {
-		$verData = json_decode(@file_get_contents($pkgVer), true);
-		if (is_array($verData) && isset($verData['ver'])) {
-			$verWritten = (bool)@file_put_contents($updVerFile, json_encode($verData, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-		}
-	}
-	if ($verWritten) upd_emit('success', '版本号已更新');
-	else upd_emit('error', '版本号写入失败，请检查 data/admin 目录权限');
-
-	/* 7. 清理升级文件 */
-	upd_emit('info', '清理升级临时文件...');
-	upd_rmdir($updPkg);
-	@unlink($updZip);
-	@unlink($updProgress);
-	if (!is_file($updZip)) upd_emit('success', '升级包已删除');
-	else upd_emit('error', '升级包删除失败，请手动删除 data/update/update.zip');
-
-	upd_emit('success', '升级流程全部完成，当前版本 '.($verWritten ? '已同步为最新版本' : '未更新（见上方错误）'));
-	exit();
 }
 
 /* ================= 动作分发 ================= */
@@ -2788,14 +2779,17 @@ $updHasResume = (is_array($updHandoffState) || (is_array($updJobState) && !empty
 var TOKEN = <?php echo json_encode($updCsrf); ?>;
 var OFFICIAL = <?php echo json_encode($updOfficialZip, JSON_UNESCAPED_SLASHES); ?>;
 var HAS_RESUME = <?php echo $updHasResume ? 'true' : 'false'; ?>;
+var upgradeStartedAt = 0;
 var busy = false;
 var errRetryFn = null;
 var errContinueFn = null;
 
 function $(id){ return document.getElementById(id); }
+function markUpgradeStart(){ if (!upgradeStartedAt) upgradeStartedAt = Math.floor(Date.now() / 1000); }
 function csrfForm(){
 	var fd = new FormData();
 	fd.append('csrf_token', TOKEN);
+	fd.append('upgrade_started_at', String(upgradeStartedAt || 0));
 	return fd;
 }
 function showManual(title){
@@ -2892,6 +2886,18 @@ function updateProgressFromState(st){
 		}
 		$('dlInfo').textContent = txt;
 	}
+	if (st.current && st.current.repair) {
+		var rp = st.current.repair;
+		var rt = '重复数据修复：第 ' + (rp.batch || 1) + ' 批';
+		rt += '　本批修复 ' + (rp.last_batch_fixed || 0) + ' 行';
+		rt += '　累计修复 ' + (rp.total_fixed || 0) + ' 行';
+		var rg = parseInt(rp.remaining_groups || 0, 10);
+		var rr = parseInt(rp.remaining_rows || 0, 10);
+		if (rg > 0 || rr > 0) rt += '　剩余' + (rp.stats_calibrated ? ' ' : '约 ') + rg + ' 组 / ' + rr + ' 行';
+		else rt += '　重复数据已清零';
+		$('dlInfo').textContent += '\n' + rt;
+		$('dlInfo').style.whiteSpace = 'pre-line';
+	}
 }
 function renderVersion(j){
 	if (j.local) {
@@ -2965,6 +2971,7 @@ function pollProgress(){
 }
 function doDownload(){
 	if (busy) return;
+	markUpgradeStart();
 	hideError();
 	setBusy(true);
 	$('progressWrap').style.display = 'block';
@@ -2998,6 +3005,7 @@ function doDownload(){
 }
 function runUpgrade(){
 	if (busy) return;
+	markUpgradeStart();
 	hideError();
 	setBusy(true);
 	$('progressWrap').style.display = 'block';
@@ -3139,6 +3147,7 @@ function finishUpgrade(skip){
 }
 function uploadPackage(){
 	if (busy) return;
+	markUpgradeStart();
 	var inp = $('manualFile');
 	if (!inp.files || !inp.files.length) {
 		$('uploadTip').className = 'upd-error';
@@ -3196,6 +3205,7 @@ $('btnUpgrade').onclick = doDownload;
 $('btnUpload').onclick = uploadPackage;
 $('btnManual').onclick = function(){
 	if (busy) return;
+	markUpgradeStart();
 	addStep('info', '尝试使用 data/update/update.zip...');
 	runUpgrade();
 };
