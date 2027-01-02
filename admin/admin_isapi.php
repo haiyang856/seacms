@@ -4,9 +4,11 @@ require_once(dirname(__FILE__)."/config.php");
 CheckPurview();
 if($action=="set")
 {
-	$v2=$_POST['v'];
-	$o2=$_POST['o'];
-	$vo=$v.'#'.$o;
+	$v2=intval($_POST['v'] ?? 0);
+	$o2=intval($_POST['o'] ?? 1);
+	if(!in_array($v2, array(0, 1), true)) $v2=0;
+	if(!in_array($o2, array(1, 2, 3, 4), true)) $o2=1;
+	$vo=$v2.'#'.$o2;
 	$open=fopen("../data/admin/isapi.txt","w" );
 	fwrite($open,$vo);
 	fclose($open);
